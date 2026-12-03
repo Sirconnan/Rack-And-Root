@@ -235,6 +235,26 @@
  - D77 VulnWatch : filtre « Me concerne » retiré (demande joueur). Les CVE corrigées chez nous
        gardent l'étiquette « Me concerne » dans « Toutes » / « Fermées ».
  - D76 Plus de pastille de notification sur VulnWatch (onglet Plus et tuile) : demande joueur.
+ PHASE 9 (v0.9.0)
+ - D85 Bouclier mondial : un campus hyperscale sur les 5 continents (Europe, Amériques, Asie,
+       Afrique, Océanie) ; « PRA maillé » = un seul réseau de liens entre campus couvrant les
+       5 continents, chaque campus relié à au moins 2 autres ; ISO 27001, HDS et SecNumCloud
+       actives dans au moins un datacenter ; SOC 24/7 = SOC managé + 3 analystes SOC.
+       Une annonce prévient quand tout est prêt ; le joueur lance la tempête quand il veut
+       (Plus → Objectif final).
+ - D86 La Grande Tempête : 2 min 30 en temps réel, plein écran sur la carte du monde, 4 phases
+       (2 → 12 paquets/s). Une part des paquets est interceptée selon la défense moyenne,
+       taper un paquet le détruit et répare le bouclier. Le bouclier ne descend pas sous 22 % :
+       la victoire est garantie, le score dépend de toi. Pas d'attaques ni d'incidents ordinaires
+       pendant la tempête.
+ - D87 Victoire : la carte s'illumine, feux d'artifice, message, récapitulatif, crédits
+       (dont po-mmariet et proxy-rasp), puis « Continuer » (mode infini) ou New Game+.
+ - D88 New Game+ : points d'héritage = 10 + 0,2/succès + 1/certification + 0,2/client signé
+       + 0,5/heure de jeu. Chaque point : production et clics +4 %, +100 $ au départ.
+       On garde les succès, les réglages, l'accès admin et le nom de l'entreprise (proposé à
+       nouveau). Le tutoriel et les mini-tutos ne reviennent pas.
+ - D89 Écran Aide (Plus → Aide) ; admin : lancer la tempête, revoir la victoire, revenus
+       clients et prochain palier dans les stats d'équilibrage.
  - D84 Achats progressifs (demande joueur) : chaque amélioration (par catégorie), chaque mesure de
        sécurité (par groupe) et chaque type de lieu exige d'avoir acheté le précédent de sa
        liste. Un palier de machine se débloque en faisant évoluer une machine du palier
@@ -429,7 +449,7 @@ body.hc #app::after{display:none}
 .tap-info{display:flex; gap:14px; margin-top:10px; font-size:12px; color:var(--dim)}
 
 /* === UI: fx === */
-#fx{position:fixed; inset:0; pointer-events:none; z-index:40; overflow:hidden}
+#fx{position:fixed; inset:0; pointer-events:none; z-index:68; overflow:hidden}
 .float{position:absolute; transform:translate(-50%,-50%); font-weight:800; font-size:18px; color:var(--green);
   text-shadow:0 0 8px #000, 0 0 10px #39ff8888; white-space:nowrap; animation:floatUp .9s ease-out forwards}
 .float.crit{font-size:26px; color:var(--gold); text-shadow:0 0 8px #000,0 0 16px #ffd447; animation-duration:1.2s}
@@ -634,6 +654,39 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 #rootshell.egg-proxy{color:#ffd447} #rootshell.egg-founder{color:#d9c2ff}
 .con-out{max-height:46vh; overflow:auto; white-space:pre-wrap; font-size:11px}
 
+/* === UI: fin du jeu, tempête, victoire, aide === */
+.end-card{text-align:center} .end-card .big{font-size:48px} .end-card.won{border-color:var(--gold); box-shadow:0 0 18px #ffd44744}
+.btn.big-btn{width:100%; padding:14px; font-size:15px; margin-top:10px}
+#storm{position:fixed; inset:0; z-index:66; background:radial-gradient(circle at 50% 50%, #12040a, #000 75%); display:flex; flex-direction:column; padding:calc(var(--sat) + 12px) 12px calc(var(--sab) + 12px); animation:stormbg 1.6s infinite alternate}
+@keyframes stormbg{from{box-shadow:inset 0 0 40px #ff4d5e33}to{box-shadow:inset 0 0 110px #ff4d5e99}}
+.storm-t{font-size:20px; font-weight:900; color:var(--red); text-shadow:0 0 12px #ff4d5e}
+.storm-phase{color:var(--gold); font-weight:700; margin:4px 0 8px}
+.storm-bar{height:10px; margin:6px 0 10px}
+.storm-map{position:relative; flex:1; display:flex; align-items:center}
+.storm-svg{width:100%; height:auto; display:block}
+.storm-pin{fill:#39ff88; stroke:#fff; stroke-width:1; animation:pinpulse 1s infinite alternate}
+@keyframes pinpulse{from{opacity:.6}to{opacity:1}}
+.storm-layer{position:absolute; inset:0}
+.storm-pk{position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; border:2px solid #ff9aa5; background:radial-gradient(circle,#ff4d5e,#7a0010); box-shadow:0 0 10px #ff4d5e; color:#fff; font-size:13px; padding:0}
+.storm-pk.big{width:34px; height:34px; margin:-17px 0 0 -17px; background:radial-gradient(circle,#ff3df0,#4a0040); box-shadow:0 0 14px #ff3df0}
+.storm-cnt{text-align:center; font-size:12px; color:var(--dim); margin-top:6px}
+.storm-hint{text-align:center; color:var(--cyan); font-size:12px}
+#victory{position:fixed; inset:0; z-index:67; background:#000; overflow:auto; padding:calc(var(--sat) + 12px) 14px calc(var(--sab) + 20px)}
+.win-map{width:100%; height:auto; display:block}
+.win-map .storm-land{animation:winlight 3s ease-out forwards}
+@keyframes winlight{from{stroke:#1a3d2e}to{stroke:#39ff88; filter:drop-shadow(0 0 3px #39ff88)}}
+.win-box{text-align:center; animation:winin 1.2s .8s both}
+@keyframes winin{from{opacity:0; transform:translateY(20px)}to{opacity:1; transform:none}}
+.win-t{font-size:30px; font-weight:900; color:var(--gold); text-shadow:0 0 16px #ffd447; margin-top:8px}
+.win-msg{font-size:16px; color:var(--green)}
+.win-stats{text-align:left; margin:12px 0}
+.credits{height:150px; overflow:hidden; border:1px solid var(--line); border-radius:12px; position:relative; color:var(--cyan); font-size:12px}
+.cr-in{position:absolute; left:0; right:0; animation:credits 18s linear infinite; padding:0 10px}
+.cr-in div{margin:6px 0}
+@keyframes credits{from{transform:translateY(150px)}to{transform:translateY(-100%)}}
+details.help summary{font-weight:700; cursor:pointer; color:var(--green)}
+details.help p{margin:8px 0 0}
+
 /* === UI: tutorial === */
 #tut{position:fixed; inset:0; z-index:78; pointer-events:none}
 .tut-spot{position:absolute; border-radius:12px; border:2px solid var(--gold); box-shadow:0 0 0 9999px #000a, 0 0 18px var(--gold); transition:all .25s; display:none}
@@ -699,10 +752,10 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.8.1';
-const SAVE_VERSION = 11;
+const APP_VERSION = '0.9.0';
+const SAVE_VERSION = 12;
 const GAME_ID = 'rack-and-root';
-const PHASE = 8;
+const PHASE = 9;
 
 const START_MONEY = 42;   // la réponse à la grande question sur la vie, l'univers et le reste
 
@@ -1220,6 +1273,8 @@ const ACHIEVEMENTS = [
   { id:'cert5',     cat:'certs', icon:'📜', test: () => certCount() >= 5 },
   { id:'golden1',   cat:'fun', icon:'✨', test: () => (S.stats.golden || 0) >= 1 },
   { id:'golden50',  cat:'fun', icon:'🌟', test: () => (S.stats.golden || 0) >= 50 },
+  { id:'storm',     cat:'fun', icon:'🌪️', test: () => !!S.storm.done },
+  { id:'ngplus',    cat:'fun', icon:'♻️', test: () => (S.ngp.n || 0) > 0 },
   { id:'answer',    cat:'fun', icon:'🐬', secret:true, test: () => S.machines.length === 42 },
   { id:'insomnia',  cat:'secret', icon:'🌙', secret:true, test: () => { const hr = new Date().getHours(); return hr >= 2 && hr < 5 && S.playTime > 60; } },
   { id:'proxy',     cat:'secret', icon:'🪄', secret:true, test: () => !!eggMachine('proxy') },
@@ -1242,6 +1297,16 @@ const GOLD = { minSec:120, maxSec:300, lifeSec:9, buffSec:30, mult:7, bountySec:
 
 /* === DATA: fil d'actu === */
 const NEWS = { count:6, secPerChar:0.13 };
+
+/* === DATA: fin du jeu (Bouclier mondial, La Grande Tempête) === */
+// Objectif : un campus hyperscale sur chacun des 5 continents, reliés en PRA maillé (un seul réseau, chaque campus relié à
+// au moins 2 autres), ISO 27001 + HDS + SecNumCloud actives, SOC 24/7 (SOC managé + 3 analystes SOC).
+const ENDGAME = { conts:['europe','amerique','asie','afrique','oceanie'], meshMin:2, certs:['iso27001','hds','secnum'], socStaff:3 };
+// Tempête : durée en secondes (temps réel), phases [début s, paquets/s], dégâts d'un paquet au bouclier (%), plancher du bouclier,
+// soin par paquet touché, part interceptée automatiquement selon la défense moyenne
+const STORM = { durSec:150, phases:[[0, 2], [30, 5], [90, 8], [140, 12]], dmg:0.7, floor:22, heal:0.4, autoMax:0.6, maxPackets:70, flySec:[2.2, 3.6] };
+// New Game+ (« Open-sourcer ta stack ») : points d'héritage, bonus permanents par point
+const LEGACY = { base:10, perAch:0.2, perCert:1, perClient:0.2, perHour:0.5, prod:0.04, click:0.04, money:100 };
 
 /* === DATA: save === */
 const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
@@ -1287,7 +1352,8 @@ const MORE_VIEWS = [
   {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln'},
   {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients'},
   {id:'team', icon:'👥', key:'view_team'}, {id:'achievements', icon:'🏆', key:'view_ach'},
-  {id:'stats', icon:'📊', key:'view_stats'}, {id:'settings', icon:'⚙️', key:'view_settings'}
+  {id:'stats', icon:'📊', key:'view_stats'}, {id:'endgame', icon:'🌐', key:'view_endgame'},
+  {id:'help', icon:'❓', key:'view_help'}, {id:'settings', icon:'⚙️', key:'view_settings'}
 ];
 const SOON = {};
 
@@ -1307,6 +1373,39 @@ fr: {
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
+  view_endgame:'Objectif final', view_help:'Aide', st_machines:'Machines',
+  cont_europe:'Europe', cont_amerique:'Amériques', cont_asie:'Asie', cont_afrique:'Afrique', cont_oceanie:'Océanie',
+  end_title:'Bouclier mondial', end_intro:'Protège Internet tout entier. Remplis ces conditions pour déclencher La Grande Tempête : une attaque mondiale coordonnée que tes défenses doivent encaisser.',
+  end_won:'Internet est resté debout. Tu peux continuer en mode infini ou recommencer en New Game+.', end_reqs:'Conditions',
+  end_req_hyper:'Un campus hyperscale sur chaque continent ({n}/5)', end_req_mesh:'Campus reliés en PRA maillé (chacun à 2 autres au moins, un seul réseau) · {n}/5 continents',
+  end_req_soc:'SOC 24/7 : SOC managé + {m} analystes SOC ({n}/{m})', end_replay:'Revoir la victoire', end_ready_t:'Le Bouclier mondial est prêt', end_ready:'Plus → Objectif final : lance La Grande Tempête quand tu veux.',
+  storm_start:'Lancer La Grande Tempête', storm_q:'Lancer La Grande Tempête ? 2 min 30 d\'attaque mondiale. Touche les paquets pour aider tes défenses !',
+  storm_title:'La Grande Tempête', storm_shield:'Bouclier mondial', storm_hint:'Touche les paquets pour les détruire et renforcer le bouclier !',
+  storm_ph0:'Phase 1 · Reconnaissance massive', storm_ph1:'Phase 2 · DDoS planétaire', storm_ph2:'Phase 3 · Ransomwares et APT', storm_ph3:'Dernière vague !',
+  storm_cnt:'Bloqués {b} · détruits à la main {tp} · encaissés {h}',
+  win_title:'Victoire !', win_msg:'Internet est resté debout grâce à {c}.', win_blocked:'Attaques bloquées', win_storm:'Bouclier à la fin de la tempête', win_tapped:'Paquets détruits à la main',
+  win_continue:'Continuer (mode infini)', ngp_btn:'New Game+ : open-sourcer ta stack (+{n} points)',
+  ngp_q:'Recommencer une partie avec +{n} points d\'héritage ? Production et clics +{p} % pour toujours, succès conservés.',
+  ngp_have:'Héritage : {n} points · production et clics +{p} %',
+  credits:'— CRÉDITS —\nConception et direction : Medrick Mariet\nPoste du fondateur : po-mmariet\nProxy originel : proxy-rasp\nInfrastructure : Debian, Proxmox VE, Ceph, Linux\nDéveloppement : Claude (Anthropic)\nMerci aux admins sys qui patchent le vendredi soir\net à tous ceux qui gardent Internet debout. 🐧',
+  help_intro:'Tout ce qu\'il faut savoir pour jouer. Touche un titre pour l\'ouvrir.',
+  help_goal_t:'🎯 Le but', help_goal:'Monter un empire d\'hébergement Debian, du Raspberry Pi à la maison jusqu\'aux campus hyperscale sur 5 continents, en le protégeant des attaques. Le but final : le Bouclier mondial (Plus → Objectif final).',
+  help_money_t:'💵 Argent et followers', help_money:'Tape le terminal pour gagner de l\'argent. Tes machines attirent des followers, qui rapportent chaque seconde. Les followers se désabonnent un peu : la monétisation (Boutique) fait payer chacun plus et retient l\'audience. Au-delà, les clients B2B paient un forfait mensuel.',
+  help_machines_t:'🖥️ Machines', help_machines:'Achète des machines et améliore-les (RAM, stockage, réseau, CPU) dans leur fiche. Avec les 4 améliorations au max, une machine peut évoluer vers le palier suivant, ce qui le débloque dans la boutique. 25, 50, 100… machines d\'un même palier doublent sa production.',
+  help_places_t:'🏢 Lieux', help_places:'La maison est vite pleine. Salle, local, micro-datacenter, Tier III et campus se débloquent dans l\'ordre et accueillent des machines plus grosses. L\'électricité, le PUE, le loyer, l\'eau et le réseau varient selon le lieu et la région.',
+  help_bills_t:'🧾 Factures', help_bills:'Chaque mois : électricité, eau, loyer, internet, assurance, sécurité, opérations, salaires, audits. Les 2 premiers mois sont offerts. À découvert, tu perds des followers, puis des employés et des lieux.',
+  help_security_t:'🛡️ Sécurité', help_security:'Les attaques grandissent avec toi. Pare-feu, supervision, durcissement et recherche (payée en Threat Intel) les bloquent. Une attaque réussie coupe des machines, coûte de l\'argent et de la réputation. Debian plus récent = parc plus solide.',
+  help_cve_t:'🐞 CVE', help_cve:'Des failles sortent régulièrement. debsecan te dit lesquelles te touchent. Patche-les (le prix monte à chaque patch du mois) ou mitige-les en attendant. Les légendaires sont redoutables.',
+  help_ops_t:'🧰 Ops', help_ops:'La dette technique s\'accumule : fais des check-ups et répare les problèmes. Sauvegardes (testées !), sécurité physique, alimentation secourue et PRA se gèrent ici, lieu par lieu.',
+  help_team_t:'👥 Équipe', help_team:'Chaque employé automatise ou renforce quelque chose (patchs, check-ups, détection, ventes, certifications…). Les salaires tombent chaque mois.',
+  help_clients_t:'🤝 Clients', help_clients:'Au premier micro-datacenter, tu fondes ton entreprise. Les clients louent des VM Proxmox avec un SLA : si tes nœuds tombent, tu paies des pénalités et la satisfaction baisse. Cluster, Ceph, HA et PRA les protègent.',
+  help_certs_t:'📜 Certifications', help_certs:'Chaque datacenter passe ses propres certifications (Ops, sous les sauvegardes) : audit payant, prérequis concrets, audit annuel. Elles ouvrent des clients mieux payés.',
+  help_incidents_t:'🚨 Incidents', help_incidents:'Panne de courant, canicule, incendie… Une carte te laisse 30 s pour choisir : PRA, intervention payante ou attendre. L\'alimentation secourue et certains employés en règlent tout seuls.',
+  help_fun_t:'✨ Bonus', help_fun:'Les paquets dorés traversent l\'écran de temps en temps : touche-les ! Les succès donnent +1 % de production chacun. Certains noms de machines cachent des surprises…',
+  help_end_t:'🌐 Fin du jeu', help_end:'Un campus sur chaque continent reliés en PRA maillé, ISO 27001 + HDS + SecNumCloud et un SOC 24/7 déclenchent La Grande Tempête. Gagne-la, puis continue ou recommence en New Game+ avec des bonus permanents.',
+  help_save_t:'💾 Sauvegarde', help_save:'Sauvegarde automatique toutes les 15 s, 3 emplacements. Exporte ta partie (Paramètres) pour la garder ou la passer du navigateur à l\'APK.',
+  ach_storm_t:'Bouclier mondial', ach_storm_d:'Survivre à La Grande Tempête.', ach_ngplus_t:'Open source', ach_ngplus_d:'Commencer un New Game+.',
+  bal_clients:'Revenus clients', bal_tier:'Prochain palier de machine',
   locked_evolve:'Fais évoluer un {p} (ses 4 améliorations au max, dans sa fiche) pour débloquer ce palier.', locked_place:'Achète d\'abord : {p}',
   unlock_tier_t:'Nouveau palier débloqué !', unlock_tier:'{t} est maintenant en vente dans la boutique.',
   ach_unlocked:'Succès débloqué', ach_total:'{n} / {m} succès', ach_secret:'Succès secret', ach_help:'Chaque succès donne +{v} % de production, pour toujours.',
@@ -1316,8 +1415,8 @@ fr: {
   egg_founder_cow:'Bravo fondateur, tout a commencé ici !', egg_lost_proxy:'🪄 Le proxy originel redevient un simple Raspberry Pi.', egg_lost_founder:'👑 Le poste du fondateur redevient un PC comme les autres.',
   egg_proxy_name:'Proxy originel', egg_founder_name:'Poste du fondateur',
   adm_console:'Console', adm_unlock_all:'Tout débloquer', adm_unlock_q:'Ajouter 1e18 $, 100 000 TI, toute la recherche et une entreprise ?', adm_ach_all:'Débloquer les succès', adm_ach_reset:'Réinitialiser les succès',
-  adm_tuto:'Relancer le tutoriel', adm_golden:'Paquet doré', adm_end:'Séquence de fin (phase 9)', adm_probas:'Réussite des attaques (machine au hasard)',
-  con_welcome:'Rack & Root — console root. Tape « help ».', con_help:'money N · followers N · ti N · speed 1|10|100 · god · attack ID · incident ID · month · unlock · ach unlock|reset · tuto · golden · whoami · uptime · clear',
+  adm_tuto:'Relancer le tutoriel', adm_golden:'Paquet doré', adm_end:'Lancer La Grande Tempête', adm_victory:'Cinématique de victoire', adm_probas:'Réussite des attaques (machine au hasard)',
+  con_welcome:'Rack & Root — console root. Tape « help ».', con_help:'money N · followers N · ti N · speed 1|10|100 · god · attack ID · incident ID · month · unlock · ach unlock|reset · tuto · golden · storm · whoami · uptime · clear',
   con_bad:'Valeur invalide.', con_speed:'Vitesses : {v}', con_inc_none:'Pas d\'incident (lieu protégé ou incident en cours).', con_unlocked:'Tout est débloqué.', con_ach_all:'Tous les succès débloqués.', con_ach_reset:'Succès réinitialisés.',
   con_tuto:'Tutoriel relancé.', con_unknown:'{c} : commande introuvable', con_sandwich:'Okay. 🥪', con_nosandwich:'What? Make it yourself.', con_moo:'Cette machine a des pouvoirs de super vache.',
   con_rmrf:'rm: il est dangereux d\'opérer récursivement sur « / »\nrm: utilise --no-preserve-root pour… non. Juste non. 💀', con_konami:'+30 vies. 🎮',
@@ -1643,7 +1742,7 @@ fr: {
   rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
   rec_mismatch:'Les deux séquences diffèrent. Recommence.', rec_badlen:'Il faut entre {a} et {b} actions en moins de 60 s.',
   rec_finish:'Terminer', rec_count:'{n} actions',
-  test_unlock:'Déblocages progressifs', test_ach:'Succès, easter eggs, paquet doré', test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
+  test_endgame:'Fin du jeu, héritage', test_unlock:'Déblocages progressifs', test_ach:'Succès, easter eggs, paquet doré', test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
   test_fmt:'Formatage des nombres', test_migrate:'Migration de sauvegarde', test_hash:'Constante de la combinaison', test_storage:'Stockage local',
   test_all_ok:'✅ Tous les tests passent', test_fail:'❌ {n} test(s) en échec',
   int_click:'Valeur du clic', int_crit:'Chance critique', int_critmult:'Multiplicateur critique', int_combo:'Combo max (paliers)',
@@ -1662,6 +1761,39 @@ en: {
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
+  view_endgame:'Final goal', view_help:'Help', st_machines:'Machines',
+  cont_europe:'Europe', cont_amerique:'Americas', cont_asie:'Asia', cont_afrique:'Africa', cont_oceanie:'Oceania',
+  end_title:'Global Shield', end_intro:'Protect the whole Internet. Meet these conditions to trigger The Great Storm: a coordinated worldwide attack your defenses must withstand.',
+  end_won:'The Internet stayed up. You can keep playing in endless mode or start a New Game+.', end_reqs:'Conditions',
+  end_req_hyper:'A hyperscale campus on every continent ({n}/5)', end_req_mesh:'Campuses linked as a DRP mesh (each to at least 2 others, one network) · {n}/5 continents',
+  end_req_soc:'24/7 SOC: managed SOC + {m} SOC analysts ({n}/{m})', end_replay:'Replay the victory', end_ready_t:'The Global Shield is ready', end_ready:'More → Final goal: launch The Great Storm whenever you want.',
+  storm_start:'Launch The Great Storm', storm_q:'Launch The Great Storm? 2 min 30 of worldwide attack. Tap the packets to help your defenses!',
+  storm_title:'The Great Storm', storm_shield:'Global shield', storm_hint:'Tap the packets to destroy them and strengthen the shield!',
+  storm_ph0:'Phase 1 · Massive reconnaissance', storm_ph1:'Phase 2 · Planetary DDoS', storm_ph2:'Phase 3 · Ransomware and APTs', storm_ph3:'Final wave!',
+  storm_cnt:'Blocked {b} · destroyed by hand {tp} · absorbed {h}',
+  win_title:'Victory!', win_msg:'The Internet stayed up thanks to {c}.', win_blocked:'Attacks blocked', win_storm:'Shield at the end of the storm', win_tapped:'Packets destroyed by hand',
+  win_continue:'Continue (endless mode)', ngp_btn:'New Game+: open-source your stack (+{n} points)',
+  ngp_q:'Start a new game with +{n} legacy points? Output and clicks +{p}% forever, achievements kept.',
+  ngp_have:'Legacy: {n} points · output and clicks +{p}%',
+  credits:'— CREDITS —\nDesign and direction: Medrick Mariet\nFounder\'s desk: po-mmariet\nOriginal proxy: proxy-rasp\nInfrastructure: Debian, Proxmox VE, Ceph, Linux\nDevelopment: Claude (Anthropic)\nThanks to the sysadmins who patch on Friday nights\nand to everyone keeping the Internet up. 🐧',
+  help_intro:'Everything you need to know to play. Tap a title to open it.',
+  help_goal_t:'🎯 The goal', help_goal:'Build a Debian hosting empire, from a Raspberry Pi at home to hyperscale campuses on 5 continents, while protecting it from attacks. Final goal: the Global Shield (More → Final goal).',
+  help_money_t:'💵 Money and followers', help_money:'Tap the terminal to earn money. Your machines attract followers, who pay every second. Followers slowly unsubscribe: monetization (Shop) makes each one pay more and keeps the audience. Later, B2B clients pay a monthly fee.',
+  help_machines_t:'🖥️ Machines', help_machines:'Buy machines and upgrade them (RAM, storage, network, CPU) in their sheet. With all 4 upgrades maxed, a machine can evolve to the next tier, which unlocks it in the shop. 25, 50, 100… machines of a tier double its output.',
+  help_places_t:'🏢 Sites', help_places:'Home fills up fast. Room, building, micro-datacenter, Tier III and campus unlock in order and host bigger machines. Electricity, PUE, rent, water and network depend on the site and region.',
+  help_bills_t:'🧾 Bills', help_bills:'Every month: electricity, water, rent, internet, insurance, security, operations, salaries, audits. The first 2 months are free. In overdraft, you lose followers, then staff and sites.',
+  help_security_t:'🛡️ Security', help_security:'Attacks grow with you. Firewall, monitoring, hardening and research (paid in Threat Intel) block them. A successful attack takes machines down, costs money and reputation. Newer Debian = sturdier fleet.',
+  help_cve_t:'🐞 CVEs', help_cve:'Vulnerabilities come out regularly. debsecan tells you which affect you. Patch them (price rises with each patch in the month) or mitigate meanwhile. Legendary ones are fearsome.',
+  help_ops_t:'🧰 Ops', help_ops:'Technical debt piles up: run check-ups and fix issues. Backups (tested!), physical security, backup power and DRP are managed here, site by site.',
+  help_team_t:'👥 Team', help_team:'Each employee automates or boosts something (patches, check-ups, detection, sales, certifications…). Salaries are paid monthly.',
+  help_clients_t:'🤝 Clients', help_clients:'With your first micro-datacenter, you found your company. Clients rent Proxmox VMs with an SLA: if your nodes go down, you pay penalties and satisfaction drops. Cluster, Ceph, HA and DRP protect them.',
+  help_certs_t:'📜 Certifications', help_certs:'Each datacenter earns its own certifications (Ops, below backups): paid audit, concrete prerequisites, yearly audit. They open better-paying clients.',
+  help_incidents_t:'🚨 Incidents', help_incidents:'Power outage, heatwave, fire… A card gives you 30 s to choose: DRP, paid response or wait. Backup power and some employees handle some on their own.',
+  help_fun_t:'✨ Bonus', help_fun:'Golden packets cross the screen now and then: tap them! Achievements give +1% output each. Some machine names hide surprises…',
+  help_end_t:'🌐 Endgame', help_end:'A campus on every continent linked as a DRP mesh, ISO 27001 + HDS + SecNumCloud and a 24/7 SOC trigger The Great Storm. Win it, then keep going or restart in New Game+ with permanent bonuses.',
+  help_save_t:'💾 Saving', help_save:'Autosave every 15 s, 3 slots. Export your game (Settings) to keep it or move it between the browser and the APK.',
+  ach_storm_t:'Global Shield', ach_storm_d:'Survive The Great Storm.', ach_ngplus_t:'Open source', ach_ngplus_d:'Start a New Game+.',
+  bal_clients:'Client revenue', bal_tier:'Next machine tier',
   locked_evolve:'Evolve a {p} (all 4 upgrades maxed, in its sheet) to unlock this tier.', locked_place:'Buy first: {p}',
   unlock_tier_t:'New tier unlocked!', unlock_tier:'{t} is now on sale in the shop.',
   ach_unlocked:'Achievement unlocked', ach_total:'{n} / {m} achievements', ach_secret:'Secret achievement', ach_help:'Each achievement gives +{v}% output, forever.',
@@ -1671,8 +1803,8 @@ en: {
   egg_founder_cow:'Well done founder, it all started here!', egg_lost_proxy:'🪄 The original proxy is a plain Raspberry Pi again.', egg_lost_founder:'👑 The founder\'s desk is an ordinary PC again.',
   egg_proxy_name:'Original proxy', egg_founder_name:'Founder\'s desk',
   adm_console:'Console', adm_unlock_all:'Unlock everything', adm_unlock_q:'Add 1e18 $, 100,000 TI, all research and a company?', adm_ach_all:'Unlock achievements', adm_ach_reset:'Reset achievements',
-  adm_tuto:'Restart tutorial', adm_golden:'Golden packet', adm_end:'Ending sequence (phase 9)', adm_probas:'Attack success (random machine)',
-  con_welcome:'Rack & Root — root console. Type "help".', con_help:'money N · followers N · ti N · speed 1|10|100 · god · attack ID · incident ID · month · unlock · ach unlock|reset · tuto · golden · whoami · uptime · clear',
+  adm_tuto:'Restart tutorial', adm_golden:'Golden packet', adm_end:'Launch The Great Storm', adm_victory:'Victory cinematic', adm_probas:'Attack success (random machine)',
+  con_welcome:'Rack & Root — root console. Type "help".', con_help:'money N · followers N · ti N · speed 1|10|100 · god · attack ID · incident ID · month · unlock · ach unlock|reset · tuto · golden · storm · whoami · uptime · clear',
   con_bad:'Invalid value.', con_speed:'Speeds: {v}', con_inc_none:'No incident (site protected or incident already running).', con_unlocked:'Everything unlocked.', con_ach_all:'All achievements unlocked.', con_ach_reset:'Achievements reset.',
   con_tuto:'Tutorial restarted.', con_unknown:'{c}: command not found', con_sandwich:'Okay. 🥪', con_nosandwich:'What? Make it yourself.', con_moo:'This machine has super cow powers.',
   con_rmrf:'rm: it is dangerous to operate recursively on \'/\'\nrm: use --no-preserve-root to… no. Just no. 💀', con_konami:'+30 lives. 🎮',
@@ -1995,7 +2127,7 @@ en: {
   rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
   rec_mismatch:'The two sequences differ. Start over.', rec_badlen:'You need {a} to {b} actions within 60 s.',
   rec_finish:'Finish', rec_count:'{n} actions',
-  test_unlock:'Progressive unlocks', test_ach:'Achievements, easter eggs, golden packet', test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
+  test_endgame:'Endgame, legacy', test_unlock:'Progressive unlocks', test_ach:'Achievements, easter eggs, golden packet', test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
   test_fmt:'Number formatting', test_migrate:'Save migration', test_hash:'Combination constant', test_storage:'Local storage',
   test_all_ok:'✅ All tests pass', test_fail:'❌ {n} test(s) failing',
   int_click:'Tap value', int_crit:'Crit chance', int_critmult:'Crit multiplier', int_combo:'Max combo (steps)',
@@ -2094,7 +2226,7 @@ function defaultState() {
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
-    flags: { welcomed: false, firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] },
+    flags: { welcomed: false, firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] }, storm: { done: false }, ngp: { n: 0, points: 0 }, legacyCompany: null,
     lastExportPlay: 0, lastSeen: Date.now(), created: Date.now(), savedAt: 0
   };
 }
@@ -2112,7 +2244,7 @@ const lvl = id => S.upgrades[id] || 0;
 function upCost(u, n) { return Math.ceil(u.base * Math.pow(u.growth, n)); }
 function effSum(eff) { let s = 0; for (const u of UPGRADES) if (u.eff === eff) s += u.val * lvl(u.id); return s; }
 function effMul(eff) { let m = 1; for (const u of UPGRADES) if (u.eff === eff) m *= Math.pow(u.val, lvl(u.id)); return m; }
-function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul') * (eggMachine('founder') ? 1 + EGGS.founder.click : 1) * clickFrenzyMul(); }
+function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul') * (eggMachine('founder') ? 1 + EGGS.founder.click : 1) * clickFrenzyMul() * (1 + LEGACY.click * legacyPts()); }
 function critChance() { return clamp(CLICK.critChance + effSum('critChance'), 0, 1); }
 function critMult() { return CLICK.critMult + effSum('critMult'); }
 function comboMaxSteps() { return CLICK.comboMax + effSum('comboMax'); }
@@ -2285,7 +2417,7 @@ const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
 const machineW = m => TIERS[m.tier].w + (isPve(m) ? (m.vms || 0) * PVE.vmW : 0);
 // production de base : un nœud Proxmox produit via ses VM libres (non louées à des clients)
 const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) : TIERS[m.tier].fps;
-function globalFpsMul() { return 1 + ACH.bonus * achCount(); }
+function globalFpsMul() { return (1 + ACH.bonus * achCount()) * (1 + LEGACY.prod * legacyPts()); }
 function machineFps(m) {
   if (!m.place || inTransit(m) || isDown(m)) return 0;
   const p = placeById(m.place); if (!p || p.off) return 0;
@@ -2477,6 +2609,8 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
+  // 11 → 12 : phase 9 (fin du jeu, New Game+)
+  11: d => { d.storm = d.storm || { done: false }; d.ngp = d.ngp || { n: 0, points: 0 }; d.legacyCompany = d.legacyCompany || null; return d; },
   // 10 → 11 : déblocages progressifs ; une partie en cours garde ce qu'elle a déjà atteint
   10: d => { const tiers = (d.machines || []).map(m => m.tier || 0), types = [...new Set((d.places || []).map(p => p.type).filter(x => x !== 'home'))];
     d.unlock = d.unlock || { tier: Math.max(0, ...tiers), places: types }; return d; },
@@ -2761,7 +2895,7 @@ function successChance(A, m) {
   return Math.min(0.95, SECURITY.success[A.sev] * (1 - d) * (m ? machineVulnFactor(m, A.cat) : 1) * debt);
 }
 function launchAttacks(dt) {
-  if (!installedMachines().length) return;
+  if (!installedMachines().length || G.storm) return;
   const era = curEra(), f = attackSizeFactor();
   let done = 0;
   for (const A of ATTACKS) {
@@ -2919,7 +3053,7 @@ function checkDays() {
 }
 function onNewDay() {
   S.sec.rep = Math.min(100, S.sec.rep + SECURITY.repRegenPerDay);
-  opsDay(); clientsDay(); certsDay(); incidentsDay();
+  opsDay(); clientsDay(); certsDay(); incidentsDay(); endgameDay();
   if (!S.machines.length) return;
   if (Math.random() < 1 / CVE.meanDays) publishCve();
   // CVE légendaires
@@ -3355,7 +3489,7 @@ function newIncident(type, pid) {
 function incidentsDay() {
   if (S.incident && S.gameTime >= S.incident.end) resolveIncident('wait', true);
   for (const l of S.links) if (l.drillEnd && S.gameTime >= l.drillEnd) finishDrill(l);
-  if (S.incident || S.monthIndex < INCIDENT.freeMonths) return;
+  if (S.incident || G.storm || S.monthIndex < INCIDENT.freeMonths) return;
   let tot = 0;
   for (const p of S.places) if (!p.off && machinesIn(p.id).length) for (const I of INCIDENTS) if (!I.dc || isDc(p)) tot += (INCIDENT.perDay[p.type] || 0.01) * I.w / 12 * incidentChance(p, I);
   if (Math.random() < tot) newIncident();
@@ -3461,6 +3595,7 @@ function adminCmd(line) {
     case 'ach': if (a === 'unlock') { ACHIEVEMENTS.forEach(x => unlockAch(x.id, true)); return t('con_ach_all'); } if (a === 'reset') { S.ach = {}; computeProd(); return t('con_ach_reset'); } return 'ach unlock | ach reset';
     case 'tuto': startTutorial(); return t('con_tuto');
     case 'golden': spawnGolden(true); return '✨';
+    case 'storm': setTimeout(() => startStorm(true), 50); return '🌪️';
     default: return t('con_unknown', { c: cmd });
   }
 }
@@ -3500,6 +3635,55 @@ function goldReward() {
     case 'ti': { const v = GOLD.tiBase * curEra(); S.ti += v; return t('gold_ti', { v }); }
     default: { const v = Math.max(10, S.followers * GOLD.followersPct); S.followers += v; return t('gold_viral', { v: fmt(v) }); }
   }
+}
+
+/* =====================================================================
+   === SYSTEM: fin du jeu ===
+   ===================================================================== */
+// réseau PRA entre campus : composante connexe qui couvre les 5 continents, chaque campus relié à ≥ 2 autres du réseau
+function hyperMesh() {
+  const H = S.places.filter(p => p.type === 'hyper'), ids = new Set(H.map(p => p.id)), adj = {};
+  for (const p of H) adj[p.id] = [];
+  for (const l of S.links) if (ids.has(l.a) && ids.has(l.b)) { adj[l.a].push(l.b); adj[l.b].push(l.a); }
+  let best = { conts: new Set(), ok: false };
+  const seen = new Set();
+  for (const p of H) {
+    if (seen.has(p.id)) continue;
+    const comp = [], st = [p.id]; seen.add(p.id);
+    while (st.length) { const x = st.pop(); comp.push(x); for (const y of adj[x]) if (!seen.has(y)) { seen.add(y); st.push(y); } }
+    const conts = new Set(comp.map(id => (regionById(placeById(id).region) || {}).cont));
+    const ok = ENDGAME.conts.every(c => conts.has(c)) && comp.every(id => adj[id].length >= ENDGAME.meshMin);
+    if (ok || conts.size > best.conts.size) best = { conts, ok };
+  }
+  return best;
+}
+function endgameReqs() {
+  const hc = new Set(S.places.filter(p => p.type === 'hyper').map(p => (regionById(p.region) || {}).cont)), mesh = hyperMesh();
+  return [
+    { k: 'hyper', ok: ENDGAME.conts.every(c => hc.has(c)), txt: t('end_req_hyper', { n: ENDGAME.conts.filter(c => hc.has(c)).length }), sub: ENDGAME.conts.map(c => (hc.has(c) ? '✓ ' : '✗ ') + t('cont_' + c)).join(' · ') },
+    { k: 'mesh', ok: mesh.ok, txt: t('end_req_mesh', { n: mesh.conts.size }) },
+    ...ENDGAME.certs.map(c => ({ k: c, ok: hasCert(c), txt: t('cert_' + c) })),
+    { k: 'soc', ok: hasSec('soc') && staffOf('soc').length >= ENDGAME.socStaff, txt: t('end_req_soc', { n: staffOf('soc').length, m: ENDGAME.socStaff }) } ];
+}
+const endgameReady = () => endgameReqs().every(r => r.ok);
+function endgameDay() {
+  if (S.storm.done || S.flags.endReady || !endgameReady()) return;
+  S.flags.endReady = true;
+  if (!G.silent) setTimeout(() => announce('🌐', t('end_ready_t'), t('end_ready')), 400);
+}
+// points d'héritage gagnés en terminant la partie
+function legacyGain() {
+  return Math.round(LEGACY.base + LEGACY.perAch * achCount() + LEGACY.perCert * certCount() + LEGACY.perClient * (S.stats.clients || 0) + LEGACY.perHour * S.playTime / 3600);
+}
+const legacyPts = () => (S.ngp && S.ngp.points) || 0;
+function newGamePlus() {
+  const keep = { settings: S.settings, admin: S.admin, ach: S.ach, ngp: { n: ((S.ngp && S.ngp.n) || 0) + 1, points: legacyPts() + legacyGain() },
+    legacyCompany: S.company ? { name: S.company.name, color: S.company.color } : S.legacyCompany || null };
+  S = defaultState(); Object.assign(S, deepClone(keep));
+  S.tut.active = false; S.flags.welcomed = true; for (const k of TIPS) S.flags.tips[k] = true;
+  S.money = START_MONEY + LEGACY.money * legacyPts();
+  unlockAch('ngplus', true);
+  G.disp.money = S.money; G.disp.followers = 0; G.view = 'map'; G.storm = null; Save.now(); renderAll();
 }
 
 /* =====================================================================
@@ -4754,8 +4938,9 @@ function companyLogo(size, c) {
 }
 function openCompany(edit) {
   if (G.companyOpen) return; G.companyOpen = true;
-  let color = S.company ? S.company.color : COMPANY.colors[Math.floor(Math.random() * COMPANY.colors.length)];
-  const inp = h('input', { class: 'txt', value: S.company ? S.company.name : '', maxlength: COMPANY.nameMax, placeholder: t('co_placeholder'), autocomplete: 'off', spellcheck: 'false' });
+  const prevCo = S.company || S.legacyCompany;
+  let color = prevCo ? prevCo.color : COMPANY.colors[Math.floor(Math.random() * COMPANY.colors.length)];
+  const inp = h('input', { class: 'txt', value: prevCo ? prevCo.name : '', maxlength: COMPANY.nameMax, placeholder: t('co_placeholder'), autocomplete: 'off', spellcheck: 'false' });
   const prev = h('div', { class: 'co-prev' }), cols = h('div', { class: 'co-colors' });
   const draw = () => prev.replaceChildren(companyLogo(56, { name: inp.value.trim() || '?', color }), h('b', { style: 'color:' + color }, inp.value.trim() || t('co_placeholder')));
   const paint = () => cols.replaceChildren(...COMPANY.colors.map(c => h('button', { class: 'co-col' + (c === color ? ' on' : ''), style: 'background:' + c, 'aria-label': c,
@@ -5079,7 +5264,7 @@ function spawnGolden(force) {
 function updateGolden(now) {
   if (G.goldNext == null) G.goldNext = now + (GOLD.minSec + Math.random() * (GOLD.maxSec - GOLD.minSec)) * 1000;
   if (now < G.goldNext) return;
-  if (tutOn() || Modal.count() || document.hidden || !S.machines.length) { G.goldNext = now + 5000; return; }
+  if (tutOn() || G.storm || Modal.count() || document.hidden || !S.machines.length) { G.goldNext = now + 5000; return; }
   G.goldNext = now + (GOLD.minSec + Math.random() * (GOLD.maxSec - GOLD.minSec)) * 1000;
   spawnGolden();
 }
@@ -5120,6 +5305,112 @@ function tipOnce(key) {
   if (!TIPS.includes(key) || S.flags.tips[key] || tutOn() || G.silent) return;
   setTimeout(() => { if (Modal.count() || S.flags.tips[key]) return; S.flags.tips[key] = true; Save.soon(); Modal.open({ title: '💡 ' + t('tip_' + key + '_t'), body: h('p', null, t('tip_' + key)), buttons: [{ label: t('ok') }] }); }, 80);
 }
+
+/* =====================================================================
+   === UI: objectif final ===
+   ===================================================================== */
+VIEWS.endgame = () => {
+  const reqs = endgameReqs(), ok = reqs.every(r => r.ok), done = S.storm.done;
+  return h('div', null, backBtn(),
+    h('div', { class: 'card end-card' + (done ? ' won' : '') }, h('div', { class: 'big' }, done ? '🏆' : '🌐'), h('h3', { class: 'green' }, t('end_title')), h('p', null, t(done ? 'end_won' : 'end_intro'))),
+    h('div', { class: 'h2' }, t('end_reqs')),
+    reqs.map(r => h('div', { class: 'card', style: 'border-left:3px solid ' + (r.ok ? 'var(--green)' : 'var(--red)') },
+      h('div', { class: 'up-name' }, (r.ok ? '✅ ' : '⬜ ') + r.txt), r.sub ? h('div', { class: 'up-desc' }, r.sub) : null)),
+    done ? h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => showVictory(true) }, '🎬 ' + t('end_replay')))
+      : h('button', { class: 'btn big-btn' + (ok ? ' ready' : ''), disabled: !ok, onclick: () => confirmBox(t('storm_q'), () => startStorm()) }, '🌪️ ' + t('storm_start')),
+    legacyPts() ? h('p', { class: 'up-desc', style: 'margin-top:12px' }, '♻️ ' + t('ngp_have', { n: legacyPts(), p: Math.round(LEGACY.prod * legacyPts() * 100) })) : null);
+};
+
+/* === UI: La Grande Tempête === */
+function startStorm(admin) {
+  if (G.storm) return;
+  Modal.closeAll();
+  const g = geoView('world'), wrap = h('div', { class: 'storm-map' }), svg = geoSvgBare('world');
+  const layer = h('div', { class: 'storm-layer' }); wrap.append(svg, layer);
+  const phase = h('div', { class: 'storm-phase' }), timer = h('b'), shBar = h('i'), shTxt = h('b'), cnt = h('div', { class: 'storm-cnt' });
+  const el = h('div', { id: 'storm' }, h('div', { class: 'storm-head' }, h('div', { class: 'storm-t' }, '🌪️ ' + t('storm_title')), phase,
+    h('div', { class: 'row' }, h('span', { class: 'grow' }, '🛡️ ' + t('storm_shield')), shTxt, h('span', null, ' · ⏱ '), timer), h('div', { class: 'bar storm-bar', style: 'visibility:visible' }, shBar)),
+    wrap, cnt, h('p', { class: 'storm-hint' }, t('storm_hint')));
+  document.body.append(el);
+  // cibles : les campus (sinon tous les lieux)
+  const targets = (S.places.filter(p => p.type === 'hyper').length ? S.places.filter(p => p.type === 'hyper') : S.places).map(p => regionById(p.region)).filter(Boolean);
+  for (const r of targets) { const [x, y] = g.f(r.lon, r.lat); svg.append(sv('circle', { cx: x, cy: y, r: 5, class: 'storm-pin' })); }
+  const def = Object.values(G.def || {}).map(x => x && x.d || 0); const avgDef = def.length ? def.reduce((a, b) => a + b, 0) / def.length : 0.3;
+  G.storm = { t0: performance.now(), shield: 100, blocked: 0, tapped: 0, hit: 0, auto: Math.min(STORM.autoMax, avgDef), el, layer, wrap, g, targets, phase, timer, shBar, shTxt, cnt, acc: 0, last: performance.now(), admin };
+  sfx('alarm'); vib(FX.vibCrit); shake();
+}
+function geoSvgBare(key) {
+  const g = geoView(key), svg = sv('svg', { viewBox: `0 0 ${g.W} ${g.H}`, class: 'storm-svg' });
+  svg.append(sv('path', { d: g.land, stroke: '#1a3d2e', 'stroke-width': g.r, 'stroke-linecap': 'round', class: 'storm-land' }));
+  if (g.hl) svg.append(sv('path', { d: g.hl, stroke: '#1a3d2e', 'stroke-width': g.r, 'stroke-linecap': 'round', class: 'storm-land' }));
+  return svg;
+}
+function stormSpawn(st) {
+  if (st.layer.childElementCount >= STORM.maxPackets) return;
+  const R = st.wrap.getBoundingClientRect(), sx = R.width / st.g.W, sy = R.height / st.g.H;
+  const tgt = st.targets[Math.floor(Math.random() * st.targets.length)], [tx, ty] = st.g.f(tgt.lon, tgt.lat);
+  const side = Math.floor(Math.random() * 4), x0 = side === 0 ? -20 : side === 1 ? R.width + 20 : Math.random() * R.width, y0 = side === 2 ? -20 : side === 3 ? R.height + 20 : Math.random() * R.height;
+  const kind = Math.random() < (performance.now() - st.t0 > 90000 ? 0.35 : 0.1) ? 'big' : '';
+  const p = h('button', { class: 'storm-pk ' + kind, 'aria-label': 'packet' }, kind ? '☠' : '');
+  const dur = STORM.flySec[0] + Math.random() * (STORM.flySec[1] - STORM.flySec[0]);
+  p.style.left = x0 + 'px'; p.style.top = y0 + 'px';
+  st.layer.append(p);
+  requestAnimationFrame(() => { p.style.transition = `transform ${dur}s linear`; p.style.transform = `translate(${tx * sx - x0}px, ${ty * sy - y0}px)`; });
+  const zap = Math.random() < st.auto;
+  const kill = (how) => {
+    if (!p.isConnected) return; const r = p.getBoundingClientRect(); p.remove();
+    if (how === 'hit') { st.hit++; st.shield = Math.max(STORM.floor, st.shield - STORM.dmg * (kind ? 2 : 1)); particles(r.left, r.top, 6, ['#ff4d5e', '#ff3df0']); }
+    else { st.blocked++; if (how === 'tap') { st.tapped++; st.shield = Math.min(100, st.shield + STORM.heal); sfx('crit'); particles(r.left + 8, r.top + 8, 10, ['#39ff88', '#22e6ff', '#ffd447']); }
+      else particles(r.left + 6, r.top + 6, 5, ['#22e6ff', '#39ff88']); }
+  };
+  p.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); kill('tap'); });
+  p.addEventListener('transitionend', () => kill('hit'));
+  if (zap) setTimeout(() => kill('auto'), dur * (0.35 + Math.random() * 0.45) * 1000);
+}
+function updateStorm(now) {
+  const st = G.storm; if (!st) return;
+  const el = (now - st.t0) / 1000, left = Math.max(0, STORM.durSec - el);
+  const ph = STORM.phases.filter(x => el >= x[0]).length - 1, rate = STORM.phases[ph][1];
+  setText(st.phase, t('storm_ph' + ph)); setText(st.timer, fmtClock(left)); setText(st.shTxt, Math.round(st.shield) + ' %');
+  st.shBar.style.width = st.shield + '%'; st.shBar.style.background = st.shield > 60 ? 'var(--green)' : st.shield > 35 ? 'var(--gold)' : 'var(--red)';
+  setText(st.cnt, t('storm_cnt', { b: fmt(st.blocked), tp: fmt(st.tapped), h: fmt(st.hit) }));
+  st.acc += (now - st.last) / 1000 * rate; st.last = now;
+  while (st.acc >= 1 && left > 1) { st.acc--; stormSpawn(st); }
+  if (left <= 0) endStorm(st);
+}
+function endStorm(st) {
+  G.storm = null; st.el.remove();
+  S.storm = { done: true, at: S.gameTime, shield: Math.round(st.shield), blocked: st.blocked, tapped: st.tapped };
+  S.stats.attacks.blocked += st.blocked;
+  unlockAch('storm'); Save.now(); showVictory();
+}
+// cinématique de victoire, récapitulatif, crédits, puis : continuer ou New Game+
+function showVictory(replay) {
+  const svg = geoSvgBare('world'); svg.classList.add('win-map');
+  const co = S.company ? S.company.name : t('news_you'), stats = [
+    ['st_play', fmtDur(S.playTime)], ['st_clicks', fmt(S.clicks)], ['win_blocked', fmt(S.stats.attacks.blocked)], ['win_storm', (S.storm.shield || 0) + ' %'],
+    ['win_tapped', fmt(S.storm.tapped || 0)], ['st_machines', fmt(S.machines.length)], ['st_clients', S.clients.list.length + ' / ' + (S.stats.clients || 0)],
+    ['st_ach', achCount() + ' / ' + ACHIEVEMENTS.length], ['st_total', money(S.totalMoney)]];
+  const credits = h('div', { class: 'credits' }, h('div', { class: 'cr-in' }, t('credits').split('\n').map(l => h('div', null, l))));
+  const gain = legacyGain();
+  const el = h('div', { id: 'victory' }, svg,
+    h('div', { class: 'win-box' }, h('div', { class: 'win-t' }, '🏆 ' + t('win_title')), h('p', { class: 'win-msg' }, t('win_msg', { c: co })),
+      h('div', { class: 'win-stats' }, stats.map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v)))), credits,
+      h('div', { class: 'btns', style: 'flex-direction:column; margin-top:14px' },
+        h('button', { class: 'btn', onclick: () => { el.remove(); G.fireworks = false; showView('map'); } }, '♾️ ' + t('win_continue')),
+        h('button', { class: 'btn gold', onclick: () => confirmBox(t('ngp_q', { n: gain, p: Math.round(LEGACY.prod * (legacyPts() + gain) * 100) }), () => { el.remove(); G.fireworks = false; newGamePlus(); }, true) },
+          '♻️ ' + t('ngp_btn', { n: gain })))));
+  document.body.append(el);
+  sfx('root'); vib(FX.vibCrit);
+  G.fireworks = true;
+  const boom = () => { if (!G.fireworks || !el.isConnected) return; particles(40 + Math.random() * (innerWidth - 80), 60 + Math.random() * innerHeight * 0.4, 26, ['#ffd447', '#ff3df0', '#22e6ff', '#39ff88', '#ffa53d']); sfx('crit'); setTimeout(boom, 450 + Math.random() * 500); };
+  setTimeout(boom, 300);
+}
+
+/* === UI: aide === */
+const HELP = ['goal', 'money', 'machines', 'places', 'bills', 'security', 'cve', 'ops', 'team', 'clients', 'certs', 'incidents', 'fun', 'end', 'save'];
+VIEWS.help = () => h('div', null, backBtn(), h('div', { class: 'card' }, h('p', null, t('help_intro'))),
+  HELP.map(k => h('details', { class: 'card help' }, h('summary', null, t('help_' + k + '_t')), h('p', null, t('help_' + k)))));
 
 /* =====================================================================
    === UI: tutorial ===
@@ -5387,7 +5678,8 @@ function openAdmin() {
     const next = Object.keys(PLACE_TYPES).filter(k => k !== 'home' && regionsFor(k).length).map(k => ({ k, c: placeCost(k) })).filter(x => x.c > S.money).sort((a, b) => a.c - b.c)[0];
     const rate = moneyRate() - G.bill.total / MONTH_SEC;
     balance.replaceChildren(...[
-      ['bal_click', t('per_sec', { v: money(clicks) })], ['bal_follow', t('per_sec', { v: money(passive) })],
+      ['bal_click', t('per_sec', { v: money(clicks) })], ['bal_follow', t('per_sec', { v: money(passive) })], ['bal_clients', t('per_sec', { v: money(clientsIncomeSec()) })],
+      ['bal_tier', S.unlock.tier + 1 < TIERS.length ? tierName(S.unlock.tier + 1) + ' · ' + t('locked_evolve', { p: tierName(S.unlock.tier) }) : '—'],
       ['bal_bill', t('pl_month', { v: money(G.bill.total) })], ['bal_net', t('per_sec', { v: money(rate) })],
       ['bal_next', next ? t('place_' + next.k) + ' · ' + (rate > 0 ? fmtDur((next.c - S.money) / rate) : '∞') : '—']
     ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
@@ -5428,7 +5720,8 @@ function openAdmin() {
       h('button', { class: 'btn sm red', onclick: () => { S.ach = {}; computeProd(); toast(t('con_ach_reset')); } }, '🗑 ' + t('adm_ach_reset')),
       h('button', { class: 'btn sm cy', onclick: () => { Modal.closeAll(); startTutorial(); } }, '🎓 ' + t('adm_tuto')),
       h('button', { class: 'btn sm gold', onclick: () => { Modal.closeAll(); spawnGolden(true); } }, '✨ ' + t('adm_golden')),
-      h('button', { class: 'btn sm', disabled: true }, '🌪️ ' + t('adm_end')))
+      h('button', { class: 'btn sm red', onclick: () => { Modal.closeAll(); startStorm(true); } }, '🌪️ ' + t('adm_end')),
+      h('button', { class: 'btn sm gold', onclick: () => { Modal.closeAll(); showVictory(true); } }, '🎬 ' + t('adm_victory')))
   ], buttons: [{ label: t('close'), cls: 'cy' }] });
   let at = 0; admRec.live = () => { if (++at % 10 === 0) fillBalance(); };
 }
@@ -5691,6 +5984,24 @@ async function runSelfTest() {
       return { ok: true, info: 'ok' };
     } finally { S = saved; G.silent = false; G.noLocks = nl; computeDefense(); computeProd(); G.bill = billEstimate(); }
   });
+  await test('test_endgame', () => {
+    const saved = S; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e30; computeDefense();
+    try {
+      if (endgameReady()) return { ok: false, info: 'prêt trop tôt' };
+      const H = ['paris', 'ashburn', 'tokyo', 'lagos', 'sydney'].map(r => buyPlace('hyper', r));
+      if (H.some(x => !x)) return { ok: false, info: 'campus' };
+      for (let i = 0; i < 5; i++) addLink(H[i].id, H[(i + 1) % 5].id, 'async');
+      if (!hyperMesh().ok) return { ok: false, info: 'maillage' };
+      removeLink(S.links[0]); if (hyperMesh().ok) return { ok: false, info: 'maillage cassé' };
+      addLink(H[0].id, H[1].id, 'async');
+      H[0].certs = { iso27001: { ok: true, next: 1e12 }, hds: { ok: true, next: 1e12 }, secnum: { ok: true, next: 1e12 } };
+      S.sec.items.soc = true; for (let i = 0; i < ENDGAME.socStaff; i++) hire('soc');
+      if (!endgameReady()) return { ok: false, info: endgameReqs().filter(r => !r.ok).map(r => r.k).join(',') };
+      const L = legacyGain(); if (!(L >= LEGACY.base)) return { ok: false, info: 'héritage' };
+      S.ngp.points = 10; if (!(globalFpsMul() >= 1 + LEGACY.prod * 10 - 1e-9)) return { ok: false, info: 'bonus héritage' };
+      return { ok: true, info: L + ' pts' };
+    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+  });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
     fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5' && fmt(0.012, 'short') === '0.012' && fmt(0.5, 'short') === '0.5');
@@ -5722,7 +6033,7 @@ function frame(now) {
   if (now - G.lastLive > 100) {
     G.lastLive = now;
     try { updateTutorial(); } catch (e) { if (S.tut) S.tut.active = false; }
-    try { updateIncidentBar(); updateGolden(now); updateBuff(); } catch (e) {}
+    try { updateIncidentBar(); updateGolden(now); updateBuff(); updateStorm(now); } catch (e) {}
     if (!S.company && !G.companyOpen && !G.silent && !tutOn() && !Modal.count() && !$('.announce') && S.places.some(p => p.type === COMPANY.unlock)) openCompany();
     if (G.placeDirty && !Modal.count()) { G.placeDirty = false; refreshPlace(); }
     if (G.live) try { G.live(); } catch (e) { G.live = null; }
