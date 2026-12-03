@@ -233,6 +233,8 @@
    fenêtre masquée par le voile ; défilement automatique vers chaque nouvelle cible
    (ex. fail2ban dans Sécurité → Défenses).
  PHASE 6 (v0.6.0)
+ - D68 Certifications aussi affichées dans Ops, pour chaque datacenter, sous les sauvegardes.
+       La grille de points de la carte remplit tout le cadre (plus de terres coupées net).
  - D61 Carte : marge intérieure autour des cartes géographiques, étiquettes gardées dans le
        cadre (plus rien de coupé sur les bords), vue Monde moins écrasée, boutons de zoom
        plus petits en bas à droite. En ville : un emplacement fixe par type de lieu.
@@ -589,7 +591,7 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.6.1';
 const SAVE_VERSION = 7;
 const GAME_ID = 'rack-and-root';
 const PHASE = 6;
@@ -673,7 +675,7 @@ const GEO_POLYS = {
 // Vues de la carte : bbox = [lonMin, latMin, lonMax, latMax] · step = pas de la grille de points (degrés)
 const GEO_VIEWS = {
   france: { bbox:[-5.5,41.2,9.8,51.3], step:0.22, cos:true, polys:['europe','gb','corsica','sardinia'], hl:['france','corsica'] },
-  europe: { bbox:[-11,35,30,61], step:0.5, cos:true, polys:['europe','gb','ie','corsica','sardinia','sicily','crete','anatolia','africa','iceland'], hl:[] },
+  europe: { bbox:[-11,35,30,61], step:0.5, cos:true, polys:['eurasia','europe','gb','ie','corsica','sardinia','sicily','crete','anatolia','africa','iceland'], hl:[] },
   world:  { bbox:[-170,-50,180,75], step:2.6, cos:false, ys:1.3, polys:['na','greenland','sa','africa','eurasia','gb','ie','iceland','japan','hokkaido','australia','sumatra','borneo','newguinea','madagascar','nz'], hl:[] }
 };
 // zone : fr | eu | world · cont : continent (fin du jeu) · kwh : multiplicateur du prix de l'électricité
@@ -725,7 +727,7 @@ const MOVE = { costFactor:0.05, perSlot:100, downtimeDays:1 };
 /* === DATA: bills === */
 const BILLS = { history:12, overdraftMonths:1, freeMonths:2, debtChurn:0.004, cats:['elec','water','rent','net','ins','secu','ops','salary','audit'],
   colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d', secu:'#b388ff', ops:'#7aa2ff', salary:'#e6e6e6', audit:'#ff7a1a' } };
-const MAP = { levels:5, clusterPx:22 };
+const MAP = { levels:5, clusterPx:26 };
 
 /* === DATA: economy === */
 const ECONOMY = {
@@ -1078,7 +1080,7 @@ fr: {
   cl_intro2:'Si tes nœuds tombent (attaque, panne), le SLA peut être violé : tu rembourses une partie du mois et la satisfaction baisse. Le cluster, Ceph et la HA (Boutique → Proxmox) protègent tes clients.',
   cl_income:'Revenus clients', cl_vm:'VM louées', cl_vm_use:'{u} / {a} (libres : {f})', cl_sat:'Satisfaction moyenne', cl_up:'Disponibilité clients', cl_up_ok:'nominale',
   cl_no_vm:'Aucune VM : achète un nœud Proxmox (Boutique → Machines) puis crée des VM dans sa fiche.',
-  cl_tab_offers:'Offres', cl_tab_contracts:'Contrats', cl_tab_certs:'Certifs',
+  cl_tab_offers:'Offres', cl_tab_contracts:'Contrats', cl_tab_certs:'Certifs', cl_tab_certs_long:'Certifications',
   cl_vms:'{n} VM', cl_months:'{n} mois', cl_req_cert:'Exige : {c}', cl_ddos:'Gaming : attire les DDoS', cl_expires:'Offre valable {d} j',
   cl_need_vm:'Il manque {n} VM libre(s)', cl_need_cert:'Certification requise : {c}', cl_need_ha:'SLA 99,99 % : il faut la HA Proxmox',
   cl_accept:'Signer', cl_decline:'Refuser', cl_no_offer:'Aucune offre pour l\'instant. Prochaine dans ~{d} j.', cl_offer_help:'Jusqu\'à {n} offres en attente. Les commerciaux (Équipe) en apportent plus, et mieux payées.',
@@ -1340,7 +1342,7 @@ en: {
   cl_intro2:'If your nodes go down (attack, failure), the SLA may be breached: you refund part of the month and satisfaction drops. Cluster, Ceph and HA (Shop → Proxmox) protect your clients.',
   cl_income:'Client revenue', cl_vm:'Rented VMs', cl_vm_use:'{u} / {a} (free: {f})', cl_sat:'Average satisfaction', cl_up:'Client availability', cl_up_ok:'nominal',
   cl_no_vm:'No VMs: buy a Proxmox node (Shop → Machines) then create VMs in its sheet.',
-  cl_tab_offers:'Offers', cl_tab_contracts:'Contracts', cl_tab_certs:'Certs',
+  cl_tab_offers:'Offers', cl_tab_contracts:'Contracts', cl_tab_certs:'Certs', cl_tab_certs_long:'Certifications',
   cl_vms:'{n} VM', cl_months:'{n} months', cl_req_cert:'Requires: {c}', cl_ddos:'Gaming: attracts DDoS', cl_expires:'Offer valid {d} d',
   cl_need_vm:'Missing {n} free VM(s)', cl_need_cert:'Certification required: {c}', cl_need_ha:'99.99% SLA: Proxmox HA needed',
   cl_accept:'Sign', cl_decline:'Decline', cl_no_offer:'No offers right now. Next one in ~{d} d.', cl_offer_help:'Up to {n} pending offers. Sales reps (Team) bring more, better paid ones.',
@@ -3227,7 +3229,10 @@ function geoView(key) {
   const sc = Math.min((W - 2 * pad) / ((l1 - l0) * k), (H - pad - padB) / ((b1 - b0) * ys)), ox = (W - (l1 - l0) * k * sc) / 2, oy = pad + (H - pad - padB - (b1 - b0) * sc * ys) / 2;
   const f = (lon, lat) => [ox + (lon - l0) * k * sc, oy + (b1 - lat) * sc * ys];
   let land = '', hl = '';
-  for (let lat = b1; lat >= b0; lat -= v.step) for (let lon = l0; lon <= l1; lon += v.step) {
+  // la grille couvre tout le cadre, pas seulement la bbox : pas de terres coupées net sur les côtés
+  const L0 = l0 - Math.ceil(ox / (k * sc) / v.step) * v.step, L1 = l0 + (W - ox) / (k * sc);
+  const B1 = b1 + Math.ceil(oy / (sc * ys) / v.step) * v.step, B0 = b1 - (H - oy) / (sc * ys);
+  for (let lat = B1; lat >= B0; lat -= v.step) for (let lon = L0; lon <= L1; lon += v.step) {
     if (!v.polys.some(n => inPoly(lon, lat, GEO_POLYS[n])) && !v.hl.some(n => inPoly(lon, lat, GEO_POLYS[n]))) continue;
     const [x, y] = f(lon, lat), d = 'M' + x.toFixed(1) + ' ' + y.toFixed(1) + 'h0';
     if (v.hl.some(n => inPoly(lon, lat, GEO_POLYS[n]))) hl += d; else land += d;
@@ -3894,6 +3899,7 @@ function placeChips(cur, onPick) {
   return S.places.length > 1 ? h('div', { class: 'chips' }, S.places.map(pl => h('button', { class: (pl.id === cur.id ? 'on' : '') + (pl.off ? ' off' : ''),
     onclick: () => onPick(pl) }, placeType(pl).icon + ' ' + (pl.type === 'home' ? t('place_home') : regionName(pl.region))))) : null;
 }
+function refreshKeep(id) { if (G.view === id) { const y = $('#view').scrollTop; showView(id); $('#view').scrollTop = y; } }
 function refreshOps() { if (G.view === 'ops') { const y = $('#view').scrollTop; showView('ops'); $('#view').scrollTop = y; } }
 function debtWord(v) { return t('debt_' + (v < 20 ? 0 : v < 45 ? 1 : v < 70 ? 2 : 3)); }
 VIEWS.ops = () => {
@@ -3940,6 +3946,9 @@ VIEWS.ops = () => {
       h('div', { class: 'btns', style: 'margin-top:8px' }, bkBtn, testBtn),
       bl ? h('div', { class: 'set-row' }, h('span', { class: 'up-desc' }, '🤖 ' + t('bk_auto') + (staffOf('sysadmin').length ? '' : ' (' + t('bk_auto_need') + ')')),
         sw(!!p.autoTest, () => { p.autoTest = !p.autoTest; Save.soon(); refreshOps(); }, t('bk_auto'))) : null));
+  // --- certifications (datacenters) ---
+  if (CERT.dcTypes.includes(p.type)) add.push(h('div', { class: 'h2' }, '📜 ' + t('cl_tab_certs_long')), h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('cert_help')),
+    CERTS.map(c => certCard(c, rows)));
   // --- maintenance ---
   add.push(h('div', { class: 'h2' }, '🔧 ' + t('ops_maint')),
     h('div', { class: 'card' }, h('div', { class: 'set-row' }, h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('ops_maint_contract')),
@@ -3978,7 +3987,7 @@ VIEWS.team = () => {
   rows.push(() => setText(tot, t('pl_month', { v: money(salaryTotal()) })));
   const cards = ROLES.map(r => {
     const mine = staffOf(r.id), active = roleActive(r);
-    const hb = active ? h('button', { class: 'btn sm', onclick: () => { if (hire(r.id)) showView('team'); } }) : null;
+    const hb = active ? h('button', { class: 'btn sm', onclick: () => { if (hire(r.id)) refreshKeep('team'); } }) : null;
     if (hb) rows.push(() => { const c = hireCost(r), full = staffOf(r.id).length >= r.max; setText(hb, full ? t('maxed') : t('team_hire', { v: money(c) })); hb.disabled = full || S.money < c; });
     return h('div', { class: 'card' + (active ? '' : ' dim') },
       h('div', { class: 'up' }, h('div', { class: 'up-ico' }, r.icon), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('role_' + r.id), h('span', { class: 'lvl' }, mine.length + '/' + r.max)),
@@ -3987,8 +3996,8 @@ VIEWS.team = () => {
       mine.map(x => {
         const tc = trainCost(x);
         return h('div', { class: 'mup' }, h('span', null, '👤'), h('div', { class: 'grow' }, h('b', null, x.name), h('div', { class: 'up-desc' }, t('lvl_' + STAFF.levels[x.lvl].key) + ' · ' + t('pl_month', { v: money(staffSalary(x)) }))),
-          tc ? h('button', { class: 'btn sm cy', disabled: S.money < tc, onclick: () => { if (train(x)) showView('team'); } }, '🎓 ' + money(tc)) : null,
-          h('button', { class: 'btn sm red', onclick: () => confirmBox(t('team_fire_q', { n: x.name }), () => { fire(x); showView('team'); }, true) }, '✕'));
+          tc ? h('button', { class: 'btn sm cy', disabled: S.money < tc, onclick: () => { if (train(x)) refreshKeep('team'); } }, '🎓 ' + money(tc)) : null,
+          h('button', { class: 'btn sm red', onclick: () => confirmBox(t('team_fire_q', { n: x.name }), () => { fire(x); refreshKeep('team'); }, true) }, '✕'));
       }));
   });
   G.live = () => rows.forEach(f => f()); G.live();
@@ -4072,7 +4081,7 @@ function contractCard(c, rows) {
 }
 function certCard(c, rows) {
   const st = S.certs[c.id], held = hasCert(c.id), aud = certAuditing(c.id), reqs = certReqs(c);
-  const btn = held || aud ? null : h('button', { class: 'btn sm', onclick: () => { if (startAudit(c.id)) refreshClients(); } });
+  const btn = held || aud ? null : h('button', { class: 'btn sm', onclick: () => { if (startAudit(c.id)) { refreshClients(); refreshOps(); } } });
   if (btn) rows.push(() => { setText(btn, '🔎 ' + t('cert_audit_btn', { v: money(c.cost) })); btn.disabled = !reqs.every(r => r.ok) || S.money < c.cost; });
   const status = held ? h('div', { class: 'up-desc green' }, '✅ ' + t('cert_held', { d: gameDate(st.next, true), v: money(c.cost * CERT.annual) }))
     : aud ? h('div', { class: 'up-desc gold' }, '⏳ ' + t('cert_auditing', { d: Math.max(1, Math.ceil((st.auditEnd - S.gameTime) / TIME.daySec)) })) : null;
