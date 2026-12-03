@@ -232,6 +232,36 @@
  - D60 Tutoriel : « Passer le tuto » se confirme dans la bulle (Oui / Non) au lieu d'une
    fenêtre masquée par le voile ; défilement automatique vers chaque nouvelle cible
    (ex. fail2ban dans Sécurité → Défenses).
+ PHASE 6 (v0.6.0)
+ - D61 Carte : marge intérieure autour des cartes géographiques, étiquettes gardées dans le
+       cadre (plus rien de coupé sur les bords), vue Monde moins écrasée, boutons de zoom
+       plus petits en bas à droite. En ville : un emplacement fixe par type de lieu.
+ - D62 Entreprise : demandée dès qu'on possède un micro-datacenter (fenêtre bloquante, aussi
+       pour les anciennes sauvegardes). Logo = initiales + couleur parmi 7. Le nom s'affiche
+       sur la carte, le terminal (root@nom), Plus, Clients, Paramètres (modifiable), Stats.
+ - D63 Proxmox : un nœud a des VM Debian (2 incluses, 8 max, 10 avec le cluster). Les VM
+       libres produisent 1 200 followers/s chacune ; les VM louées servent les clients.
+       Un serveur rack 2U au maximum peut évoluer en nœud Proxmox.
+       Cluster (3 nœuds) → Ceph → HA, dans Boutique → Proxmox.
+ - D64 Clients : revenu fixe par mois, payé en continu (compte dans les $/s). Le prix d'une
+       VM suit tes revenus de followers (40 s de revenus par VM et par mois, min. 2 M$),
+       × segment × SLA × certification exigée, figé à la signature, révisé au renouvellement.
+ - D65 SLA mesuré en minutes de jeu (1 jour = 24 h = 20 s). Les VM des clients remplissent
+       les nœuds dans l'ordre : sans HA, un nœud tombé coupe seulement les clients qu'il
+       héberge ; avec la HA, ses VM redémarrent ailleurs (1 min) s'il reste de la place ;
+       avec le cluster, les redémarrages de patch sont transparents. Les VM clients repartent
+       vite (snapshots) : 1 s d'arrêt d'un nœud = 6 min d'indisponibilité client. Une attaque partielle
+       = service dégradé, sans coupure client. Fuite de données : attaque réussie ≥ 3. Tant que le PRA
+       n'existe pas (phase 7), le SLA 99,99 % exige la HA Proxmox.
+ - D66 Certifications : audit payant de quelques jours si tous les prérequis concrets sont
+       remplis (employés, mesures de sécurité, sécurité physique et sauvegardes dans chaque
+       datacenter…). Audit de surveillance annuel = 30 % du prix/an, facturé chaque mois
+       (catégorie Audits). Une attaque réussie de gravité ≥ 4 peut suspendre une
+       certification (35 %, ou 17,5 % avec un RSSI). Uptime Tier III/IV en attendant les
+       onduleurs (phase 7) : lieu Tier III, technicien DC, redondance, HA.
+ - D67 Commercial : +30 % d'offres et +5 % de prix par point d'efficacité. RSSI : requis
+       ISO 27001 / SecNumCloud, risque de suspension ÷2. DPO : requis HDS / SecNumCloud,
+       fuites de données ÷2 sur la satisfaction. Les clients gaming attirent les DDoS.
  - D22 La « saveur Debian » (dist-upgrade) est dans Sécurité → Défenses :
        bookworm → trixie → forky → duke, chaque version renforce tous les vecteurs.
 =====================================================================
@@ -429,8 +459,8 @@ input.txt{width:100%; min-height:44px; background:#000; color:var(--green); bord
 @keyframes dash{to{stroke-dashoffset:-20}}
 
 /* === UI: map (zoom) === */
-.map-zoom{position:absolute; right:6px; top:6px; display:flex; gap:6px}
-.map-zoom button{width:44px; height:44px; border-radius:10px; background:#050807cc; border:1px solid var(--line); color:var(--green); font-size:20px; font-weight:800}
+.map-zoom{position:absolute; right:6px; bottom:6px; display:flex; flex-direction:column; gap:6px}
+.map-zoom button{width:38px; height:38px; border-radius:10px; background:#050807cc; border:1px solid var(--line); color:var(--green); font-size:20px; font-weight:800}
 .map-zoom button[disabled]{opacity:.3}
 .chips{display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:6px; scrollbar-width:none}
 .chips button{flex:none; min-height:44px; padding:0 12px; border-radius:22px; border:1px solid var(--line); color:var(--dim); white-space:nowrap; background:var(--panel)}
@@ -484,6 +514,15 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 @keyframes boom{to{transform:scale(3.5); opacity:0}}
 
 .term{background:#000; color:var(--green); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:11px; max-height:180px; overflow:hidden; white-space:pre-wrap; margin-top:8px}
+
+/* === UI: entreprise / clients === */
+.clogo{vertical-align:middle; flex:none}
+.map-wrap .map-label svg.clogo{width:14px; height:14px; display:inline-block; margin-right:2px; vertical-align:-3px}
+.co-colors{display:flex; gap:8px; flex-wrap:wrap; margin:8px 0}
+.co-col{width:38px; height:38px; border-radius:10px; border:3px solid transparent}
+.co-col.on{border-color:#fff; box-shadow:0 0 10px #fff6}
+.co-prev{display:flex; align-items:center; gap:12px; margin-top:8px; font-size:18px}
+.co-banner{display:flex; align-items:center; gap:10px; margin-bottom:10px}
 
 /* === UI: tutorial === */
 #tut{position:fixed; inset:0; z-index:78; pointer-events:none}
@@ -550,10 +589,10 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.5.4';
-const SAVE_VERSION = 6;
+const APP_VERSION = '0.6.0';
+const SAVE_VERSION = 7;
 const GAME_ID = 'rack-and-root';
-const PHASE = 5;
+const PHASE = 6;
 
 const START_MONEY = 42;   // la réponse à la grande question sur la vie, l'univers et le reste
 
@@ -592,7 +631,7 @@ const TIERS = [
   { id:'tower', icon:'🗄️', size:4,  base:7e4,   fps:80,   w:400,  c:'#ffa53d', prefix:'tower' },
   { id:'r1u',   icon:'🔲', size:6,  base:7e5,   fps:400,  w:600,  c:'#39ff88', prefix:'r1u' },
   { id:'r2u',   icon:'🔳', size:10, base:8e6,   fps:2000, w:1100, c:'#b388ff', prefix:'r2u' },
-  { id:'pve',   icon:'🧊', size:10, base:5e7,   fps:0,    w:1300, c:'#ff7a1a', prefix:'pve' }  // via VM (phase 6)
+  { id:'pve',   icon:'🧊', size:10, base:5e7,   fps:0,    w:1300, c:'#ff7a1a', prefix:'pve' }  // production via les VM (voir PVE)
 ];
 const MACHINE = { costGrowth:1.17, sellRatio:0.4, hostDigits:2, hostMax:63 };
 // 4 améliorations par machine : coût = base du palier × costFactor × growth^niveau ; bonus = +x par niveau
@@ -635,7 +674,7 @@ const GEO_POLYS = {
 const GEO_VIEWS = {
   france: { bbox:[-5.5,41.2,9.8,51.3], step:0.22, cos:true, polys:['europe','gb','corsica','sardinia'], hl:['france','corsica'] },
   europe: { bbox:[-11,35,30,61], step:0.5, cos:true, polys:['europe','gb','ie','corsica','sardinia','sicily','crete','anatolia','africa','iceland'], hl:[] },
-  world:  { bbox:[-170,-50,180,75], step:2.6, cos:false, polys:['na','greenland','sa','africa','eurasia','gb','ie','iceland','japan','hokkaido','australia','sumatra','borneo','newguinea','madagascar','nz'], hl:[] }
+  world:  { bbox:[-170,-50,180,75], step:2.6, cos:false, ys:1.3, polys:['na','greenland','sa','africa','eurasia','gb','ie','iceland','japan','hokkaido','australia','sumatra','borneo','newguinea','madagascar','nz'], hl:[] }
 };
 // zone : fr | eu | world · cont : continent (fin du jeu) · kwh : multiplicateur du prix de l'électricité
 const REGIONS = [
@@ -684,9 +723,9 @@ const PLACE = { costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:72
 // déménagement : coût = base du palier × costFactor + perSlot × taille ; arrêt = jours en jeu
 const MOVE = { costFactor:0.05, perSlot:100, downtimeDays:1 };
 /* === DATA: bills === */
-const BILLS = { history:12, overdraftMonths:1, freeMonths:2, debtChurn:0.004, cats:['elec','water','rent','net','ins','secu','ops','salary'],
-  colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d', secu:'#b388ff', ops:'#7aa2ff', salary:'#e6e6e6' } };
-const MAP = { levels:5, clusterPx:18 };
+const BILLS = { history:12, overdraftMonths:1, freeMonths:2, debtChurn:0.004, cats:['elec','water','rent','net','ins','secu','ops','salary','audit'],
+  colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d', secu:'#b388ff', ops:'#7aa2ff', salary:'#e6e6e6', audit:'#ff7a1a' } };
+const MAP = { levels:5, clusterPx:22 };
 
 /* === DATA: economy === */
 const ECONOMY = {
@@ -716,7 +755,11 @@ const UPGRADES = [
   { id:'freecool',   cat:'energy', icon:'❄️', base:2e6,   growth:4, max:3, eff:'pueAdd',      val:-0.1 },
   { id:'haproxy',    cat:'redund', icon:'⚖️', base:2000,  growth:1, max:1, eff:'redundancy',  val:0.15 },
   { id:'keepalived', cat:'redund', icon:'🔀', base:15000, growth:1, max:1, eff:'redundancy',  val:0.15 },
-  { id:'geodns',     cat:'redund', icon:'🌍', base:5e5,   growth:1, max:1, eff:'redundancy',  val:0.2 }
+  { id:'geodns',     cat:'redund', icon:'🌍', base:5e5,   growth:1, max:1, eff:'redundancy',  val:0.2 },
+  // Proxmox (nodes = nœuds requis, req = amélioration requise)
+  { id:'corosync',   cat:'pve', icon:'🔗', base:2e7,   growth:1, max:1, eff:'pve', nodes:3 },
+  { id:'ceph',       cat:'pve', icon:'🐙', base:8e7,   growth:1, max:1, eff:'pve', nodes:3, req:'corosync' },
+  { id:'pveha',      cat:'pve', icon:'♻️', base:2.5e8, growth:1, max:1, eff:'pve', nodes:3, req:'ceph' }
 ];
 for (const u of UPGRADES) u.cat = u.cat || 'click';
 
@@ -909,6 +952,59 @@ const PHYS = [
 const CHECK_LINES = ['smartctl -a /dev/nvme0', 'openssl x509 -checkend 2592000', 'apt list --upgradable', 'borg check /srv/backup',
   'cat /proc/mdstat', 'sensors', 'df -h', 'chronyc tracking', 'journalctl -p err -b', 'ipmitool sdr', 'systemctl --failed', 'ps aux --sort=-%cpu'];
 
+/* === DATA: entreprise === */
+const COMPANY = { nameMax:24, colors:['#39ff88','#22e6ff','#ff3df0','#ffd447','#ffa53d','#b388ff','#ff4d6a'], unlock:'microdc' };
+
+/* === DATA: proxmox === */
+// Un nœud Proxmox héberge des VM Debian : les VM libres produisent des followers, les VM louées servent les clients.
+// vmFps = followers/s par VM libre · vmBase × vmGrowth^(VM du nœud) = prix d'une VM · vmStart = VM incluses · vmMax = capacité
+// Les VM des clients sont réparties en remplissant les nœuds dans l'ordre : un nœud qui tombe ne touche que ses clients.
+// Attaque partielle = service dégradé (pas d'interruption pour les clients) · patch avec cluster = migration à chaud
+const PVE = { vmFps:1200, vmBase:5e6, vmGrowth:1.25, vmStart:2, vmMax:8, vmW:60,
+  clusterNodes:3, clusterVm:2,      // cluster (corosync) : +2 VM par nœud, migration à chaud pendant les redémarrages
+  cephFps:1.15, cephBreak:0.5,      // Ceph : +15 % de prod des VM, pannes matérielles 2× plus courtes
+  haRestartMin:1 };                 // HA : une VM tombée redémarre ailleurs en ~3 min (si la capacité le permet)
+
+/* === DATA: clients === */
+// rev = revenu mensuel d'une VM : max(vmRevMin, vmRevSec × revenus/s des followers) × mul du segment × mul du SLA
+// sla : v = disponibilité promise (%) · credit = part du mois remboursée en cas de violation · ha = exige la HA Proxmox
+const CLIENTS = { firstDays:1, offerDays:4, offerLife:[6,10], offersMax:3, months:[3,12],
+  vmRevMin:2e6, vmRevSec:40, revJitter:0.2, certBonus:1.3,
+  sla:[ { v:99.5, mul:1, credit:0.1 }, { v:99.9, mul:1.25, credit:0.15 }, { v:99.95, mul:1.5, credit:0.2 }, { v:99.99, mul:2, credit:0.3, ha:true } ],
+  satStart:70, satOk:6, satViol:10, satLeak:5, satLeakSens:10, satCertLost:30, quitBelow:25, quitChance:0.35, renewMin:55, renewBoost:1.08,
+  leakCats:['web','auth','malware','human','apt','supply','zeroday','phys'],   // attaques qui exfiltrent des données
+  salesOffer:0.3, salesRev:0.05, salesMax:2, dpoLeak:0.5, gamingDdos:0.4,
+  minPerSec:6,      // minutes d'indisponibilité client par seconde d'arrêt d'un nœud (snapshots Proxmox : les VM repartent bien avant la machine)
+  cancelMonths:1 };
+// cert = certification exigée (certChance = probabilité) · sens = données sensibles (fuite plus grave)
+const SEGMENTS = [
+  { id:'startup', icon:'🚀', vms:[1,3],  mul:1,   sla:[0,1], w:3 },
+  { id:'ecom',    icon:'🛒', vms:[2,5],  mul:1.4, sla:[1,2], w:2.5, cert:'pcidss', certChance:0.6 },
+  { id:'gaming',  icon:'🎮', vms:[3,8],  mul:1.2, sla:[1,2], w:2, ddos:true },
+  { id:'health',  icon:'🏥', vms:[2,6],  mul:2,   sla:[1,3], w:1.5, cert:'hds', certChance:1, sens:true },
+  { id:'bank',    icon:'🏦', vms:[4,10], mul:2.5, sla:[2,3], w:1, cert:'iso27001', certChance:1, sens:true },
+  { id:'intl',    icon:'🌍', vms:[4,12], mul:2.2, sla:[1,3], w:1, cert:'soc2', certChance:0.8 },
+  { id:'public',  icon:'🏛️', vms:[5,14], mul:3,   sla:[2,3], w:0.6, cert:'secnum', certChance:1, sens:true } ];
+const CLIENT_NAMES = { pre:['Nova','Pixel','Hexa','Blue','Orbi','Kiwi','Lumen','Quanta','Vertex','Zen','Atlas','Echo','Iris','Nexa','Opal','Sigma','Terra','Volt'],
+  suf:{ startup:['Lab','.io','AI','Soft'], ecom:['Shop','Market','Store'], gaming:['Games','Arena','Play'], health:['Santé','Care','Med'],
+    bank:['Bank','Pay','Finance'], intl:['Global','Corp','Group'], public:['Admin','Agence','Gouv'] } };
+
+/* === DATA: certifications === */
+// cost = audit initial · days = durée de l'audit · audit annuel = annual × cost (facturé chaque mois, catégorie Audits)
+// req : staff (rôles), sec (mesures), rs (recherche), phys / backup (niveau min. dans chaque datacenter), debian, up (améliorations), cert, place
+// kwhMul = baisse du prix de l'électricité · revMul = bonus sur tous les contrats · breach = peut être suspendue après un incident grave
+const CERT = { annual:0.3, breachChance:0.35, cisoBreach:0.5, dcTypes:['microdc','tier3','hyper'] };
+const CERTS = [
+  { id:'iso27001', icon:'🔐', cost:5e8,   days:6,  breach:true, revMul:1.05, req:{ staff:['ciso'], sec:['mfa','auditd','cis'], phys:2, backup:2 } },
+  { id:'pcidss',   icon:'💳', cost:1e9,   days:6,  breach:true, req:{ sec:['waf','mfa','vlan'], phys:2 } },
+  { id:'hds',      icon:'🏥', cost:1.5e9, days:8,  breach:true, req:{ cert:['iso27001'], staff:['dpo'], sec:['vault'], backup:3 } },
+  { id:'soc2',     icon:'📋', cost:2e9,   days:8,  breach:true, req:{ cert:['iso27001'], staff:['soc'], sec:['wazuh'] } },
+  { id:'secnum',   icon:'🇫🇷', cost:2e10, days:15, breach:true, req:{ cert:['iso27001','hds'], staff:['ciso','dpo'], sec:['soc'], rs:['zerotrust'], phys:5, debian:2 } },
+  { id:'iso50001', icon:'⚡', cost:3e8,   days:5,  kwhMul:0.9,  req:{ up:['green','freecool'] } },
+  { id:'iso14001', icon:'🌱', cost:6e8,   days:5,  kwhMul:0.95, req:{ cert:['iso50001'], up:['solar'] } },
+  { id:'tier3',    icon:'🏛️', cost:1e10,  days:10, revMul:1.1,  req:{ place:'tier3', staff:['dctech'], up:['keepalived','geodns'], phys:4 } },
+  { id:'tier4',    icon:'🏰', cost:1e11,  days:15, revMul:1.15, req:{ cert:['tier3'], up:['pveha'], phys:6, backup:3 } } ];
+
 /* === DATA: save === */
 const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
 
@@ -951,12 +1047,11 @@ const TABS = [
 ];
 const MORE_VIEWS = [
   {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln'},
-  {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients', phase:6},
+  {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients'},
   {id:'team', icon:'👥', key:'view_team'}, {id:'achievements', icon:'🏆', key:'view_ach', phase:8},
   {id:'stats', icon:'📊', key:'view_stats'}, {id:'settings', icon:'⚙️', key:'view_settings'}
 ];
 const SOON = {
-clients:{icon:'🤝', phase:6, key:'teaser_clients'},
   achievements:{icon:'🏆', phase:8, key:'teaser_ach'} };
 
 /* =====================================================================
@@ -975,6 +1070,40 @@ fr: {
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
+  co_title:'Fonde ton entreprise', co_desc:'Ton premier micro-datacenter ! Il est temps de devenir une vraie entreprise : choisis un nom et une couleur pour ton logo. Ça débloque les clients, les certifications et Proxmox.',
+  co_placeholder:'Nom de l\'entreprise', co_color:'Couleur du logo', co_found:'Fonder l\'entreprise', co_bad:'Donne un nom à ton entreprise.', co_edit_t:'Modifier l\'entreprise',
+  co_founded_t:'{n} est née !', co_founded:'Plus → Clients : des contrats B2B vont arriver. Il te faut des VM Proxmox pour les héberger.', co_since:'Fondée en {d}', co_section:'Entreprise', co_edit:'Modifier',
+  cl_locked_t:'Pas encore d\'entreprise', cl_locked:'Achète ton premier micro-datacenter (Boutique → Lieux) pour fonder ton entreprise et signer des clients.',
+  cl_intro_t:'Tes premiers clients', cl_intro:'Des entreprises veulent louer tes VM Proxmox. Chaque contrat demande des VM, un SLA (disponibilité promise) et parfois une certification. Il rapporte un revenu fixe chaque mois, sans dépendre des followers.',
+  cl_intro2:'Si tes nœuds tombent (attaque, panne), le SLA peut être violé : tu rembourses une partie du mois et la satisfaction baisse. Le cluster, Ceph et la HA (Boutique → Proxmox) protègent tes clients.',
+  cl_income:'Revenus clients', cl_vm:'VM louées', cl_vm_use:'{u} / {a} (libres : {f})', cl_sat:'Satisfaction moyenne', cl_up:'Disponibilité clients', cl_up_ok:'nominale',
+  cl_no_vm:'Aucune VM : achète un nœud Proxmox (Boutique → Machines) puis crée des VM dans sa fiche.',
+  cl_tab_offers:'Offres', cl_tab_contracts:'Contrats', cl_tab_certs:'Certifs',
+  cl_vms:'{n} VM', cl_months:'{n} mois', cl_req_cert:'Exige : {c}', cl_ddos:'Gaming : attire les DDoS', cl_expires:'Offre valable {d} j',
+  cl_need_vm:'Il manque {n} VM libre(s)', cl_need_cert:'Certification requise : {c}', cl_need_ha:'SLA 99,99 % : il faut la HA Proxmox',
+  cl_accept:'Signer', cl_decline:'Refuser', cl_no_offer:'Aucune offre pour l\'instant. Prochaine dans ~{d} j.', cl_offer_help:'Jusqu\'à {n} offres en attente. Les commerciaux (Équipe) en apportent plus, et mieux payées.',
+  cl_no_contract:'Aucun contrat signé. Va dans Offres.', cl_sla_help:'Indisponibilité autorisée par mois : 99,5 % → 3,6 h · 99,9 % → 43 min · 99,95 % → 22 min · 99,99 % → 4 min. Une violation coûte une partie du mois et 10 points de satisfaction. Sous 25 %, le client peut partir. Les VM d\'un client remplissent tes nœuds dans l\'ordre : un nœud qui tombe ne coupe que les clients qu\'il héberge.',
+  cl_down:'Indispo ce mois : {a} / {b} autorisées', cl_cert_missing:'Certification perdue : {c}', cl_left:'Reste {n} mois', cl_viol:'{n} violation(s) de SLA',
+  cl_cancel:'Résilier', cl_cancel_q:'Résilier le contrat de {n} ? Pénalité : {v}.',
+  cl_signed:'🤝 Contrat signé avec {n} : +{v}/mois', cl_new_offer:'🤝 Nouvelle offre client (Plus → Clients)', cl_breach:'🔓 Fuite de données chez tes clients : satisfaction en baisse',
+  cl_lost_end:'👋 {n} ne renouvelle pas son contrat.', cl_lost_sat:'😠 {n} résilie son contrat (satisfaction trop basse).',
+  cl_month:'🤝 Clients : {ok} SLA respecté(s), {v} violé(s)', cl_credit:'pénalités {v}', cl_renewed:'🔁 {n} renouvelle son contrat !',
+  seg_startup:'Startup', seg_ecom:'E-commerce', seg_gaming:'Gaming', seg_health:'Santé', seg_bank:'Banque', seg_intl:'International', seg_public:'Secteur public',
+  cert_iso27001:'ISO 27001', cert_pcidss:'PCI DSS', cert_hds:'HDS', cert_soc2:'SOC 2', cert_secnum:'SecNumCloud', cert_iso50001:'ISO 50001', cert_iso14001:'ISO 14001', cert_tier3:'Uptime Tier III', cert_tier4:'Uptime Tier IV',
+  certd_iso27001:'Grands comptes et banques. +5 % sur tous les contrats.', certd_pcidss:'E-commerce et paiement.', certd_hds:'Hébergement de données de santé.', certd_soc2:'Clients internationaux.',
+  certd_secnum:'Secteur public. La plus exigeante.', certd_iso50001:'Management de l\'énergie : électricité −10 %.', certd_iso14001:'Management environnemental : électricité −5 %.',
+  certd_tier3:'Datacenter Tier III : +10 % sur tous les contrats.', certd_tier4:'Datacenter Tier IV : +15 % sur tous les contrats.',
+  cert_help:'Une certification se passe par un audit payant de quelques jours, si tous les prérequis sont remplis (dans chaque datacenter pour la sécurité physique et les sauvegardes). Un audit de surveillance annuel est facturé chaque mois (Audits). Un incident grave peut la faire suspendre : un RSSI réduit ce risque.',
+  cert_audit_btn:'Audit · {v}', cert_held:'Certifiée · prochain audit {d} ({v}/an)', cert_auditing:'Audit en cours · {d} j',
+  cert_audit_start:'🔎 Audit {c} lancé ({d})', cert_won_t:'Certification obtenue !', cert_won:'{c} : de nouveaux clients te font confiance.', cert_failed:'❌ Audit {c} échoué : un prérequis n\'est plus rempli.',
+  cert_lost_audit:'❌ {c} perdue à l\'audit de surveillance (prérequis manquant).', cert_lost_breach:'🚨 {c} suspendue après un incident de sécurité grave !',
+  req_cert:'Certification {c}', req_staff:'Employé : {r}', req_rs:'Recherche : {r}', req_place:'Posséder : {p}', req_phys:'Sécurité physique ≥ {l} (datacenters)', req_backup:'Sauvegardes ≥ {l} (datacenters)',
+  vm_title:'VM Debian', vm_count:'{n} / {c}', vm_buy:'Créer une VM · {v}', vm_info:'Une VM libre produit {v} followers/s. Les VM louées servent tes clients (Plus → Clients). Production actuelle : {f} % des VM libres.',
+  vm_short:'{n} VM', shop_pve:'Proxmox', pve_info:'Cluster, stockage Ceph et haute disponibilité pour tes nœuds Proxmox : indispensables pour des SLA élevés.',
+  pve_need_nodes:'Requiert {n} nœuds Proxmox ({h}/{n})',
+  up_corosync:'Cluster Proxmox (corosync)', up_ceph:'Stockage Ceph', up_pveha:'Haute disponibilité (HA)',
+  effd_corosync:'+2 VM par nœud · migration à chaud pendant les redémarrages (patchs sans coupure client)', effd_ceph:'+15 % de prod des VM · pannes matérielles 2× plus courtes', effd_pveha:'Un nœud tombe ? Ses VM redémarrent ailleurs en ~3 min. Requis pour le SLA 99,99 %',
+  st_company:'Entreprise', st_clients:'Clients actifs / signés', st_certs:'Certifications', st_cl_income:'Revenus clients',
   tut_earn_t:'💵 Il te manque des $', tut_earn:'Retourne sur le terminal et tape pour gagner de quoi payer la prochaine étape. Le tuto reprend tout seul dès que tu as assez.',
   tut_earn_left:'Encore {v} à gagner (objectif : {n}).', tut_time_on:'⏱️ Fin du tuto : le temps s\'écoule maintenant normalement (1 jour = 20 s).',
   tut_first_block:'🛡 Première attaque bloquée par fail2ban ! Retrouve-la dans Sécurité → Journal.',
@@ -1005,8 +1134,8 @@ fr: {
   role_sales:'Commercial', role_ciso:'RSSI', role_dpo:'DPO', role_drp:'Responsable PRA',
   roled_sysadmin:'Check-ups automatiques (tous les 5 jours) et réparations gratuites.', roled_neteng:'Pare-feu plus efficaces (+8 % par niveau).',
   roled_soc:'Détection et réponse aux attaques (+5 % de détection).', roled_pentester:'Moins de risque lié aux CVE ouvertes, et découvre des CVE.',
-  roled_dctech:'Moins de pannes matérielles, réparations plus rapides.', roled_sales:'Plus d\'offres de clients.', roled_ciso:'Requis pour les certifications.',
-  roled_dpo:'Requis pour les certifications (données personnelles).', roled_drp:'Pilote le plan de reprise d\'activité.',
+  roled_dctech:'Moins de pannes matérielles, réparations plus rapides.', roled_sales:'Plus d\'offres de clients, et mieux payées.', roled_ciso:'Requis pour ISO 27001 et SecNumCloud. Divise par 2 le risque de perdre une certification après un incident.',
+  roled_dpo:'Requis pour HDS et SecNumCloud. Les fuites de données touchent 2× moins tes clients.', roled_drp:'Pilote le plan de reprise d\'activité.',
   lvl_junior:'Junior', lvl_confirmed:'Confirmé', lvl_senior:'Senior',
   team_hired:'🤝 {n} rejoint l\'équipe ({r})', team_hire:'Embaucher ({v})', team_salary:'Salaire junior : {v}/mois', team_fire_q:'Se séparer de {n} ?',
   team_total:'{n} employé(s)', team_help:'Embaucher coûte un mois de salaire. Former un employé (🎓) le fait passer au niveau supérieur : plus efficace, mais mieux payé.',
@@ -1060,7 +1189,7 @@ fr: {
   rs_ti:'Threat Intel disponible : {v} (gagnée à chaque attaque bloquée)', rs_cost:'{v} TI',
   log_all:'Tout', log_all_types:'Tous les types', log_by:'arrêtée par {d}', log_luck:'ratée par chance (aucune défense)', log_empty:'Aucune attaque pour l\'instant.',
   atk_toast:'🚨 {a} réussie sur {host} : −{v}', atk_ransom:'🔐 Ransomware ! {place} chiffré : machines hors ligne {d}',
-  m_down_reboot:'🔄 redémarrage', m_down_attack:'🚨 compromise', m_down_ransom:'🔐 chiffrée', m_down_regression:'💥 régression',
+  m_down_reboot:'🔄 redémarrage', m_down_attack:'🚨 compromise', m_down_partial:'⚠️ dégradée', m_down_ransom:'🔐 chiffrée', m_down_regression:'💥 régression',
   cat_secu:'Sécurité (abonnements)',
   vw_tagline:'Bulletins de sécurité indépendants · Debian & Proxmox', vw_search:'Rechercher (ID, paquet, titre…)', vw_open_ours:'CVE ouvertes chez nous',
   vw_exploited:'exploitées activement', vw_avg:'délai moyen de correction', vw_mine:'Me concerne', vw_sort_date:'Tri : date', vw_sort_score:'Tri : score',
@@ -1184,7 +1313,7 @@ fr: {
   rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
   rec_mismatch:'Les deux séquences diffèrent. Recommence.', rec_badlen:'Il faut entre {a} et {b} actions en moins de 60 s.',
   rec_finish:'Terminer', rec_count:'{n} actions',
-  test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
+  test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
   test_fmt:'Formatage des nombres', test_migrate:'Migration de sauvegarde', test_hash:'Constante de la combinaison', test_storage:'Stockage local',
   test_all_ok:'✅ Tous les tests passent', test_fail:'❌ {n} test(s) en échec',
   int_click:'Valeur du clic', int_crit:'Chance critique', int_critmult:'Multiplicateur critique', int_combo:'Combo max (paliers)',
@@ -1203,6 +1332,40 @@ en: {
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
+  co_title:'Found your company', co_desc:'Your first micro-datacenter! Time to become a real company: pick a name and a colour for your logo. This unlocks clients, certifications and Proxmox.',
+  co_placeholder:'Company name', co_color:'Logo colour', co_found:'Found the company', co_bad:'Give your company a name.', co_edit_t:'Edit company',
+  co_founded_t:'{n} is born!', co_founded:'More → Clients: B2B contracts will come in. You need Proxmox VMs to host them.', co_since:'Founded in {d}', co_section:'Company', co_edit:'Edit',
+  cl_locked_t:'No company yet', cl_locked:'Buy your first micro-datacenter (Shop → Sites) to found your company and sign clients.',
+  cl_intro_t:'Your first clients', cl_intro:'Companies want to rent your Proxmox VMs. Each contract needs VMs, an SLA (promised availability) and sometimes a certification. It pays a fixed income every month, independent of followers.',
+  cl_intro2:'If your nodes go down (attack, failure), the SLA may be breached: you refund part of the month and satisfaction drops. Cluster, Ceph and HA (Shop → Proxmox) protect your clients.',
+  cl_income:'Client revenue', cl_vm:'Rented VMs', cl_vm_use:'{u} / {a} (free: {f})', cl_sat:'Average satisfaction', cl_up:'Client availability', cl_up_ok:'nominal',
+  cl_no_vm:'No VMs: buy a Proxmox node (Shop → Machines) then create VMs in its sheet.',
+  cl_tab_offers:'Offers', cl_tab_contracts:'Contracts', cl_tab_certs:'Certs',
+  cl_vms:'{n} VM', cl_months:'{n} months', cl_req_cert:'Requires: {c}', cl_ddos:'Gaming: attracts DDoS', cl_expires:'Offer valid {d} d',
+  cl_need_vm:'Missing {n} free VM(s)', cl_need_cert:'Certification required: {c}', cl_need_ha:'99.99% SLA: Proxmox HA needed',
+  cl_accept:'Sign', cl_decline:'Decline', cl_no_offer:'No offers right now. Next one in ~{d} d.', cl_offer_help:'Up to {n} pending offers. Sales reps (Team) bring more, better paid ones.',
+  cl_no_contract:'No signed contract. Check Offers.', cl_sla_help:'Allowed downtime per month: 99.5% → 3.6 h · 99.9% → 43 min · 99.95% → 22 min · 99.99% → 4 min. A breach costs part of the month and 10 satisfaction points. Below 25%, the client may leave. A client\'s VMs fill your nodes in order: a node going down only cuts the clients it hosts.',
+  cl_down:'Downtime this month: {a} / {b} allowed', cl_cert_missing:'Certification lost: {c}', cl_left:'{n} months left', cl_viol:'{n} SLA breach(es)',
+  cl_cancel:'Terminate', cl_cancel_q:'Terminate the contract with {n}? Penalty: {v}.',
+  cl_signed:'🤝 Contract signed with {n}: +{v}/month', cl_new_offer:'🤝 New client offer (More → Clients)', cl_breach:'🔓 Client data leak: satisfaction drops',
+  cl_lost_end:'👋 {n} does not renew its contract.', cl_lost_sat:'😠 {n} terminates its contract (satisfaction too low).',
+  cl_month:'🤝 Clients: {ok} SLA met, {v} breached', cl_credit:'penalties {v}', cl_renewed:'🔁 {n} renews its contract!',
+  seg_startup:'Startup', seg_ecom:'E-commerce', seg_gaming:'Gaming', seg_health:'Healthcare', seg_bank:'Banking', seg_intl:'International', seg_public:'Public sector',
+  cert_iso27001:'ISO 27001', cert_pcidss:'PCI DSS', cert_hds:'HDS', cert_soc2:'SOC 2', cert_secnum:'SecNumCloud', cert_iso50001:'ISO 50001', cert_iso14001:'ISO 14001', cert_tier3:'Uptime Tier III', cert_tier4:'Uptime Tier IV',
+  certd_iso27001:'Key accounts and banks. +5% on all contracts.', certd_pcidss:'E-commerce and payments.', certd_hds:'Health data hosting.', certd_soc2:'International clients.',
+  certd_secnum:'Public sector. The toughest one.', certd_iso50001:'Energy management: electricity −10%.', certd_iso14001:'Environmental management: electricity −5%.',
+  certd_tier3:'Tier III datacenter: +10% on all contracts.', certd_tier4:'Tier IV datacenter: +15% on all contracts.',
+  cert_help:'A certification needs a paid audit lasting a few days, once all prerequisites are met (in every datacenter for physical security and backups). A yearly surveillance audit is billed monthly (Audits). A serious incident can get it suspended: a CISO lowers that risk.',
+  cert_audit_btn:'Audit · {v}', cert_held:'Certified · next audit {d} ({v}/yr)', cert_auditing:'Audit in progress · {d} d',
+  cert_audit_start:'🔎 {c} audit started ({d})', cert_won_t:'Certification earned!', cert_won:'{c}: new clients trust you.', cert_failed:'❌ {c} audit failed: a prerequisite is no longer met.',
+  cert_lost_audit:'❌ {c} lost at the surveillance audit (missing prerequisite).', cert_lost_breach:'🚨 {c} suspended after a serious security incident!',
+  req_cert:'{c} certification', req_staff:'Staff: {r}', req_rs:'Research: {r}', req_place:'Own: {p}', req_phys:'Physical security ≥ {l} (datacenters)', req_backup:'Backups ≥ {l} (datacenters)',
+  vm_title:'Debian VMs', vm_count:'{n} / {c}', vm_buy:'Create a VM · {v}', vm_info:'A free VM produces {v} followers/s. Rented VMs serve your clients (More → Clients). Current output: {f}% of VMs free.',
+  vm_short:'{n} VM', shop_pve:'Proxmox', pve_info:'Cluster, Ceph storage and high availability for your Proxmox nodes: a must for high SLAs.',
+  pve_need_nodes:'Requires {n} Proxmox nodes ({h}/{n})',
+  up_corosync:'Proxmox cluster (corosync)', up_ceph:'Ceph storage', up_pveha:'High availability (HA)',
+  effd_corosync:'+2 VMs per node · live migration during reboots (patches without client downtime)', effd_ceph:'+15% VM output · hardware failures 2× shorter', effd_pveha:'A node goes down? Its VMs restart elsewhere in ~3 min. Required for the 99.99% SLA',
+  st_company:'Company', st_clients:'Active / signed clients', st_certs:'Certifications', st_cl_income:'Client revenue',
   tut_earn_t:'💵 Short on $', tut_earn:'Go back to the terminal and tap to earn enough for the next step. The tutorial resumes by itself as soon as you have enough.',
   tut_earn_left:'{v} left to earn (goal: {n}).', tut_time_on:'⏱️ Tutorial done: time now flows normally (1 day = 20 s).',
   tut_first_block:'🛡 First attack blocked by fail2ban! Find it in Security → Log.',
@@ -1233,8 +1396,8 @@ en: {
   role_sales:'Sales rep', role_ciso:'CISO', role_dpo:'DPO', role_drp:'DR manager',
   roled_sysadmin:'Automatic health checks (every 5 days) and free repairs.', roled_neteng:'More effective firewalls (+8% per level).',
   roled_soc:'Attack detection and response (+5% detection).', roled_pentester:'Less risk from open CVEs, and finds CVEs.',
-  roled_dctech:'Fewer hardware failures, faster repairs.', roled_sales:'More client offers.', roled_ciso:'Required for certifications.',
-  roled_dpo:'Required for certifications (personal data).', roled_drp:'Runs the disaster recovery plan.',
+  roled_dctech:'Fewer hardware failures, faster repairs.', roled_sales:'More client offers, better paid.', roled_ciso:'Required for ISO 27001 and SecNumCloud. Halves the risk of losing a certification after an incident.',
+  roled_dpo:'Required for HDS and SecNumCloud. Data leaks hurt your clients 2× less.', roled_drp:'Runs the disaster recovery plan.',
   lvl_junior:'Junior', lvl_confirmed:'Mid-level', lvl_senior:'Senior',
   team_hired:'🤝 {n} joins the team ({r})', team_hire:'Hire ({v})', team_salary:'Junior salary: {v}/month', team_fire_q:'Let {n} go?',
   team_total:'{n} employee(s)', team_help:'Hiring costs one month of salary. Training (🎓) moves someone up a level: more effective, but better paid.',
@@ -1288,7 +1451,7 @@ en: {
   rs_ti:'Threat Intel available: {v} (earned from each blocked attack)', rs_cost:'{v} TI',
   log_all:'All', log_all_types:'All types', log_by:'stopped by {d}', log_luck:'missed by luck (no defense)', log_empty:'No attack yet.',
   atk_toast:'🚨 {a} succeeded on {host}: −{v}', atk_ransom:'🔐 Ransomware! {place} encrypted: machines offline for {d}',
-  m_down_reboot:'🔄 rebooting', m_down_attack:'🚨 compromised', m_down_ransom:'🔐 encrypted', m_down_regression:'💥 regression',
+  m_down_reboot:'🔄 rebooting', m_down_attack:'🚨 compromised', m_down_partial:'⚠️ degraded', m_down_ransom:'🔐 encrypted', m_down_regression:'💥 regression',
   cat_secu:'Security (subscriptions)',
   vw_tagline:'Independent security bulletins · Debian & Proxmox', vw_search:'Search (ID, package, title…)', vw_open_ours:'open CVEs in our fleet',
   vw_exploited:'actively exploited', vw_avg:'average time to patch', vw_mine:'Affects me', vw_sort_date:'Sort: date', vw_sort_score:'Sort: score',
@@ -1412,7 +1575,7 @@ en: {
   rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
   rec_mismatch:'The two sequences differ. Start over.', rec_badlen:'You need {a} to {b} actions within 60 s.',
   rec_finish:'Finish', rec_count:'{n} actions',
-  test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
+  test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
   test_fmt:'Number formatting', test_migrate:'Save migration', test_hash:'Combination constant', test_storage:'Local storage',
   test_all_ok:'✅ All tests pass', test_fail:'❌ {n} test(s) failing',
   int_click:'Tap value', int_crit:'Crit chance', int_critmult:'Crit multiplier', int_combo:'Max combo (steps)',
@@ -1437,7 +1600,7 @@ function h(tag, props, ...kids) {
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else e.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
   return e;
 }
 function setText(el, s) { if (el && el.textContent !== s) el.textContent = s; }
@@ -1505,6 +1668,7 @@ function defaultState() {
     machines: [], nextId: 1, places: [{ id: 'home', type: 'home', region: HOME_REGION, racks: 0, off: false, paid: 0 }], milestones: {},
     nextPlaceId: 1, bills: [], debt: { since: null }, mapMax: 0,
     sec: { fw: [0, 0, 0, 0], items: {}, research: {}, debian: 0, rep: SECURITY.repStart, log: [], lastSuccess: 0 },
+    company: null, clients: { offers: [], list: [], next: null, nextId: 1, lost: 0 }, certs: {},
     cves: [], legends: {}, dayIndex: null, vulnAlert: false, patchN: 0, staff: [], nextStaffId: 1,
     stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0, placesBought: 0, billsPaid: 0, moves: 0,
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
@@ -1546,6 +1710,8 @@ function flowStep(F0, P, c, a, dt) {
   return { F: Feq + (F0 - Feq) * e, money: a * (Feq * dt + (F0 - Feq) * (1 - e) / c) };
 }
 function advance(dt, offline) {
+  const ci = clientsIncomeSec() * dt;
+  if (ci > 0) { if (offline) { S.money += ci; S.totalMoney += ci; } else earn(ci); }
   const r = flowStep(S.followers, followersPerSec(), churnRate() + extraChurn(), arpu() * (G.avail == null ? 1 : G.avail), dt);
   S.followers = Math.max(0, r.F);
   if (r.money > 0) { if (offline) { S.money += r.money; S.totalMoney += r.money; } else earn(r.money); }
@@ -1553,12 +1719,14 @@ function advance(dt, offline) {
 function offlineCapSec() { return TIME.offlineCapH * 3600; }
 function earn(v) { S.money += v; S.totalMoney += v; G.hist[G.histIdx] += v; }
 function moneyRate() { let s = 0; for (const v of G.hist) s += v; return s / CLICK.rateWindowS; }
-function canBuy(u) { return !(u.max && lvl(u.id) >= u.max) && S.money >= upCost(u, lvl(u.id)); }
+const upLocked = u => (u.nodes && pveNodes().length < u.nodes) || (u.req && !hasUp(u.req));
+function canBuy(u) { return !(u.max && lvl(u.id) >= u.max) && !upLocked(u) && S.money >= upCost(u, lvl(u.id)); }
 function buyUpgrade(id) {
   const u = UPGRADES.find(x => x.id === id);
   if (!u || !canBuy(u)) { sfx('error'); return false; }
   S.money -= upCost(u, lvl(u.id));
   S.upgrades[id] = lvl(id) + 1;
+  if (u.cat === 'pve') machinesChanged();
   sfx('buy'); vib(FX.vibBuy);
   toast(t('toast_bought', { name: t('up_' + id) }));
   S.stats.upgradesBought++;
@@ -1636,10 +1804,10 @@ function restorePlace(p) {
   return true;
 }
 function placePue(p) { const pt = placeType(p); return pt.rackSlots ? Math.max(PLACE.pueMin, pt.pue + effSum('pueAdd')) : pt.pue; }
-function kwhPrice(p) { const r = regionById(p.region); return placeType(p).kwh * (r ? r.kwh : 1) * effMul('kwhMul') * (p.type === 'home' ? effMul('homeElecMul') : 1); }
+function kwhPrice(p) { const r = regionById(p.region); return certKwhMul() * placeType(p).kwh * (r ? r.kwh : 1) * effMul('kwhMul') * (p.type === 'home' ? effMul('homeElecMul') : 1); }
 // Coûts mensuels d'un lieu (un lieu coupé ne coûte rien)
 function placeCosts(p) {
-  const z = { elec: 0, water: 0, rent: 0, net: 0, ins: 0, secu: 0, ops: 0, salary: 0, total: 0, kw: 0, fps: 0 };
+  const z = { elec: 0, water: 0, rent: 0, net: 0, ins: 0, secu: 0, ops: 0, salary: 0, audit: 0, total: 0, kw: 0, fps: 0 };
   if (p.off) return z;
   const pt = placeType(p), ms = machinesIn(p.id);
   const W = ms.reduce((a, m) => a + machineW(m), 0), kwhIT = W * PLACE.hoursPerMonth / 1000;
@@ -1658,6 +1826,7 @@ function billEstimate() {
   for (const p of S.places) { const c = placeCosts(p); for (const k of BILLS.cats) b[k] += c[k]; b.total += c.total; }
   const sm = secMonthly(); b.secu += sm; b.total += sm;
   b.salary = salaryTotal(); b.total += b.salary;
+  b.audit = certMonthly(); b.total += b.audit;
   return b;
 }
 /* === CORE: moves === */
@@ -1682,23 +1851,26 @@ const mupCost = (m, u) => Math.ceil(TIERS[m.tier].base * u.costFactor * Math.pow
 const machineBonus = m => MACHINE_UPS.reduce((a, u) => a + mupLvl(m, u.id) * u.bonus, 0);
 const allMaxed = m => MACHINE_UPS.every(u => mupLvl(m, u.id) >= u.max);
 const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
-const machineW = m => TIERS[m.tier].w;
+const machineW = m => TIERS[m.tier].w + (isPve(m) ? (m.vms || 0) * PVE.vmW : 0);
+// production de base : un nœud Proxmox produit via ses VM libres (non louées à des clients)
+const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) : TIERS[m.tier].fps;
 function globalFpsMul() { return 1; /* phases suivantes : succès, recherche… */ }
 function machineFps(m) {
   if (!m.place || inTransit(m) || isDown(m)) return 0;
   const p = placeById(m.place); if (!p || p.off) return 0;
-  return TIERS[m.tier].fps * (1 + machineBonus(m)) * (G.prod.mul[m.tier] || 1) * globalFpsMul();
+  return baseFps(m) * (1 + machineBonus(m)) * (G.prod.mul[m.tier] || 1) * globalFpsMul();
 }
 function computeProd() {
   const cnt = TIERS.map(() => 0);
   for (const m of S.machines) if (m.place) cnt[m.tier]++;
   const mul = cnt.map(n => Math.pow(MILESTONES.mult, MILESTONES.counts.filter(c => n >= c).length));
   G.prod = { cnt, mul, fps: 0 };
+  const vs = vmState(); G.vmFree = vs.all ? 1 - vs.used / vs.all : 1;
   let fps = 0, cap = 0;
   for (const m of S.machines) {
     fps += machineFps(m);
     const p = m.place && placeById(m.place);
-    if (p && !p.off) cap += TIERS[m.tier].fps * (1 + machineBonus(m)) * (mul[m.tier] || 1) * globalFpsMul();
+    if (p && !p.off) cap += baseFps(m) * (1 + machineBonus(m)) * (mul[m.tier] || 1) * globalFpsMul();
   }
   G.prod.fps = fps; G.prod.cap = cap;
   G.avail = cap > 0 ? clamp(fps * (1 + effSum('redundancy')) / cap, 0, 1) : 1;
@@ -1728,6 +1900,7 @@ function buyMachine(tier, pid) {
   S.money -= cost;
   const n = S.nextId++;
   const m = { id: n, tier, host: hostDefault(tier, n), place: null, ups: {}, spent: cost };
+  if (isPve(m)) m.vms = PVE.vmStart;
   S.machines.push(m); S.stats.bought++; freshInstall(m);
   const target = pid ? placeById(pid) : S.places.find(p => fitsIn(p, tier));
   const ok = target && installMachine(m, target.id);
@@ -1750,7 +1923,7 @@ function buyMachineUp(m, uid) {
 }
 function evolveCheck(m) {
   const next = m.tier + 1;
-  if (next >= TIERS.length || next > TIERS.length - 2) return { ok: false, msg: t('m_evolve_top') }; // Proxmox : par achat (phase 6)
+  if (next >= TIERS.length) return { ok: false, msg: t('m_evolve_top') };
   if (!allMaxed(m)) return { ok: false, msg: t('m_evolve_need') };
   if (!m.place) return { ok: false, msg: t('m_evolve_install') };
   const p = placeById(m.place);
@@ -1765,6 +1938,7 @@ function evolveMachine(m) {
   S.money -= ch.cost; m.spent = (m.spent || 0) + ch.cost;
   if (m.host === hostDefault(m.tier, m.id)) m.host = hostDefault(ch.next, m.id);
   m.tier = ch.next; m.ups = {}; S.stats.evolved++; freshInstall(m);
+  if (isPve(m)) m.vms = Math.max(m.vms || 0, PVE.vmStart);
   sfx('evolve'); vib(FX.vibCrit);
   if (!G.silent) { toast(t('m_evolved', { host: m.host, t: tierName(m.tier) })); particles(innerWidth / 2, innerHeight / 2, FX.critParticles, ['#ffd447', '#22e6ff', '#39ff88']); }
   machinesChanged();
@@ -1870,6 +2044,9 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
+  // 6 → 7 : phase 6 (entreprise, clients, certifications, VM Proxmox)
+  6: d => { d.company = d.company || null; d.clients = d.clients || { offers: [], list: [], next: null, nextId: 1, lost: 0 }; d.certs = d.certs || {};
+    for (const m of d.machines || []) if (m.tier === 6 && m.vms == null) m.vms = 2; return d; },
   0: d => { d.settings = d.settings || {}; return d; },
   1: d => { d.machines = d.machines || []; d.places = d.places || [{ id: 'home', type: 'home' }]; d.nextId = d.nextId || 1; return d; },
   2: d => { (d.places || []).forEach(p => { p.region = p.region || HOME_REGION; p.racks = p.racks || 0; p.off = !!p.off; p.paid = p.paid || 0; });
@@ -2144,7 +2321,8 @@ function launchAttacks(dt) {
   let done = 0;
   for (const A of ATTACKS) {
     if (A.era > era) continue;
-    const exp = A.rate / 60 * f * dt;
+    const gaming = A.cat === 'ddos' ? S.clients.list.filter(c => segById(c.seg).ddos).length : 0;
+    const exp = A.rate / 60 * f * dt * (1 + CLIENTS.gamingDdos * gaming);
     let n = Math.floor(exp) + (Math.random() < exp % 1 ? 1 : 0);
     while (n-- > 0 && done++ < SECURITY.maxPerTick) resolveAttack(A);
   }
@@ -2161,7 +2339,7 @@ function resolveAttack(A, forced) {
     const gain = (SECURITY.tiPerSev * A.sev + tiAdd()) * tiMul();
     S.ti += gain; e.by = (G.def[A.cat] && G.def[A.cat].top) || '—';
   } else if (out === 'partial') {
-    downMachine(m, SECURITY.partialDays * (1 - det), 'attack');
+    downMachine(m, SECURITY.partialDays * (1 - det), 'partial');
   } else {
     const k = (1 - det) * (A.ransom ? SECURITY.ransomMul : 1);
     const loss = Math.min(Math.max(0, S.money) * SECURITY.moneyCap, A.sev * A.sev * SECURITY.moneySec * Math.max(1, incomePerSec()) * k);
@@ -2173,6 +2351,8 @@ function resolveAttack(A, forced) {
     if (saved) { S.money += loss * (1 - OPS.restoredLoss); e.v = loss * OPS.restoredLoss; for (const x of machinesIn(p.id)) downMachine(x, OPS.restoreDays, 'ransom'); }
     else if (A.ransom && p) { for (const x of machinesIn(p.id)) downMachine(x, SECURITY.ransomDays * (1 - det), 'ransom'); }
     else downMachine(m, SECURITY.downDays[A.sev] * (1 - det), 'attack');
+    if (isPve(m) && A.sev >= 3 && CLIENTS.leakCats.includes(A.cat)) clientsBreach(A, m);
+    if (A.sev >= 4) certBreach();
     if (!G.silent) {
       if (saved) toast(t('bk_saved', { p: placeName(p), d: t('days_n', { n: OPS.restoreDays }) }));
       else if (A.ransom && p) toast(t('atk_ransom', { place: placeName(p), d: t('days_n', { n: +(SECURITY.ransomDays * (1 - det)).toFixed(1) }) }));
@@ -2187,6 +2367,7 @@ function resolveAttack(A, forced) {
 function downMachine(m, days, why) {
   if (days <= 0) return;
   const until = S.gameTime + days * TIME.daySec;
+  if (isPve(m) && !isDown(m)) pveNodeDown(m, why);
   if (!m.downUntil || m.downUntil < until) { m.downUntil = until; m.downWhy = why; }
 }
 function threatLevel() {
@@ -2291,7 +2472,7 @@ function checkDays() {
 }
 function onNewDay() {
   S.sec.rep = Math.min(100, S.sec.rep + SECURITY.repRegenPerDay);
-  opsDay();
+  opsDay(); clientsDay(); certsDay();
   if (!S.machines.length) return;
   if (Math.random() < 1 / CVE.meanDays) publishCve();
   // CVE légendaires
@@ -2352,6 +2533,248 @@ function hire(roleId) {
 function train(x) { const c = trainCost(x); if (!c || S.money < c) { sfx('error'); return false; } S.money -= c; x.lvl++; sfx('upgrade'); staffChanged(); return true; }
 function fire(x) { S.staff.splice(S.staff.indexOf(x), 1); staffChanged(); }
 function staffChanged() { computeDefense(); G.bill = billEstimate(); Save.soon(); }
+
+/* =====================================================================
+   === SYSTEM: entreprise ===
+   ===================================================================== */
+const hasCompany = () => !!S.company;
+function companyInitials(name) {
+  const w = String(name || '').trim().split(/[\s\-_.&]+/).filter(Boolean);
+  if (!w.length) return '??';
+  return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
+}
+const companySlug = () => S.company ? (S.company.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20) || 'corp') : 'homelab';
+function foundCompany(name, color) {
+  name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, COMPANY.nameMax);
+  if (!name) return false;
+  S.company = { name, color: COMPANY.colors.includes(color) ? color : COMPANY.colors[0], since: S.gameTime };
+  if (S.clients.next == null) S.clients.next = S.gameTime + CLIENTS.firstDays * TIME.daySec;
+  Save.soon(); return true;
+}
+
+/* =====================================================================
+   === SYSTEM: proxmox ===
+   ===================================================================== */
+const isPve = m => TIERS[m.tier].id === 'pve';
+const hasUp = id => lvl(id) > 0;
+const pveNodes = () => S.machines.filter(m => isPve(m) && m.place);
+const vmCap = () => PVE.vmMax + (hasUp('corosync') ? PVE.clusterVm : 0);
+const vmCost = m => Math.ceil(PVE.vmBase * Math.pow(PVE.vmGrowth, m.vms || 0));
+function buyVm(m) {
+  if (!isPve(m) || (m.vms || 0) >= vmCap()) return false;
+  const c = vmCost(m); if (S.money < c) { sfx('error'); return false; }
+  S.money -= c; m.vms = (m.vms || 0) + 1; m.spent = (m.spent || 0) + c;
+  sfx('install'); machinesChanged(); return true;
+}
+// État du parc de VM : all = VM installées (lieux allumés) · up = VM disponibles pour les clients · used = VM louées
+function vmState() {
+  let all = 0, up = 0;
+  for (const m of S.machines) {
+    if (!isPve(m) || !m.place) continue;
+    const p = placeById(m.place); if (!p || p.off) continue;
+    const n = m.vms || 0; all += n;
+    if (nodeUpForClients(m)) up += n;
+  }
+  return { all, up, used: Math.min(all, clientVms()) };
+}
+// cluster : pendant un redémarrage planifié (patch), les VM migrent à chaud ; attaque partielle = dégradé mais en ligne
+const nodeUpForClients = m => !inTransit(m) && (!isDown(m) || m.downWhy === 'partial' || (m.downWhy === 'reboot' && hasUp('corosync')));
+// Placement des VM clients : on remplit les nœuds dans l'ordre (VM non placées = client en panne)
+function placeClientVms() {
+  const nodes = S.machines.filter(m => isPve(m) && m.place && !(placeById(m.place) || {}).off).map(m => ({ m, free: m.vms || 0 })), map = {};
+  for (const c of S.clients.list) {
+    let need = c.vms; const parts = [];
+    for (const nd of nodes) { if (!need) break; const k = Math.min(need, nd.free); if (k > 0) { parts.push([nd.m, k]); nd.free -= k; need -= k; } }
+    map[c.id] = parts;
+  }
+  return map;
+}
+const clientVms = () => S.clients.list.reduce((a, c) => a + c.vms, 0);
+const freeVms = () => Math.max(0, vmState().all - clientVms());
+
+/* =====================================================================
+   === SYSTEM: clients ===
+   ===================================================================== */
+const clientsOn = () => hasCompany();
+const segById = id => SEGMENTS.find(s => s.id === id);
+const certById = id => CERTS.find(c => c.id === id);
+const hasCert = id => !!(S.certs[id] && S.certs[id].ok);
+const salesPow = () => Math.min(CLIENTS.salesMax * 2, staffPower('sales'));
+const certRevMul = () => CERTS.reduce((m, c) => m * (hasCert(c.id) && c.revMul ? c.revMul : 1), 1);
+const clientRev = c => c.rev * certRevMul();
+const clientsIncomeSec = () => S.clients.list.reduce((a, c) => a + clientRev(c), 0) / MONTH_SEC;
+const offersMax = () => CLIENTS.offersMax + Math.floor(salesPow());
+function vmQuote() { return Math.max(CLIENTS.vmRevMin, CLIENTS.vmRevSec * S.followers * arpu()); }
+function clientName(seg) {
+  const P = CLIENT_NAMES.pre, X = CLIENT_NAMES.suf[seg], used = new Set(S.clients.list.concat(S.clients.offers).map(c => c.name));
+  for (let k = 0; k < 20; k++) { const n = P[Math.floor(Math.random() * P.length)] + X[Math.floor(Math.random() * X.length)]; if (!used.has(n)) return n; }
+  return P[0] + X[0] + ' ' + S.clients.nextId;
+}
+function newOffer(opt) {
+  opt = opt || {};
+  let seg = opt.seg && segById(opt.seg);
+  if (!seg) {
+    // les segments qui exigent une certification qu'on n'a pas sont moins fréquents
+    const ws = SEGMENTS.map(s => s.w * (s.cert && !hasCert(s.cert) ? 0.5 : 1)), tot = ws.reduce((a, b) => a + b, 0);
+    let r = Math.random() * tot; seg = SEGMENTS.find((s, i) => (r -= ws[i]) < 0) || SEGMENTS[0];
+  }
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const vms = opt.vms || ri(seg.vms[0], seg.vms[1]), sla = opt.sla != null ? opt.sla : ri(seg.sla[0], seg.sla[1]);
+  const cert = opt.cert !== undefined ? opt.cert : seg.cert && Math.random() < seg.certChance ? seg.cert : (vms >= 8 ? 'iso27001' : null);
+  const jit = 1 + (Math.random() * 2 - 1) * CLIENTS.revJitter;
+  const rev = Math.round(vms * vmQuote() * seg.mul * CLIENTS.sla[sla].mul * (cert ? CLIENTS.certBonus : 1) * (1 + CLIENTS.salesRev * salesPow()) * jit);
+  const o = { id: S.clients.nextId++, seg: seg.id, name: opt.name || clientName(seg.id), vms, sla, cert, rev,
+    months: opt.months || ri(CLIENTS.months[0], CLIENTS.months[1]), exp: S.gameTime + ri(CLIENTS.offerLife[0], CLIENTS.offerLife[1]) * TIME.daySec };
+  S.clients.offers.push(o);
+  return o;
+}
+// pourquoi une offre ne peut pas être acceptée (liste vide = ok)
+function offerBlocks(o) {
+  const b = [];
+  if (freeVms() < o.vms) b.push(t('cl_need_vm', { n: o.vms - freeVms() }));
+  if (o.cert && !hasCert(o.cert)) b.push(t('cl_need_cert', { c: t('cert_' + o.cert) }));
+  if (CLIENTS.sla[o.sla].ha && !hasUp('pveha')) b.push(t('cl_need_ha'));
+  return b;
+}
+function acceptOffer(id) {
+  const o = S.clients.offers.find(x => x.id === id); if (!o || offerBlocks(o).length) { sfx('error'); return null; }
+  S.clients.offers.splice(S.clients.offers.indexOf(o), 1);
+  const c = Object.assign({}, o, { start: S.gameTime, end: S.gameTime + o.months * MONTH_SEC, sat: CLIENTS.satStart, down: 0, viol: 0 });
+  delete c.exp;
+  S.clients.list.push(c); S.stats.clients = (S.stats.clients || 0) + 1;
+  sfx('milestone'); vib(FX.vibCrit);
+  if (!G.silent) toast(t('cl_signed', { n: c.name, v: money(clientRev(c)) }));
+  machinesChanged(); return c;
+}
+function declineOffer(id) { const i = S.clients.offers.findIndex(x => x.id === id); if (i >= 0) S.clients.offers.splice(i, 1); Save.soon(); }
+const cancelCost = c => Math.ceil(clientRev(c) * CLIENTS.cancelMonths);
+function cancelClient(c) {
+  const k = cancelCost(c); if (S.money < k) { sfx('error'); return false; }
+  S.money -= k; S.clients.list.splice(S.clients.list.indexOf(c), 1); S.clients.lost = (S.clients.lost || 0) + 1;
+  machinesChanged(); return true;
+}
+function loseClient(c, why) {
+  const i = S.clients.list.indexOf(c); if (i < 0) return;
+  S.clients.list.splice(i, 1); S.clients.lost = (S.clients.lost || 0) + 1;
+  if (!G.silent) toast(t('cl_lost_' + why, { n: c.name }));
+  computeProd();
+}
+// Disponibilité vue par les clients, appelée à chaque tick
+function clientsTick(dt) {
+  const L = S.clients.list; if (!L.length) { G.clientUp = 1; return; }
+  let tot = 0, downV = 0;
+  if (hasUp('pveha')) {
+    // HA : les VM d'un nœud tombé redémarrent ailleurs tant qu'il reste de la capacité
+    const st = vmState(), need = clientVms(), f = need ? Math.max(0, 1 - st.up / need) : 0;
+    for (const c of L) { c.down += f * CLIENTS.minPerSec * dt; tot += c.vms; downV += f * c.vms; }
+  } else {
+    const map = placeClientVms();
+    for (const c of L) {
+      const parts = map[c.id] || [], hosted = parts.reduce((a, x) => a + x[1], 0);
+      const off = c.vms - hosted + parts.reduce((a, x) => a + (nodeUpForClients(x[0]) ? 0 : x[1]), 0), f = off / c.vms;
+      c.down += f * CLIENTS.minPerSec * dt; tot += c.vms; downV += off;
+    }
+  }
+  G.clientUp = tot ? 1 - downV / tot : 1;
+}
+// Un nœud tombe : avec la HA, ses VM redémarrent ailleurs (quelques minutes d'interruption)
+function pveNodeDown(m, why) {
+  if (why === 'reboot' || why === 'partial' || !S.clients.list.length || !hasUp('pveha')) return;
+  const map = placeClientVms();
+  for (const c of S.clients.list) if ((map[c.id] || []).some(x => x[0] === m)) c.down += PVE.haRestartMin;
+}
+// Attaque réussie sur un nœud qui héberge des clients : fuite de données
+function clientsBreach(A, node) {
+  if (!S.clients.list.length) return;
+  const k = staffOf('dpo').length ? CLIENTS.dpoLeak : 1, map = placeClientVms();
+  const hit = S.clients.list.filter(c => !node || (map[c.id] || []).some(x => x[0] === node)); if (!hit.length) return;
+  for (const c of hit) c.sat = Math.max(0, c.sat - (CLIENTS.satLeak + (segById(c.seg).sens ? CLIENTS.satLeakSens : 0)) * k * (A.sev / 5));
+  if (!G.silent) toast(t('cl_breach'));
+}
+function clientsDay() {
+  if (!clientsOn()) return;
+  S.clients.offers = S.clients.offers.filter(o => o.exp > S.gameTime);
+  if (S.clients.next == null) S.clients.next = S.gameTime;
+  if (S.gameTime >= S.clients.next) {
+    if (S.clients.offers.length < offersMax()) { newOffer(); if (!G.silent) toast(t('cl_new_offer')); }
+    S.clients.next = S.gameTime + CLIENTS.offerDays * TIME.daySec * (0.7 + Math.random() * 0.6) / (1 + CLIENTS.salesOffer * salesPow());
+  }
+}
+// Fin de mois : SLA, satisfaction, renouvellements, résiliations
+function clientsMonth() {
+  const rep = { ok: 0, viol: 0, credit: 0, renewed: [], left: [] };
+  for (const c of S.clients.list.slice()) {
+    const sla = CLIENTS.sla[c.sla], allowed = (100 - sla.v) / 100 * 30 * 1440;
+    if (c.down > allowed) { const cr = clientRev(c) * sla.credit; S.money -= cr; rep.credit += cr; rep.viol++; c.viol++; c.sat = Math.max(0, c.sat - CLIENTS.satViol); }
+    else { rep.ok++; c.sat = Math.min(100, c.sat + CLIENTS.satOk); }
+    c.lastDown = c.down; c.down = 0;
+    if (c.cert && !hasCert(c.cert)) c.sat = Math.max(0, c.sat - CLIENTS.satCertLost);
+    if (S.gameTime >= c.end) {
+      if (c.sat >= CLIENTS.renewMin && Math.random() < c.sat / 100 && !(c.cert && !hasCert(c.cert))) {
+        c.rev = Math.round(Math.max(c.rev * CLIENTS.renewBoost, c.vms * vmQuote() * segById(c.seg).mul * sla.mul * (c.cert ? CLIENTS.certBonus : 1)));
+        c.end = S.gameTime + c.months * MONTH_SEC; rep.renewed.push(c.name);
+      } else { rep.left.push(c.name); loseClient(c, 'end'); }
+    } else if (c.sat < CLIENTS.quitBelow && Math.random() < CLIENTS.quitChance) { rep.left.push(c.name); loseClient(c, 'sat'); }
+  }
+  G.clientReport = S.clients.list.length || rep.left.length ? rep : null;
+}
+
+/* =====================================================================
+   === SYSTEM: certifications ===
+   ===================================================================== */
+const dcPlaces = () => S.places.filter(p => CERT.dcTypes.includes(p.type));
+// liste des prérequis d'une certification : { ok, txt }
+function certReqs(c) {
+  const r = c.req, out = [], add = (ok, txt) => out.push({ ok: !!ok, txt });
+  for (const x of r.cert || []) add(hasCert(x), t('req_cert', { c: t('cert_' + x) }));
+  for (const x of r.staff || []) add(staffOf(x).length, t('req_staff', { r: t('role_' + x) }));
+  for (const x of r.sec || []) add(hasSec(x), t('sec_' + x));
+  for (const x of r.rs || []) add(hasRs(x), t('req_rs', { r: t('rs_' + x) }));
+  for (const x of r.up || []) add(hasUp(x), t('up_' + x));
+  if (r.place) add(S.places.some(p => p.type === r.place), t('req_place', { p: t('place_' + r.place) }));
+  const dcs = dcPlaces();
+  if (r.phys) add(dcs.length && dcs.every(p => physLvl(p) >= r.phys), t('req_phys', { l: t('phys_' + PHYS[r.phys].id) }));
+  if (r.backup) add(dcs.length && dcs.every(p => backupLvl(p) >= r.backup), t('req_backup', { l: t('bk_' + BACKUPS[r.backup].id) }));
+  if (r.debian) add((S.sec.debian || 0) >= r.debian, 'Debian ' + debName(DEBIAN[r.debian]));
+  return out;
+}
+const certReady = c => certReqs(c).every(x => x.ok);
+const certAuditing = id => !!(S.certs[id] && S.certs[id].auditEnd && !S.certs[id].ok);
+function startAudit(id) {
+  const c = certById(id);
+  if (!c || hasCert(id) || certAuditing(id) || !certReady(c) || S.money < c.cost) { sfx('error'); return false; }
+  S.money -= c.cost; S.certs[id] = { ok: false, auditEnd: S.gameTime + c.days * TIME.daySec };
+  sfx('install'); if (!G.silent) toast(t('cert_audit_start', { c: t('cert_' + id), d: t('days_n', { n: c.days }) }));
+  Save.soon(); return true;
+}
+function certsDay() {
+  for (const c of CERTS) {
+    const st = S.certs[c.id]; if (!st) continue;
+    if (!st.ok && st.auditEnd && S.gameTime >= st.auditEnd) {
+      if (certReady(c)) { st.ok = true; st.since = S.gameTime; st.next = S.gameTime + TIME.yearMonths * MONTH_SEC; delete st.auditEnd;
+        S.stats.certs = (S.stats.certs || 0) + 1; if (!G.silent) announce(c.icon, t('cert_won_t'), t('cert_won', { c: t('cert_' + c.id) })); }
+      else { delete S.certs[c.id]; if (!G.silent) toast(t('cert_failed', { c: t('cert_' + c.id) })); }
+    } else if (st.ok && S.gameTime >= st.next) {
+      // audit de surveillance annuel
+      if (certReady(c)) st.next = S.gameTime + TIME.yearMonths * MONTH_SEC;
+      else loseCert(c.id, 'audit');
+    }
+  }
+  G.bill = billEstimate();
+}
+function loseCert(id, why) {
+  if (!hasCert(id)) return;
+  delete S.certs[id]; S.stats.certsLost = (S.stats.certsLost || 0) + 1;
+  if (!G.silent) { sfx('alarm'); toast(t('cert_lost_' + why, { c: t('cert_' + id) })); }
+  G.bill = billEstimate(); computeDefense();
+}
+// Incident grave : une certification peut être suspendue (moins probable avec un RSSI)
+function certBreach() {
+  const k = CERT.breachChance * (staffOf('ciso').length ? CERT.cisoBreach : 1);
+  for (const c of CERTS) if (c.breach && hasCert(c.id) && Math.random() < k) { loseCert(c.id, 'breach'); break; }
+}
+const certMonthly = () => CERTS.reduce((a, c) => a + (hasCert(c.id) ? c.cost * CERT.annual / TIME.yearMonths : 0), 0);
+const certKwhMul = () => CERTS.reduce((m, c) => m * (hasCert(c.id) && c.kwhMul ? c.kwhMul : 1), 1);
 
 /* =====================================================================
    === SYSTEM: ops (sauvegardes, check-ups, dette technique, sécurité physique) ===
@@ -2433,7 +2856,7 @@ function opsDay() {
     // pannes matérielles
     if (Math.random() < breakdownChance(p)) {
       const ms = machinesIn(p.id).filter(m => !isDown(m)), m = ms[Math.floor(Math.random() * ms.length)];
-      if (m) { downMachine(m, OPS.breakDays * (p.maint ? OPS.maintDown : 1) * dctechDownMul(), 'hardware'); S.stats.breakdowns = (S.stats.breakdowns || 0) + 1;
+      if (m) { downMachine(m, OPS.breakDays * (p.maint ? OPS.maintDown : 1) * dctechDownMul() * (isPve(m) && hasUp('ceph') ? PVE.cephBreak : 1), 'hardware'); S.stats.breakdowns = (S.stats.breakdowns || 0) + 1;
         if (!G.silent) toast(t('ops_breakdown', { host: m.host, p: placeName(p) })); }
     }
     // tests de restauration
@@ -2462,7 +2885,7 @@ function tick(dtReal) {
   const frozen = tutOn();   // tuto : le temps de jeu n'avance qu'avec les étapes
   if (!frozen) S.gameTime += dt;
   computeProd();
-  if (!frozen) { advance(dt); checkDays(); checkMonth(); launchAttacks(dt); sampleUptime(); }
+  if (!frozen) { advance(dt); clientsTick(dt); checkDays(); checkMonth(); launchAttacks(dt); sampleUptime(); }
   for (const pid in G.checkups) if (performance.now() - G.checkups[pid].start >= OPS.checkSec * 1000) {
     const pl = placeById(pid); if (!pl) { delete G.checkups[pid]; continue; }
     const f = finishCheckup(pl); sfx(f.length ? 'alarm' : 'buy');
@@ -2484,10 +2907,14 @@ function checkMonth() {
   G.monthBatch = []; G.debtWarn = null; G.debtQuit = null;
   while (S.monthIndex < m) { S.monthIndex++; onNewMonth(); }
   notifyBills(G.monthBatch);
+  if (G.clientReport && !G.silent) { const r = G.clientReport; G.clientReport = null;
+    if (r.ok + r.viol) toast(t('cl_month', { ok: r.ok, v: r.viol }) + (r.credit ? ' · ' + t('cl_credit', { v: money(r.credit) }) : ''));
+    r.renewed.forEach(n => toast(t('cl_renewed', { n }))); }
 }
 // Paiement des factures à la fin de chaque mois en jeu
 function onNewMonth() {
   computeProd();
+  clientsMonth();
   if (S.monthIndex <= BILLS.freeMonths) { G.monthBatch.push(0); G.freeMonth = true; S.patchN = 0; return; }
   const b = billEstimate();
   S.money -= b.total; S.stats.billsPaid += b.total;
@@ -2747,13 +3174,15 @@ function pinState(places) {
   if (places.some(p => machinesIn(p.id).some(inTransit))) return '#ffa53d';
   return '#39ff88';
 }
-function regionPin(x, y, places, label) {
+function regionPin(x, y, places, label, W = 360, H = 200) {
+  // l'étiquette est décalée pour ne jamais sortir du cadre (bords gauche/droit, bas)
+  const lw = String(label).length * 4.6, lx = clamp(0, 3 + lw / 2 - x, W - 3 - lw / 2 - x), ly = y + 22 > H ? -13 : 19;
   const col = pinState(places), big = places.reduce((a, p) => Object.keys(PLACE_TYPES).indexOf(p.type) > Object.keys(PLACE_TYPES).indexOf(a.type) ? p : a, places[0]);
   const g = sv('g', { class: 'pin', transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` },
     sv('circle', { class: 'pulse', r: 9, fill: 'none', stroke: col, 'stroke-width': 1.6 }),
     sv('circle', { r: 9, fill: '#0b1612', stroke: col, 'stroke-width': 1.6 }),
     sv('text', { 'text-anchor': 'middle', y: 3.5, 'font-size': 9 }, placeType(big).icon),
-    sv('text', { 'text-anchor': 'middle', y: 19, 'font-size': 7.5, fill: '#c9ffe1', 'font-family': 'monospace', stroke: '#04100b', 'stroke-width': 2.5, 'paint-order': 'stroke' }, label));
+    sv('text', { 'text-anchor': 'middle', x: lx.toFixed(1), y: ly, 'font-size': 7.5, fill: '#c9ffe1', 'font-family': 'monospace', stroke: '#04100b', 'stroke-width': 2.5, 'paint-order': 'stroke' }, label));
   if (places.length > 1) g.append(sv('circle', { cx: 7, cy: -7, r: 5, fill: col }), sv('text', { x: 7, y: -4.8, 'text-anchor': 'middle', 'font-size': 6.5, 'font-weight': 700, fill: '#02110a', 'font-family': 'monospace' }, String(places.length)));
   g.addEventListener('click', () => { sfx('blip'); pickPlace(places); });
   for (const p of places) G.mapPins[p.id] = [x, y];
@@ -2774,9 +3203,11 @@ function citySvg() {
   svg.append(sv('circle', { cx: 180, cy: 100, r: 72, fill: 'none', stroke: '#123326', 'stroke-width': 5 }));
   for (let a = 0; a < 6; a++) { const r = a * Math.PI / 3 + .3; svg.append(sv('line', { x1: 180, y1: 100, x2: 180 + Math.cos(r) * 200, y2: 100 + Math.sin(r) * 200, stroke: '#0f2a20', 'stroke-width': 3 })); }
   const here = S.places.filter(p => p.region === HOME_REGION);
-  const home = here.filter(p => p.type === 'home'), others = here.filter(p => p.type !== 'home');
-  if (home.length) svg.append(regionPin(150, 118, home, t('place_home')));
-  others.forEach((p, i) => { const a = -Math.PI / 2 + i * 1.1; svg.append(regionPin(180 + Math.cos(a) * 72, 100 + Math.sin(a) * 62, [p], t('place_' + p.type))); });
+  // maison au centre ; un emplacement fixe par type de lieu autour du périphérique (plusieurs lieux du même type = 1 épingle avec compteur)
+  const CITY_SPOT = { room: [180, 34], local: [262, 66], microdc: [262, 140], tier3: [98, 140], hyper: [98, 66] };
+  const home = here.filter(p => p.type === 'home');
+  if (home.length) svg.append(regionPin(180, 104, home, t('place_home')));
+  for (const ty in CITY_SPOT) { const ps = here.filter(p => p.type === ty); if (ps.length) svg.append(regionPin(...CITY_SPOT[ty], ps, t('place_' + ty))); }
   return svg;
 }
 const GEO_CACHE = {};
@@ -2791,9 +3222,10 @@ function inPoly(x, y, P) {
 function geoView(key) {
   if (GEO_CACHE[key]) return GEO_CACHE[key];
   const v = GEO_VIEWS[key], [l0, b0, l1, b1] = v.bbox, k = v.cos ? Math.cos((b0 + b1) / 2 * Math.PI / 180) : 1;
-  const W = 360, H = clamp(Math.round(W * (b1 - b0) / ((l1 - l0) * k)), 130, 260);
-  const sc = Math.min(W / ((l1 - l0) * k), H / (b1 - b0)), ox = (W - (l1 - l0) * k * sc) / 2, oy = (H - (b1 - b0) * sc) / 2;
-  const f = (lon, lat) => [ox + (lon - l0) * k * sc, oy + (b1 - lat) * sc];
+  // marge intérieure : épingles et étiquettes près des bords restent visibles ; ys étire la vue monde (sinon trop plate)
+  const ys = v.ys || 1, pad = 12, padB = 18, W = 360, H = clamp(Math.round((W - 2 * pad) * (b1 - b0) * ys / ((l1 - l0) * k)) + pad + padB, 150, 280);
+  const sc = Math.min((W - 2 * pad) / ((l1 - l0) * k), (H - pad - padB) / ((b1 - b0) * ys)), ox = (W - (l1 - l0) * k * sc) / 2, oy = pad + (H - pad - padB - (b1 - b0) * sc * ys) / 2;
+  const f = (lon, lat) => [ox + (lon - l0) * k * sc, oy + (b1 - lat) * sc * ys];
   let land = '', hl = '';
   for (let lat = b1; lat >= b0; lat -= v.step) for (let lon = l0; lon <= l1; lon += v.step) {
     if (!v.polys.some(n => inPoly(lon, lat, GEO_POLYS[n])) && !v.hl.some(n => inPoly(lon, lat, GEO_POLYS[n]))) continue;
@@ -2828,7 +3260,7 @@ function geoSvg(key) {
     const near = pins.find(q => Math.hypot(q.x - x, q.y - y) < MAP.clusterPx);
     if (near) { near.places.push(...byReg[id]); near.n++; } else pins.push({ x, y, places: byReg[id].slice(), label: regionName(id), n: 1 });
   }
-  for (const q of pins) svg.append(regionPin(q.x, q.y, q.places, q.n > 1 ? q.label + ' +' + (q.n - 1) : q.label));
+  for (const q of pins) svg.append(regionPin(q.x, q.y, q.places, q.n > 1 ? q.label + ' +' + (q.n - 1) : q.label, g.W, g.H));
   return svg;
 }
 function mapSvg(level) {
@@ -2842,7 +3274,7 @@ function mapBox() {
   const draw = () => {
     const u = mapUnlocked(), lv = G.mapLevel == null ? u : clamp(G.mapLevel, 0, u);
     const name = lv === 1 ? regionName(HOME_REGION) : t('map_level_' + lv);
-    wrap.replaceChildren(...[mapSvg(lv), h('div', { class: 'map-label' }, '◉ ' + name),
+    wrap.replaceChildren(...[mapSvg(lv), h('div', { class: 'map-label' }, ...(S.company ? [companyLogo(14), ' ' + S.company.name + ' · ' + name] : ['◉ ' + name])),
       u > 0 ? h('div', { class: 'map-zoom' },
         h('button', { 'aria-label': t('map_zoom_in'), disabled: lv <= 0, onclick: () => { G.mapLevel = lv - 1; sfx('blip'); draw(); } }, '+'),
         h('button', { 'aria-label': t('map_zoom_out'), disabled: lv >= u, onclick: () => { G.mapLevel = lv + 1; sfx('blip'); draw(); } }, '−')) : null].filter(Boolean));
@@ -2881,7 +3313,7 @@ const VIEWS = {};
 VIEWS.map = () => {
   const tap = h('button', { class: 'tap', 'aria-label': t('tap_hint'), onpointerdown: onTap, oncontextmenu: e => e.preventDefault() },
     h('div', { class: 'tap-screen' },
-      h('div', { class: 'tap-cmd' }, h('b', null, 'root@homelab'), ':~$ ', h('span', { id: 'tap-cmd-txt' }, TERM_CMDS[G.cmdIdx])),
+      h('div', { class: 'tap-cmd' }, h('b', null, 'root@' + companySlug()), ':~$ ', h('span', { id: 'tap-cmd-txt' }, TERM_CMDS[G.cmdIdx])),
       h('div', { class: 'tap-big' }, '$', h('span', { class: 'cursor' }, '_')),
       h('div', { class: 'tap-foot' }, h('span', { id: 'tap-val' }), h('span', { id: 'tap-crit' }))),
     h('div', { class: 'tap-leds' }, h('i'), h('i'), h('i')));
@@ -2904,6 +3336,7 @@ VIEWS.map = () => {
    === UI: shop ===
    ===================================================================== */
 function effText(u) {
+  if (u.eff === 'pve') return t('effd_' + u.id);
   const v = u.eff === 'critChance' ? Math.round(u.val * 100) : ['churnMul', 'homeElecMul', 'kwhMul'].includes(u.eff) ? Math.round((1 - u.val) * 100)
     : u.eff === 'pueAdd' ? (u.val < 0 ? '−' : '+') + Math.abs(u.val) : u.eff === 'redundancy' ? Math.round(u.val * 100) : fmt(u.val);
   return t('eff_' + u.eff, { v });
@@ -2920,11 +3353,12 @@ function upgradeCards(cat, rows) {
     const btn = h('button', { class: 'btn sm', onclick: () => buyUpgrade(u.id) });
     const bar = h('i'), miss = h('div', { class: 'up-desc' }), lv = h('span', { class: 'lvl' });
     rows.push(() => {
-      const L = lvl(u.id), maxed = u.max && L >= u.max, c = upCost(u, L);
+      const L = lvl(u.id), maxed = u.max && L >= u.max, c = upCost(u, L), lock = !maxed && upLocked(u);
       setText(lv, u.max === 1 ? '' : t('level', { v: L }));
-      setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || S.money < c;
-      setBar(bar, maxed ? -1 : S.money / c, btn);
-      setText(miss, maxed || S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+      setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || lock || S.money < c;
+      setBar(bar, maxed || lock ? -1 : S.money / c, btn);
+      setText(miss, maxed ? '' : lock ? '🔒 ' + (u.req && !hasUp(u.req) ? t('sec_req', { r: t('up_' + u.req) }) : t('pve_need_nodes', { n: u.nodes, h: pveNodes().length }))
+        : S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
     });
     return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, u.icon),
       h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('up_' + u.id), lv), h('div', { class: 'up-desc' }, effText(u)), miss), btn),
@@ -2991,6 +3425,7 @@ VIEWS.shop = () => {
     h('div', { class: 'h2' }, '🖥️ ' + t('shop_machines')), machineCards(rows),
     h('div', { class: 'h2' }, '📈 ' + t('shop_monet')), info, upgradeCards('monet', rows),
     h('div', { class: 'h2' }, '⌨️ ' + t('shop_click')), upgradeCards('click', rows),
+    maxTierAvailable() >= 6 ? [h('div', { class: 'h2' }, '🧊 ' + t('shop_pve')), h('div', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('pve_info')), upgradeCards('pve', rows)] : null,
     h('div', { class: 'h2' }, '🏢 ' + t('shop_places')), placeCards(rows));
   G.live = () => { rows.forEach(f => f()); setText(info, t('monet_info', { a: money(arpu()), f: fmt(audienceMax()) })); };
   return el;
@@ -3003,7 +3438,7 @@ function machineBlock(m, refs) {
   for (const u of MACHINE_UPS) for (let k = 0; k < u.max; k++) pips.append(h('i'));
   const el = h('button', { class: 'mach s' + tr.size, style: `--s:${tr.size}; --c:${tr.c}`, onclick: () => openMachine(m.id) },
     h('span', { class: 'led', style: `animation-delay:-${(m.id * 0.37) % 1.3}s` }), h('span', { class: 'mi' }, tr.icon),
-    h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier))), fps, pips);
+    h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier) + (isPve(m) ? ' · ' + t('vm_short', { n: m.vms || 0 }) : ''))), fps, pips);
   refs.push(() => {
     const mv = inTransit(m), dn = isDown(m); el.classList.toggle('moving', mv); el.classList.toggle('down', dn);
     setText(fps, mv ? t('m_moving') : dn ? t('m_down_' + (m.downWhy || 'attack')) : t('fps_v', { v: fmt(machineFps(m)) }));
@@ -3141,6 +3576,7 @@ function openMachine(id) {
         h('span', { class: 'chip' }, '🐧 Debian ' + debName(debianCur())), h('span', { class: 'chip' }, p ? t('m_where', { p: placeName(p) }) : t('m_in_stock')),
         inTransit(m) ? h('span', { class: 'chip', style: 'color:var(--orange)' }, t('m_moving')) : null,
         isDown(m) ? h('span', { class: 'chip', style: 'color:var(--red)' }, t('m_down_' + (m.downWhy || 'attack'))) : null),
+      isPve(m) ? vmSection(m, live, build) : null,
       h('div', { class: 'h2' }, t('m_upgrades') + ' · ' + t('m_total', { v: Math.round(machineBonus(m) * 100) })), ...ups, evoBox,
       h('div', { class: 'btns', style: 'margin-top:12px' },
         p && S.places.length > 1 ? h('button', { class: 'btn sm', onclick: () => openMove(m, () => { Modal.close(rec); refreshPlace(); }) }, '🚚 ' + t('m_move')) : null,
@@ -3223,7 +3659,7 @@ VIEWS.energy = () => {
     h('div', { class: 'h2' }, t('en_by_cat')), h('div', { class: 'card' }, cats),
     h('div', { class: 'h2' }, t('en_by_place')), places,
     h('div', { class: 'h2' }, '⚡ ' + t('en_upgrades')), upgradeCards('energy', rows),
-    h('div', { class: 'card dim', style: 'font-size:12px' }, ['cat_audit:6', 'en_ups:7'].map(x => { const [k, n] = x.split(':'); return h('div', null, '🔒 ' + t(k) + ' — ' + t('en_later', { n })); })));
+    h('div', { class: 'card dim', style: 'font-size:12px' }, ['en_ups:7'].map(x => { const [k, n] = x.split(':'); return h('div', null, '🔒 ' + t(k) + ' — ' + t('en_later', { n })); })));
   const base = G.live; G.live = () => { base(); liveBase(); };
   requestAnimationFrame(() => drawBillChart(cv));
   return el;
@@ -3561,6 +3997,145 @@ VIEWS.team = () => {
 };
 
 /* =====================================================================
+   === UI: entreprise ===
+   ===================================================================== */
+function companyLogo(size, c) {
+  c = c || S.company;
+  const col = c ? c.color : COMPANY.colors[0], ini = c ? companyInitials(c.name) : 'RR';
+  return sv('svg', { viewBox: '0 0 40 40', width: size, height: size, class: 'clogo', 'aria-hidden': 'true' },
+    sv('rect', { x: 2, y: 2, width: 36, height: 36, rx: 9, fill: col + '22', stroke: col, 'stroke-width': 2.5 }),
+    sv('text', { x: 20, y: 26.5, 'text-anchor': 'middle', 'font-size': ini.length > 1 ? 16 : 19, 'font-weight': 800, fill: col, 'font-family': 'monospace' }, ini));
+}
+function openCompany(edit) {
+  if (G.companyOpen) return; G.companyOpen = true;
+  let color = S.company ? S.company.color : COMPANY.colors[Math.floor(Math.random() * COMPANY.colors.length)];
+  const inp = h('input', { class: 'txt', value: S.company ? S.company.name : '', maxlength: COMPANY.nameMax, placeholder: t('co_placeholder'), autocomplete: 'off', spellcheck: 'false' });
+  const prev = h('div', { class: 'co-prev' }), cols = h('div', { class: 'co-colors' });
+  const draw = () => prev.replaceChildren(companyLogo(56, { name: inp.value.trim() || '?', color }), h('b', { style: 'color:' + color }, inp.value.trim() || t('co_placeholder')));
+  const paint = () => cols.replaceChildren(...COMPANY.colors.map(c => h('button', { class: 'co-col' + (c === color ? ' on' : ''), style: 'background:' + c, 'aria-label': c,
+    onclick: () => { color = c; sfx('blip'); paint(); draw(); } })));
+  inp.addEventListener('input', draw);
+  const go = () => {
+    const first = !S.company;
+    if (!foundCompany(inp.value, color)) { sfx('error'); toast(t('co_bad')); return; }
+    Modal.close(rec); G.companyOpen = false;
+    if (first) announce('🏢', t('co_founded_t', { n: S.company.name }), t('co_founded'));
+    renderAll();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  const rec = Modal.open({ title: edit ? '🏢 ' + t('co_edit_t') : '🏬 ' + t('co_title'), locked: true,
+    body: [edit ? null : h('p', null, t('co_desc')), inp, h('div', { class: 'up-desc', style: 'margin-top:10px' }, t('co_color')), cols, prev].filter(Boolean),
+    buttons: [{ label: edit ? t('ok') : '🚀 ' + t('co_found'), keep: true, onClick: go }].concat(edit ? [{ label: t('cancel'), cls: 'cy', onClick: () => { G.companyOpen = false; } }] : []) });
+  paint(); draw();
+  setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
+}
+
+/* =====================================================================
+   === UI: clients ===
+   ===================================================================== */
+const slaTxt = i => 'SLA ' + (lang() === 'fr' ? String(CLIENTS.sla[i].v).replace('.', ',') + ' %' : CLIENTS.sla[i].v + '%');
+function fmtMin(min) { return min < 60 ? Math.round(min) + ' min' : min < 1440 ? (min / 60).toFixed(1) + ' h' : t('days_n', { n: +(min / 1440).toFixed(1) }); }
+function refreshClients() { if (G.view === 'clients') { const y = $('#view').scrollTop; showView('clients'); $('#view').scrollTop = y; } }
+const clSig = () => S.clients.offers.length + ':' + S.clients.list.length + ':' + CERTS.map(c => (hasCert(c.id) ? 1 : 0) + (certAuditing(c.id) ? 2 : 0)).join('');
+function offerCard(o) {
+  const seg = segById(o.seg), sla = CLIENTS.sla[o.sla], bl = offerBlocks(o);
+  return h('div', { class: 'card', style: 'border-left:3px solid var(--cyan)' },
+    h('div', { class: 'up' }, h('div', { class: 'up-ico' }, seg.icon), h('div', { class: 'grow' },
+      h('div', { class: 'up-name' }, o.name, h('span', { class: 'lvl' }, t('seg_' + o.seg))),
+      h('div', { class: 'up-desc' }, [t('cl_vms', { n: o.vms }), slaTxt(o.sla), t('cl_months', { n: o.months })].join(' · ')),
+      h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(o.rev * certRevMul()) })),
+      o.cert ? h('div', { class: 'up-desc' }, '📜 ' + t('cl_req_cert', { c: t('cert_' + o.cert) })) : null,
+      seg.ddos ? h('div', { class: 'up-desc' }, '⚠️ ' + t('cl_ddos')) : null,
+      h('div', { class: 'up-desc dim' }, '⏳ ' + t('cl_expires', { d: Math.max(1, Math.ceil((o.exp - S.gameTime) / TIME.daySec)) })),
+      bl.map(b => h('div', { class: 'up-desc red' }, '✗ ' + b)))),
+    h('div', { class: 'btns', style: 'margin-top:8px' },
+      h('button', { class: 'btn sm', disabled: bl.length > 0, onclick: () => { if (acceptOffer(o.id)) refreshClients(); } }, '✍️ ' + t('cl_accept')),
+      h('button', { class: 'btn sm cy', onclick: () => { declineOffer(o.id); refreshClients(); } }, t('cl_decline'))));
+}
+function contractCard(c, rows) {
+  const seg = segById(c.seg), sla = CLIENTS.sla[c.sla], allowed = (100 - sla.v) / 100 * 30 * 1440;
+  const down = h('div', { class: 'up-desc' }), satBar = h('i'), satTxt = h('span', { class: 'lvl' });
+  rows.push(() => {
+    setText(down, '⏱️ ' + t('cl_down', { a: fmtMin(c.down), b: fmtMin(allowed) })); down.classList.toggle('red', c.down > allowed);
+    satBar.style.width = c.sat + '%'; satBar.style.background = c.sat >= 60 ? 'var(--green)' : c.sat >= CLIENTS.quitBelow ? 'var(--gold)' : 'var(--red)';
+    setText(satTxt, '😊 ' + Math.round(c.sat) + ' %');
+  });
+  return h('div', { class: 'card' },
+    h('div', { class: 'up' }, h('div', { class: 'up-ico' }, seg.icon), h('div', { class: 'grow' },
+      h('div', { class: 'up-name' }, c.name, satTxt),
+      h('div', { class: 'up-desc' }, [t('seg_' + c.seg), t('cl_vms', { n: c.vms }), slaTxt(c.sla)].join(' · ')),
+      h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(clientRev(c)) })), down,
+      c.cert && !hasCert(c.cert) ? h('div', { class: 'up-desc red' }, '✗ ' + t('cl_cert_missing', { c: t('cert_' + c.cert) })) : null,
+      h('div', { class: 'up-desc dim' }, t('cl_left', { n: Math.max(0, Math.ceil((c.end - S.gameTime) / MONTH_SEC)) }) + (c.viol ? ' · ' + t('cl_viol', { n: c.viol }) : '')))),
+    h('div', { class: 'bar', style: 'visibility:visible' }, satBar),
+    h('div', { class: 'btns', style: 'margin-top:8px' }, h('button', { class: 'btn sm red', onclick: () => confirmBox(t('cl_cancel_q', { n: c.name, v: money(cancelCost(c)) }), () => { if (cancelClient(c)) refreshClients(); }, true) }, t('cl_cancel'))));
+}
+function certCard(c, rows) {
+  const st = S.certs[c.id], held = hasCert(c.id), aud = certAuditing(c.id), reqs = certReqs(c);
+  const btn = held || aud ? null : h('button', { class: 'btn sm', onclick: () => { if (startAudit(c.id)) refreshClients(); } });
+  if (btn) rows.push(() => { setText(btn, '🔎 ' + t('cert_audit_btn', { v: money(c.cost) })); btn.disabled = !reqs.every(r => r.ok) || S.money < c.cost; });
+  const status = held ? h('div', { class: 'up-desc green' }, '✅ ' + t('cert_held', { d: gameDate(st.next, true), v: money(c.cost * CERT.annual) }))
+    : aud ? h('div', { class: 'up-desc gold' }, '⏳ ' + t('cert_auditing', { d: Math.max(1, Math.ceil((st.auditEnd - S.gameTime) / TIME.daySec)) })) : null;
+  return h('div', { class: 'card', style: held ? 'border-left:3px solid var(--green)' : '' },
+    h('div', { class: 'up' }, h('div', { class: 'up-ico' }, c.icon), h('div', { class: 'grow' },
+      h('div', { class: 'up-name' }, t('cert_' + c.id)), h('div', { class: 'up-desc' }, t('certd_' + c.id)), status,
+      held ? null : h('div', { style: 'margin-top:4px' }, reqs.map(r => h('div', { class: 'up-desc ' + (r.ok ? 'green' : 'red') }, (r.ok ? '✓ ' : '✗ ') + r.txt))))),
+    btn ? h('div', { style: 'margin-top:8px' }, btn) : null);
+}
+VIEWS.clients = () => {
+  if (!clientsOn()) return h('div', null, backBtn(), h('div', { class: 'card soon' }, h('div', { class: 'big' }, '🤝'), h('h3', { class: 'green' }, t('cl_locked_t')), h('p', null, t('cl_locked'))));
+  if (!S.flags.clientsIntro && !G.silent) { S.flags.clientsIntro = true; setTimeout(() => Modal.open({ title: '🤝 ' + t('cl_intro_t'), body: [h('p', null, t('cl_intro')), h('p', { class: 'dim' }, t('cl_intro2'))], buttons: [{ label: t('ok') }] }), 60); }
+  const rows = [], tab = G.clTab || 'offers';
+  const inc = h('b', { class: 'gold' }), vmTxt = h('b'), vmBar = h('i'), sat = h('b'), up = h('b');
+  rows.push(() => {
+    const vs = vmState(), L = S.clients.list;
+    setText(inc, t('pl_month', { v: money(clientsIncomeSec() * MONTH_SEC) }));
+    setText(vmTxt, t('cl_vm_use', { u: clientVms(), a: vs.all, f: freeVms() }));
+    vmBar.style.width = (vs.all ? Math.min(1, clientVms() / vs.all) * 100 : 0) + '%';
+    setText(sat, L.length ? Math.round(L.reduce((a, c) => a + c.sat, 0) / L.length) + ' %' : '—');
+    const u = L.length ? (G.clientUp == null ? 1 : G.clientUp) : 1; setText(up, u >= 1 ? '✅ ' + t('cl_up_ok') : '🔴 ' + Math.round(u * 100) + ' %'); up.style.color = u >= 1 ? 'var(--green)' : 'var(--red)';
+    const sig = clSig(); if (G.clSig !== sig) { G.clSig = sig; setTimeout(refreshClients, 0); }
+  });
+  G.clSig = clSig();
+  const head = h('div', { class: 'card' },
+    h('div', { class: 'row', style: 'gap:10px; margin-bottom:6px' }, companyLogo(40), h('div', { class: 'grow' }, h('b', { style: 'color:' + S.company.color }, S.company.name),
+      h('div', { class: 'up-desc' }, t('co_since', { d: gameDate(S.company.since, true) })))),
+    h('div', { class: 'kv' }, h('span', null, '💶 ' + t('cl_income')), inc),
+    h('div', { class: 'kv' }, h('span', null, '🖥️ ' + t('cl_vm')), vmTxt), h('div', { class: 'bar', style: 'visibility:visible' }, vmBar),
+    h('div', { class: 'kv' }, h('span', null, '😊 ' + t('cl_sat')), sat),
+    h('div', { class: 'kv' }, h('span', null, '📶 ' + t('cl_up')), up),
+    vmState().all ? null : h('p', { class: 'up-desc gold' }, '💡 ' + t('cl_no_vm')));
+  const tabs = seg([['offers', t('cl_tab_offers') + ' (' + S.clients.offers.length + ')'], ['contracts', t('cl_tab_contracts') + ' (' + S.clients.list.length + ')'], ['certs', t('cl_tab_certs')]], tab, v => { G.clTab = v; sfx('blip'); refreshClients(); });
+  let body;
+  if (tab === 'offers') {
+    const nextD = Math.max(1, Math.ceil(((S.clients.next || 0) - S.gameTime) / TIME.daySec));
+    body = S.clients.offers.length ? S.clients.offers.map(offerCard) : [h('div', { class: 'card dim' }, t('cl_no_offer', { d: nextD }))];
+    body.push(h('p', { class: 'up-desc', style: 'margin:6px 2px' }, t('cl_offer_help', { n: offersMax() })));
+  } else if (tab === 'contracts') {
+    body = S.clients.list.length ? S.clients.list.map(c => contractCard(c, rows)) : [h('div', { class: 'card dim' }, t('cl_no_contract'))];
+    body.push(h('p', { class: 'up-desc', style: 'margin:6px 2px' }, t('cl_sla_help')));
+  } else {
+    body = [h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('cert_help'))].concat(CERTS.map(c => certCard(c, rows)));
+  }
+  G.live = () => rows.forEach(f => f()); G.live();
+  return h('div', null, backBtn(), head, h('div', { style: 'margin:10px 0' }, tabs), body);
+};
+
+/* === UI: proxmox (fiche d'un nœud) === */
+function vmSection(m, live, rebuild) {
+  const cap = vmCap(), btn = h('button', { class: 'btn sm', 'data-tut': 'vm_buy', onclick: () => { if (buyVm(m)) { rebuild(); refreshPlaceSoft(); } } });
+  const txt = h('b'), info = h('div', { class: 'up-desc' }), bar = h('div', { class: 'lvbar' });
+  for (let k = 0; k < cap; k++) bar.append(h('i'));
+  live.push(() => {
+    const n = m.vms || 0, full = n >= cap, c = vmCost(m);
+    setText(txt, t('vm_count', { n, c: cap })); [...bar.children].forEach((x, k) => x.className = k < n ? 'on' : '');
+    setText(btn, full ? t('maxed') : '➕ ' + t('vm_buy', { v: money(c) })); btn.disabled = full || S.money < c;
+    setText(info, t('vm_info', { f: Math.round((G.vmFree == null ? 1 : G.vmFree) * 100), v: fmt(PVE.vmFps) }));
+  });
+  return h('div', { class: 'card', style: 'margin:10px 0' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, '🐧 ' + t('vm_title')), txt), bar, info, h('div', { style: 'margin-top:8px' }, btn));
+}
+
+/* =====================================================================
    === UI: tutorial ===
    ===================================================================== */
 // Pendant le tuto, le temps est figé : chaque étape correspond à un jour en jeu (day),
@@ -3711,14 +4286,17 @@ function soonView(id) {
 }
 for (const id in SOON) VIEWS[id] = soonView(id);
 function backBtn() { return h('button', { class: 'back', onclick: () => showView('more') }, '← ' + t('tab_more')); }
-VIEWS.more = () => h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', 'data-tut': 'tile_' + v.id, onclick: () => { sfx('blip'); G.placeBack = 'more'; showView(v.id); } },
-  h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.phase ? h('small', { class: 'dim' }, '🔒') : null,
-  v.id === 'vulnwatch' && S.vulnAlert ? h('i', { class: 'badge' }) : null)));
+VIEWS.more = () => h('div', null, S.company ? h('div', { class: 'card co-banner' }, companyLogo(34), h('b', { style: 'color:' + S.company.color }, S.company.name),
+  h('span', { class: 'up-desc grow', style: 'text-align:right' }, S.clients.list.length ? '🤝 ' + S.clients.list.length : '')) : null, h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', 'data-tut': 'tile_' + v.id, onclick: () => { sfx('blip'); G.placeBack = 'more'; showView(v.id); } },
+  h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.phase > PHASE || (v.id === 'clients' && !clientsOn()) ? h('small', { class: 'dim' }, '🔒') : null,
+  v.id === 'vulnwatch' && S.vulnAlert ? h('i', { class: 'badge' }) : null))));
 VIEWS.stats = () => {
   const box = h('div', { class: 'card' });
   G.live = () => box.replaceChildren(...[
     ['st_money', money(S.money)], ['st_total', money(S.totalMoney)], ['st_clicks', fmt(S.clicks)], ['st_crits', fmt(S.crits)],
-    ['st_combo', '×' + (1 + S.bestCombo * CLICK.comboStep).toFixed(2)], ['st_play', fmtDur(S.playTime)], ['st_date', gameDate(S.gameTime)]
+    ['st_combo', '×' + (1 + S.bestCombo * CLICK.comboStep).toFixed(2)], ['st_play', fmtDur(S.playTime)], ['st_date', gameDate(S.gameTime)],
+    ['st_company', S.company ? S.company.name : '—'], ['st_clients', S.clients.list.length + ' / ' + (S.stats.clients || 0)], ['st_cl_income', t('pl_month', { v: money(clientsIncomeSec() * MONTH_SEC) })],
+    ['st_certs', CERTS.filter(c => hasCert(c.id)).map(c => t('cert_' + c.id)).join(', ') || '—']
   ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
   G.live();
   return h('div', null, backBtn(), h('div', { class: 'h2' }, '📊 ' + t('view_stats')), box);
@@ -3772,6 +4350,8 @@ VIEWS.settings = () => {
   }
   return h('div', null, backBtn(), logo,
     Save.ok ? null : h('div', { class: 'card warn' }, t('storage_ko')),
+    S.company ? [h('div', { class: 'h2' }, t('co_section')), h('div', { class: 'card' }, h('div', { class: 'set-row' }, h('span', { class: 'row', style: 'gap:8px' }, companyLogo(28), h('b', { style: 'color:' + S.company.color }, S.company.name)),
+      h('button', { class: 'btn sm cy', onclick: x(() => openCompany(true)) }, '✏️ ' + t('co_edit'))))] : null,
     h('div', { class: 'h2' }, t('set_display')),
     h('div', { class: 'card' },
       h('div', { class: 'set-row' }, h('span', null, '🌐 ' + t('set_lang')), seg([['fr', 'FR'], ['en', 'EN']], lang(), v => {
@@ -4024,6 +4604,35 @@ async function runSelfTest() {
       return { ok: true, info: S.staff.length + ' employés' };
     } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
   });
+  await test('test_clients', () => {
+    const saved = S; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e13; computeDefense();
+    try {
+      const dc = buyPlace('microdc', 'lyon'); if (!dc || hasCompany()) return { ok: false, info: 'micro-DC' };
+      if (!foundCompany('  Root & Co  ', '#22e6ff') || S.company.name !== 'Root & Co' || companyInitials(S.company.name) !== 'RC' || companySlug() !== 'root-co') return { ok: false, info: 'entreprise' };
+      const n1 = buyMachine(6, dc.id); if (!n1 || n1.vms !== PVE.vmStart || !(machineFps(n1) > 0)) return { ok: false, info: 'nœud' };
+      while (n1.vms < vmCap()) if (!buyVm(n1)) return { ok: false, info: 'VM' };
+      if (buyVm(n1)) return { ok: false, info: 'capacité VM' };
+      const fps0 = machineFps(n1);
+      const o = newOffer({ seg: 'startup', vms: 3, sla: 1, cert: null, months: 2 });
+      if (offerBlocks(o).length || !acceptOffer(o.id)) return { ok: false, info: 'signature' };
+      computeProd(); if (!(machineFps(n1) < fps0) || !(clientsIncomeSec() > 0)) return { ok: false, info: 'VM louées' };
+      const m0 = S.money; advance(10); if (!(S.money - m0 >= clientsIncomeSec() * 10 * 0.999)) return { ok: false, info: 'revenus' };
+      const bank = newOffer({ seg: 'bank', vms: 2, sla: 3, cert: 'iso27001' }); if (offerBlocks(bank).length !== 2) return { ok: false, info: 'prérequis offre' };
+      // panne sans HA : violation de SLA à la fin du mois
+      const c = S.clients.list[0], sat0 = c.sat;
+      downMachine(n1, 1, 'hardware'); clientsTick(10);
+      if (!(c.down > 0)) return { ok: false, info: 'indispo' };
+      const mm = S.money; clientsMonth(); if (!(c.sat < sat0 && S.money < mm && c.down === 0)) return { ok: false, info: 'SLA' };
+      // certification : prérequis, audit, obtention, perte
+      const iso = certById('iso27001'); if (certReady(iso) || startAudit('iso27001')) return { ok: false, info: 'audit sans prérequis' };
+      hire('ciso'); ['mfa', 'auditd', 'cis'].forEach(buySec); for (const p of dcPlaces()) { while (physLvl(p) < 2) upgradePhys(p); while (backupLvl(p) < 2) upgradeBackup(p); }
+      if (!certReady(iso) || !startAudit('iso27001')) return { ok: false, info: 'audit' };
+      S.gameTime += iso.days * TIME.daySec + 1; certsDay(); if (!hasCert('iso27001') || !(billEstimate().audit > 0)) return { ok: false, info: 'obtention' };
+      if (offerBlocks(bank).length !== 1) return { ok: false, info: 'offre certifiée' };
+      loseCert('iso27001', 'breach'); if (hasCert('iso27001')) return { ok: false, info: 'perte' };
+      return { ok: true, info: money(clientsIncomeSec() * MONTH_SEC) + '/mois' };
+    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+  });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
     fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5' && fmt(0.012, 'short') === '0.012' && fmt(0.5, 'short') === '0.5');
@@ -4054,6 +4663,7 @@ function frame(now) {
   if (now - G.lastLive > 100) {
     G.lastLive = now;
     try { updateTutorial(); } catch (e) { if (S.tut) S.tut.active = false; }
+    if (!S.company && !G.companyOpen && !G.silent && !tutOn() && !Modal.count() && !$('.announce') && S.places.some(p => p.type === COMPANY.unlock)) openCompany();
     if (G.placeDirty && !Modal.count()) { G.placeDirty = false; refreshPlace(); }
     if (G.live) try { G.live(); } catch (e) { G.live = null; }
     const tm = Modal.top(); if (tm && tm.live) try { tm.live(); } catch (e) { tm.live = null; }
