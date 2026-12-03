@@ -189,6 +189,23 @@
        de 1,5 M$), micro-DC 25 M$ (au lieu de 40 M$). Bot (1 tap/s, achats
        optimaux, sécurité et ops gérées, sans équipe) : salle ~46 min, local
        ~2 h 30, micro-DC ~3 h 30.
+ RETOURS JOUEUR (v0.5.1)
+ - D52 Départ à 42 $ (la réponse universelle). Les 2 premiers mois en jeu sont
+       sans facture (la 1re facture, à 10 min, faisait passer un joueur débutant
+       en négatif). La barre du haut affiche « offert » pendant ces 2 mois.
+ - D53 Disponibilité : une machine coupée (redémarrage de patch, panne, attaque,
+       déménagement) ne génère plus de revenus pour ses utilisateurs :
+       revenus × disponibilité. Sans redondance, des visiteurs partent (churn
+       +2 %/s à 100 % d'indisponibilité). La redondance (HAProxy, keepalived,
+       GeoDNS, dans Ops) donne une marge de 15 à 50 % qui absorbe les coupures.
+       Un lieu coupé pour impayé ne compte pas (ses utilisateurs sont déjà partis).
+ - D54 Solde négatif : churn +0,4 %/s (les visiteurs partent tant qu'on est
+       sous 0), l'employé le mieux payé démissionne à chaque facture impayée,
+       puis coupures de lieux après 1 mois (comme avant).
+ - D55 Tutoriel guidé en 12 étapes (« Jour 1 » à « Jour 5 ») : spot lumineux
+       sur l'élément à toucher, passage automatique quand l'action est faite,
+       passable et relançable dans les Paramètres. Les parties existantes ne
+       le revoient pas automatiquement.
  - D22 La « saveur Debian » (dist-upgrade) est dans Sécurité → Défenses :
        bookworm → trixie → forky → duke, chaque version renforce tous les vecteurs.
 =====================================================================
@@ -442,6 +459,15 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 
 .term{background:#000; color:var(--green); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:11px; max-height:180px; overflow:hidden; white-space:pre-wrap; margin-top:8px}
 
+/* === UI: tutorial === */
+#tut{position:fixed; inset:0; z-index:78; pointer-events:none}
+.tut-spot{position:absolute; border-radius:12px; border:2px solid var(--gold); box-shadow:0 0 0 9999px #000a, 0 0 18px var(--gold); transition:all .25s; display:none}
+.tut-bubble{position:absolute; left:12px; right:12px; max-width:480px; margin:0 auto; pointer-events:auto; background:#0b1612; border:1px solid var(--gold);
+  border-radius:14px; padding:12px; box-shadow:0 10px 30px #000c; font-size:13.5px; line-height:1.4; transition:top .25s}
+.tut-bubble b{color:var(--gold); font-size:15px}
+.tut-bubble p{margin:6px 0 4px}
+.tut-step{font-size:10px; color:var(--dim); letter-spacing:.1em; text-transform:uppercase}
+
 /* === UI: nav === */
 #nav{flex:none; display:flex; height:calc(var(--nav-h) + var(--sab)); padding:0 var(--sar) var(--sab) var(--sal);
   background:#050807f2; border-top:1px solid var(--line); z-index:5}
@@ -494,10 +520,12 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.5.0';
-const SAVE_VERSION = 5;
+const APP_VERSION = '0.5.1';
+const SAVE_VERSION = 6;
 const GAME_ID = 'rack-and-root';
 const PHASE = 5;
+
+const START_MONEY = 42;   // la réponse à la grande question sur la vie, l'univers et le reste
 
 /* === DATA: time === */
 const TIME = {
@@ -626,7 +654,7 @@ const PLACE = { costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:72
 // déménagement : coût = base du palier × costFactor + perSlot × taille ; arrêt = jours en jeu
 const MOVE = { costFactor:0.05, perSlot:100, downtimeDays:1 };
 /* === DATA: bills === */
-const BILLS = { history:12, overdraftMonths:1, cats:['elec','water','rent','net','ins','secu','ops','salary'],
+const BILLS = { history:12, overdraftMonths:1, freeMonths:2, debtChurn:0.004, cats:['elec','water','rent','net','ins','secu','ops','salary'],
   colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d', secu:'#b388ff', ops:'#7aa2ff', salary:'#e6e6e6' } };
 const MAP = { levels:5, clusterPx:18 };
 
@@ -637,7 +665,7 @@ const ECONOMY = {
 };
 
 /* === DATA: upgrades (clic, monétisation, énergie) === */
-// eff: clickAdd | clickMul | critChance | comboMax | critMult | arpuMul | churnMul | homeElecMul | kwhMul | pueAdd — max:0 = illimité
+// eff: clickAdd | clickMul | critChance | comboMax | critMult | arpuMul | churnMul | homeElecMul | kwhMul | pueAdd | redundancy — max:0 = illimité
 const UPGRADES = [
   { id:'kb',      icon:'⌨️', base:30,     growth:1.3,  max:0, eff:'clickAdd',   val:1 },
   { id:'alias',   icon:'🐚', base:1500,   growth:1,    max:1, eff:'clickMul',   val:2 },
@@ -655,7 +683,10 @@ const UPGRADES = [
   { id:'sponsor',    cat:'monet', icon:'🤝', base:800000, growth:1, max:1, eff:'arpuMul',  val:1.5 },
   { id:'solar',      cat:'energy', icon:'☀️', base:3000,  growth:3, max:3, eff:'homeElecMul', val:0.8 },
   { id:'green',      cat:'energy', icon:'🌿', base:50000, growth:1, max:1, eff:'kwhMul',      val:0.9 },
-  { id:'freecool',   cat:'energy', icon:'❄️', base:2e6,   growth:4, max:3, eff:'pueAdd',      val:-0.1 }
+  { id:'freecool',   cat:'energy', icon:'❄️', base:2e6,   growth:4, max:3, eff:'pueAdd',      val:-0.1 },
+  { id:'haproxy',    cat:'redund', icon:'⚖️', base:2000,  growth:1, max:1, eff:'redundancy',  val:0.15 },
+  { id:'keepalived', cat:'redund', icon:'🔀', base:15000, growth:1, max:1, eff:'redundancy',  val:0.15 },
+  { id:'geodns',     cat:'redund', icon:'🌍', base:5e5,   growth:1, max:1, eff:'redundancy',  val:0.2 }
 ];
 for (const u of UPGRADES) u.cat = u.cat || 'click';
 
@@ -823,7 +854,8 @@ const OPS = {
   breakChance: 0.15, breakDays: 1, // panne quotidienne possible : chance × dette/100
   checkSec: 4, fixIncomeSec: 8, fixMin: 30, sysFixDays: 1,
   testDays: 1, testValidDays: 30, restoreDays: 0.5, restoredLoss: 0.1,
-  maintPerMachine: 25, maintBreak: 0.4, maintDown: 0.5
+  maintPerMachine: 25, maintBreak: 0.4, maintDown: 0.5,
+  outageChurn: 0.02                // départs de visiteurs par seconde à 100 % d'indisponibilité
 };
 const ISSUES = [
   { id:'smart',   w:12 }, { id:'tls',     w:8 },  { id:'updates', w:10 }, { id:'backup', w:10, backup:true },
@@ -913,6 +945,25 @@ fr: {
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
+  tut_skip:'Passer le tuto', tut_skip_q:'Passer le tutoriel ? Tu pourras le relancer dans les Paramètres.', tut_next:'Suivant', tut_go:'C\'est parti !', tut_step:'Tutoriel · {a}/{b}',
+  tut_goal_t:'🎯 Ton objectif', tut_goal:'Tu démarres avec 42 $, une box fibre et un terminal. Le but : bâtir un hébergeur Debian, du Raspberry Pi aux datacenters du monde entier, sans te faire pirater. Ce tuto couvre tes 5 premiers jours en jeu. Les 2 premiers mois, aucune facture : profites-en pour t\'installer.',
+  tut_tap_t:'Jour 1 · Tes premiers $', tut_tap:'Tape le terminal pour gagner des $. Tape vite pour monter le combo, et guette les coups critiques ×10. Tape 10 fois.',
+  tut_shop_t:'Jour 1 · La boutique', tut_shop:'Ouvre la Boutique : c\'est là qu\'on achète machines et améliorations.',
+  tut_buy_t:'Jour 1 · Ta première machine', tut_buy:'Achète un Raspberry Pi. Il s\'installe tout seul à la maison. Il te manque des $ ? Retourne taper le terminal (onglet Carte).',
+  tut_followers_t:'Jour 2 · Followers = revenus', tut_followers:'Ta machine attire des followers, les utilisateurs de tes services. Ils rapportent des $ en continu, même quand tu ne tapes pas. Plus de machines = plus de followers.',
+  tut_place_t:'Jour 2 · Ta maison', tut_place:'Va sur la Carte et touche la maison 🏠 : tes machines y sont rangées dans une baie de 10 slots.',
+  tut_upgrade_t:'Jour 3 · Améliorer', tut_upgrade:'Touche ta machine, puis améliore sa RAM. Chaque machine a 4 améliorations ; toutes au maximum, elle peut évoluer vers le palier supérieur.',
+  tut_security_t:'Jour 4 · Les attaques', tut_security:'Des bots attaquent tout ce qui est en ligne. Va dans Sécurité → Défenses et installe fail2ban ou un pare-feu nftables. Chaque attaque bloquée rapporte de la Threat Intel pour la recherche.',
+  tut_ops_t:'Jour 5 · Entretenir', tut_ops:'Dans Ops, lance un check-up : il révèle la dette technique (disques, certificats…) qui cause pannes et failles. Pense aussi aux sauvegardes contre les ransomwares.',
+  tut_bills_t:'Jour 5 · Les factures', tut_bills:'Chaque mois en jeu (10 min) arrivent les factures : électricité, internet, loyers, salaires. Les 2 premiers mois sont offerts. Si ton solde passe sous 0, tes visiteurs partent, ton employé le mieux payé démissionne à chaque facture, puis tes lieux sont coupés.',
+  tut_save_t:'💾 Ta sauvegarde', tut_save:'La partie s\'enregistre toute seule. Dans le navigateur, exporte-la de temps en temps (Plus → Paramètres → Exporter).',
+  tut_end_t:'🚀 À toi de jouer', tut_end:'Prochaines étapes : remplir la maison, louer une salle, viser le micro-datacenter. Tu peux relancer ce tuto dans les Paramètres.',
+  hud_bill_free:'🧾 offert · {v}', bill_free:'🎁 Mois offert : pas de facture ({n} restant)', bill_free_last:'🎁 Dernier mois offert. La prochaine facture sera à payer !',
+  staff_quit:'💼 {n} ({r}) démissionne : salaire impayé', debt_quit_line:'Démission : {n} ({r}), ton employé le mieux payé.',
+  ops_avail_t:'Disponibilité et redondance', ops_avail:'Disponibilité des services : {v} %', ops_avail_loss:'Revenus perdus : {v}/s · des visiteurs partent', ops_avail_ok:'Tous les services répondent.',
+  ops_avail_help:'Une machine coupée (patch avec redémarrage, panne, attaque, déménagement) ne sert plus ses utilisateurs : ses revenus s\'arrêtent et, sans redondance, des visiteurs partent. La redondance absorbe les coupures tant que les autres machines ont de la marge. Astuce : planifie les patchs la nuit (arrêt ÷2) ou recherche Livepatch.',
+  ops_headroom:'Marge de redondance : +{v} %', up_haproxy:'Répartiteur de charge (HAProxy)', up_keepalived:'IP virtuelle (keepalived)', up_geodns:'Bascule multi-sites (GeoDNS)',
+  eff_redundancy:'redondance +{v} %',
   role_sysadmin:'Sysadmin', role_neteng:'Ingé réseau', role_soc:'Analyste SOC', role_pentester:'Pentester', role_dctech:'Technicien DC',
   role_sales:'Commercial', role_ciso:'RSSI', role_dpo:'DPO', role_drp:'Responsable PRA',
   roled_sysadmin:'Check-ups automatiques (tous les 5 jours) et réparations gratuites.', roled_neteng:'Pare-feu plus efficaces (+8 % par niveau).',
@@ -1021,8 +1072,8 @@ fr: {
   m_move:'Déménager', m_move_title:'Déménager {host}', m_move_info:'Coût : {v} · arrêt pendant le transport : {d}',
   m_move_none:'Aucun autre lieu n\'a la place ou n\'accepte ce palier.', m_moving:'🚚 en transit', m_moved:'🚚 {host} part pour {p}', days_n:'{n} jour(s)',
   bill_paid:'🧾 Facture de {m} payée : {v}', bills_paid:'🧾 {n} factures payées : {v}', bill_first_title:'Première facture !',
-  bill_first_desc:'Chaque mois en jeu (10 min), tu paies l\'électricité, internet, les loyers… Plus tu as de machines, plus la facture monte. Le détail est dans Plus → Consommations.',
-  overdraft_title:'⚠️ Découvert', overdraft_desc:'Ton solde est négatif. Tu as 1 mois en jeu pour revenir au-dessus de 0, sinon le lieu le plus cher sera coupé. Tape le terminal, vends des machines ou ferme un lieu.',
+  bill_first_desc:'Fin des mois offerts ! Chaque mois en jeu (10 min), tu paies l\'électricité, internet, les loyers… Plus tu as de machines, plus la facture monte. Le détail est dans Plus → Consommations.',
+  overdraft_title:'⚠️ Découvert', overdraft_desc:'Ton solde est négatif : tes visiteurs commencent à partir, et à chaque facture impayée ton employé le mieux payé démissionne. Tu as 1 mois en jeu pour repasser au-dessus de 0, sinon le lieu le plus cher sera coupé. Tape le terminal, vends des machines ou ferme un lieu.',
   cut_title:'🔌 Coupure !', cut_desc:'{p} est hors ligne faute de paiement : ses machines ne produisent plus. Reviens à un solde positif, puis rallume-le (onglet Lieu ou Consommations).',
   debt_cleared:'✅ Retour à l\'équilibre', en_next:'Prochaine facture (estimation)', en_in:'dans {v}', en_history:'Historique', en_forecast:'prévision',
   en_by_cat:'Par poste (mois en cours)', en_by_place:'Par lieu', en_upgrades:'Améliorations énergie', en_no_history:'Pas encore de facture payée.',
@@ -1072,7 +1123,7 @@ fr: {
   not_short:'Courte', not_sci:'Scientifique', set_contrast:'Contraste élevé', set_awake:'Garder l\'écran allumé',
   set_save:'Sauvegarde', set_display:'Affichage', set_sound:'Son et vibrations', set_misc:'Divers',
   slot:'Emplacement {n}', slot_active:'actif', slot_empty:'vide', slot_load:'Charger', slot_new:'Nouvelle partie',
-  export:'Exporter', import:'Importer', reset:'Réinitialiser', set_intro:'Revoir l\'intro', version:'Version {v}',
+  export:'Exporter', import:'Importer', reset:'Réinitialiser', set_intro:'Relancer le tutoriel', version:'Version {v}',
   storage_ko:'⚠️ La sauvegarde automatique ne fonctionne pas ici. Exporte ta partie régulièrement, ou installe l\'APK.',
   saved_ago:'Dernière sauvegarde : il y a {v}', never:'jamais',
   export_title:'Exporter la sauvegarde', export_desc:'Copie ce code ou garde le fichier .json en lieu sûr (Nextcloud, mail…). Il permet aussi de passer du navigateur à l\'APK.',
@@ -1115,6 +1166,25 @@ en: {
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
+  tut_skip:'Skip tutorial', tut_skip_q:'Skip the tutorial? You can restart it from Settings.', tut_next:'Next', tut_go:'Let\'s go!', tut_step:'Tutorial · {a}/{b}',
+  tut_goal_t:'🎯 Your goal', tut_goal:'You start with $42, a fiber box and a terminal. The goal: build a Debian hosting company, from a Raspberry Pi to datacenters worldwide, without getting hacked. This tutorial covers your first 5 in-game days. No bills for the first 2 months: use them to settle in.',
+  tut_tap_t:'Day 1 · Your first $', tut_tap:'Tap the terminal to earn $. Tap fast to build the combo, and watch for ×10 critical hits. Tap 10 times.',
+  tut_shop_t:'Day 1 · The shop', tut_shop:'Open the Shop: that\'s where you buy machines and upgrades.',
+  tut_buy_t:'Day 1 · Your first machine', tut_buy:'Buy a Raspberry Pi. It installs itself at home. Short on $? Go back and tap the terminal (Map tab).',
+  tut_followers_t:'Day 2 · Followers = income', tut_followers:'Your machine attracts followers, the users of your services. They bring in $ continuously, even when you are not tapping. More machines = more followers.',
+  tut_place_t:'Day 2 · Your home', tut_place:'Go to the Map and tap the house 🏠: your machines sit in a 10-slot rack there.',
+  tut_upgrade_t:'Day 3 · Upgrade', tut_upgrade:'Tap your machine, then upgrade its RAM. Each machine has 4 upgrades; once all are maxed, it can evolve into the next tier.',
+  tut_security_t:'Day 4 · Attacks', tut_security:'Bots attack everything online. Go to Security → Defenses and install fail2ban or an nftables firewall. Each blocked attack earns Threat Intel for research.',
+  tut_ops_t:'Day 5 · Maintenance', tut_ops:'In Ops, run a health check: it reveals technical debt (disks, certificates…) that causes failures and holes. Think about backups against ransomware too.',
+  tut_bills_t:'Day 5 · Bills', tut_bills:'Every in-game month (10 min) bills arrive: power, internet, rent, salaries. The first 2 months are free. If your balance goes below 0, visitors leave, your best-paid employee quits at each bill, then your sites get cut off.',
+  tut_save_t:'💾 Your save', tut_save:'The game saves itself. In the browser, export it now and then (More → Settings → Export).',
+  tut_end_t:'🚀 Your turn', tut_end:'Next steps: fill your home, rent a room, aim for the micro datacenter. You can restart this tutorial from Settings.',
+  hud_bill_free:'🧾 free · {v}', bill_free:'🎁 Free month: no bill ({n} left)', bill_free_last:'🎁 Last free month. The next bill must be paid!',
+  staff_quit:'💼 {n} ({r}) quits: unpaid salary', debt_quit_line:'Resignation: {n} ({r}), your best-paid employee.',
+  ops_avail_t:'Availability and redundancy', ops_avail:'Service availability: {v}%', ops_avail_loss:'Lost income: {v}/s · visitors are leaving', ops_avail_ok:'All services respond.',
+  ops_avail_help:'A machine that is down (patch with reboot, failure, attack, move) no longer serves its users: its income stops and, without redundancy, visitors leave. Redundancy absorbs outages as long as other machines have spare capacity. Tip: schedule patches at night (downtime ÷2) or research Livepatch.',
+  ops_headroom:'Redundancy headroom: +{v}%', up_haproxy:'Load balancer (HAProxy)', up_keepalived:'Virtual IP (keepalived)', up_geodns:'Multi-site failover (GeoDNS)',
+  eff_redundancy:'redundancy +{v}%',
   role_sysadmin:'Sysadmin', role_neteng:'Network engineer', role_soc:'SOC analyst', role_pentester:'Pentester', role_dctech:'DC technician',
   role_sales:'Sales rep', role_ciso:'CISO', role_dpo:'DPO', role_drp:'DR manager',
   roled_sysadmin:'Automatic health checks (every 5 days) and free repairs.', roled_neteng:'More effective firewalls (+8% per level).',
@@ -1223,8 +1293,8 @@ en: {
   m_move:'Move', m_move_title:'Move {host}', m_move_info:'Cost: {v} · downtime during transport: {d}',
   m_move_none:'No other site has room or accepts this tier.', m_moving:'🚚 in transit', m_moved:'🚚 {host} heading to {p}', days_n:'{n} day(s)',
   bill_paid:'🧾 {m} bill paid: {v}', bills_paid:'🧾 {n} bills paid: {v}', bill_first_title:'First bill!',
-  bill_first_desc:'Every in-game month (10 min) you pay for power, internet, rent… More machines, bigger bill. Details in More → Utilities.',
-  overdraft_title:'⚠️ Overdrawn', overdraft_desc:'Your balance is negative. You have 1 in-game month to get back above 0, or your most expensive site gets cut off. Tap the terminal, sell machines or close a site.',
+  bill_first_desc:'The free months are over! Every in-game month (10 min) you pay for power, internet, rent… More machines, bigger bill. Details in More → Utilities.',
+  overdraft_title:'⚠️ Overdrawn', overdraft_desc:'Your balance is negative: visitors start leaving, and at each unpaid bill your best-paid employee quits. You have 1 in-game month to get back above 0, or your most expensive site gets cut off. Tap the terminal, sell machines or close a site.',
   cut_title:'🔌 Power cut!', cut_desc:'{p} is offline for non-payment: its machines produce nothing. Get back to a positive balance, then power it on (Site or Utilities tab).',
   debt_cleared:'✅ Back in the black', en_next:'Next bill (estimate)', en_in:'in {v}', en_history:'History', en_forecast:'forecast',
   en_by_cat:'By item (current month)', en_by_place:'By site', en_upgrades:'Energy upgrades', en_no_history:'No bill paid yet.',
@@ -1274,7 +1344,7 @@ en: {
   not_short:'Short', not_sci:'Scientific', set_contrast:'High contrast', set_awake:'Keep screen on',
   set_save:'Save', set_display:'Display', set_sound:'Sound & haptics', set_misc:'Misc',
   slot:'Slot {n}', slot_active:'active', slot_empty:'empty', slot_load:'Load', slot_new:'New game',
-  export:'Export', import:'Import', reset:'Reset', set_intro:'Replay intro', version:'Version {v}',
+  export:'Export', import:'Import', reset:'Reset', set_intro:'Restart tutorial', version:'Version {v}',
   storage_ko:'⚠️ Autosave does not work here. Export your game regularly, or install the APK.',
   saved_ago:'Last save: {v} ago', never:'never',
   export_title:'Export save', export_desc:'Copy this code or keep the .json file somewhere safe (Nextcloud, email…). It also moves your game between the browser and the APK.',
@@ -1384,7 +1454,7 @@ function t(key, p) {
    ===================================================================== */
 function defaultState() {
   return {
-    money: 0, followers: 0, ti: 0,
+    money: START_MONEY, followers: 0, ti: 0, tut: { active: true, step: 0, c0: 0 },
     totalMoney: 0, clicks: 0, crits: 0, bestCombo: 0,
     gameTime: 0, playTime: 0, monthIndex: 0,
     upgrades: {},
@@ -1421,7 +1491,9 @@ function comboMaxSteps() { return CLICK.comboMax + effSum('comboMax'); }
 function comboMult() { return 1 + Math.floor(G.combo) * CLICK.comboStep; }
 function arpu() { return ECONOMY.arpu * effMul('arpuMul') * repMul(); }
 function churnRate() { return ECONOMY.churn * effMul('churnMul'); }
-function incomePerSec() { return S.followers * arpu(); }
+function incomePerSec() { return S.followers * arpu() * (G.avail == null ? 1 : G.avail); }
+// Départs de visiteurs : coupure non couverte par la redondance, et solde négatif
+function extraChurn() { return (1 - (G.avail == null ? 1 : G.avail)) * OPS.outageChurn + (S.money < 0 ? BILLS.debtChurn : 0); }
 function followersPerSec() { return G.prod.fps; }
 function audienceMax() { return followersPerSec() / churnRate(); }
 // Audience : dF/dt = P − c·F  →  F(t) = Feq + (F0 − Feq)·e^(−ct) ; argent = a·∫F dt (formule exacte)
@@ -1430,7 +1502,7 @@ function flowStep(F0, P, c, a, dt) {
   return { F: Feq + (F0 - Feq) * e, money: a * (Feq * dt + (F0 - Feq) * (1 - e) / c) };
 }
 function advance(dt, offline) {
-  const r = flowStep(S.followers, followersPerSec(), churnRate(), arpu(), dt);
+  const r = flowStep(S.followers, followersPerSec(), churnRate() + extraChurn(), arpu() * (G.avail == null ? 1 : G.avail), dt);
   S.followers = Math.max(0, r.F);
   if (r.money > 0) { if (offline) { S.money += r.money; S.totalMoney += r.money; } else earn(r.money); }
 }
@@ -1578,8 +1650,14 @@ function computeProd() {
   for (const m of S.machines) if (m.place) cnt[m.tier]++;
   const mul = cnt.map(n => Math.pow(MILESTONES.mult, MILESTONES.counts.filter(c => n >= c).length));
   G.prod = { cnt, mul, fps: 0 };
-  let fps = 0; for (const m of S.machines) fps += machineFps(m);
-  G.prod.fps = fps;
+  let fps = 0, cap = 0;
+  for (const m of S.machines) {
+    fps += machineFps(m);
+    const p = m.place && placeById(m.place);
+    if (p && !p.off) cap += TIERS[m.tier].fps * (1 + machineBonus(m)) * (mul[m.tier] || 1) * globalFpsMul();
+  }
+  G.prod.fps = fps; G.prod.cap = cap;
+  G.avail = cap > 0 ? clamp(fps * (1 + effSum('redundancy')) / cap, 0, 1) : 1;
 }
 function hostDefault(tier, n) { return 'deb-' + TIERS[tier].prefix + '-' + String(n).padStart(MACHINE.hostDigits, '0'); }
 function machinesChanged() { computeProd(); checkMilestones(); Save.soon(); }
@@ -1753,7 +1831,8 @@ const MIGRATIONS = {
   2: d => { (d.places || []).forEach(p => { p.region = p.region || HOME_REGION; p.racks = p.racks || 0; p.off = !!p.off; p.paid = p.paid || 0; });
     d.bills = d.bills || []; d.debt = d.debt || { since: null }; return d; },
   3: d => { d.cves = d.cves || []; return d; },
-  4: d => { d.staff = d.staff || []; d.patchN = d.patchN || 0; return d; }
+  4: d => { d.staff = d.staff || []; d.patchN = d.patchN || 0; return d; },
+  5: d => { d.tut = d.tut || { active: false, step: 0, c0: 0 }; return d; }
 };
 const Save = (() => {
   const store = (() => {
@@ -1810,7 +1889,7 @@ const Save = (() => {
     const json = txt[0] === '{' ? txt : b64dec(txt);
     return unwrap(JSON.parse(json));
   }
-  function resetSlot() { const keep = { settings: S.settings, admin: S.admin }; S = defaultState(); Object.assign(S, deepClone(keep)); S.flags.welcomed = true; now(); }
+  function resetSlot() { const keep = { settings: S.settings, admin: S.admin }; S = defaultState(); Object.assign(S, deepClone(keep)); now(); }
   return { ok: store, get slot() { return slot; }, now, soon, load, switchTo, slotInfo, exportString, parseImport, wrap, unwrap, mergeDefaults, resetSlot, del };
 })();
 
@@ -2101,7 +2180,7 @@ function publishCve(opt) {
   const [lo, hi] = CVE_KINDS[kind];
   const cvss = opt.cvss || Math.round(rnd(lo, hi) * 10) / 10;
   const now = S.gameTime, day = TIME.daySec;
-  const zero = !opt.legend && !opt.credit && Math.random() < CVE.zeroDayChance;
+  const zero = !opt.legend && !opt.credit && opt.zero !== false && Math.random() < CVE.zeroDayChance;
   const rev = 2 + Math.floor(Math.random() * 12);
   const c = { id: newCveId(), pkg, kind, cvss, vec: ['privesc'].includes(kind) ? 'local' : 'net', pub: now,
     pocAt: now + (opt.legend ? CVE.legendPocDays : rnd(...CVE.pocDays)) * day,
@@ -2361,13 +2440,14 @@ function tick(dtReal) {
 function checkMonth() {
   const m = Math.floor(S.gameTime / MONTH_SEC);
   if (S.monthIndex >= m) return;
-  G.monthBatch = []; G.debtWarn = null;
+  G.monthBatch = []; G.debtWarn = null; G.debtQuit = null;
   while (S.monthIndex < m) { S.monthIndex++; onNewMonth(); }
   notifyBills(G.monthBatch);
 }
 // Paiement des factures à la fin de chaque mois en jeu
 function onNewMonth() {
   computeProd();
+  if (S.monthIndex <= BILLS.freeMonths) { G.monthBatch.push(0); G.freeMonth = true; S.patchN = 0; return; }
   const b = billEstimate();
   S.money -= b.total; S.stats.billsPaid += b.total;
   const rec = { m: S.monthIndex - 1, total: Math.round(b.total) };
@@ -2380,6 +2460,11 @@ function onNewMonth() {
 // Découvert autorisé 1 mois, puis coupure du lieu le plus cher (jamais la maison), un par mois
 function handleDebt() {
   if (S.money >= 0) { S.debt.since = null; return; }
+  if (S.staff.length) {
+    const x = S.staff.slice().sort((a, b) => staffSalary(b) - staffSalary(a))[0];
+    S.staff.splice(S.staff.indexOf(x), 1); G.debtQuit = x; staffChanged();
+    S.stats.quits = (S.stats.quits || 0) + 1;
+  }
   if (S.debt.since == null) { S.debt.since = S.monthIndex; G.debtWarn = G.debtWarn || 'overdraft'; return; }
   if (S.monthIndex - S.debt.since >= BILLS.overdraftMonths) {
     const cands = S.places.filter(p => p.type !== 'home' && !p.off).sort((a, b) => placeCosts(b).total - placeCosts(a).total);
@@ -2388,12 +2473,22 @@ function handleDebt() {
 }
 function notifyBills(list) {
   if (!list.length || G.silent) return;
+  if (G.freeMonth && list.every(v => v === 0)) {
+    G.freeMonth = false; sfx('buy');
+    const left = BILLS.freeMonths - S.monthIndex;
+    toast(left > 0 ? t('bill_free', { n: left }) : t('bill_free_last'));
+    return;
+  }
+  G.freeMonth = false;
   const sum = list.reduce((a, b) => a + b, 0);
   sfx('bill');
+  if (!G.debtWarn && G.debtQuit) toast(t('staff_quit', { n: G.debtQuit.name, r: t('role_' + G.debtQuit.role) }));
   if (G.debtWarn) {
     const cut = G.debtWarn.startsWith('cut:') && placeById(G.debtWarn.slice(4));
     sfx('alarm'); vib(FX.vibCrit);
-    Modal.open({ title: cut ? t('cut_title') : t('overdraft_title'), body: h('p', null, cut ? t('cut_desc', { p: placeName(cut) }) : t('overdraft_desc')),
+    const q = G.debtQuit;
+    Modal.open({ title: cut ? t('cut_title') : t('overdraft_title'), body: [h('p', null, cut ? t('cut_desc', { p: placeName(cut) }) : t('overdraft_desc')),
+      q ? h('p', { class: 'red' }, '💼 ' + t('debt_quit_line', { n: q.name, r: t('role_' + q.role) })) : null].filter(Boolean),
       buttons: [{ label: '⚡ ' + t('view_energy'), onClick: () => showView('energy') }, { label: t('ok'), cls: 'cy' }] });
   } else if (!S.flags.firstBill) {
     S.flags.firstBill = true;
@@ -2527,7 +2622,8 @@ function updateHud(dt) {
   setText($('#h-fol'), fmt(G.disp.followers));
   setText($('#h-frate'), '+' + t('per_sec', { v: fmt(followersPerSec()) }));
   setText($('#h-date'), '📅 ' + gameDate(S.gameTime));
-  setText($('#h-bill'), t('hud_bill', { a: money(G.bill.total), v: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) }));
+  const clk = fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed);
+  setText($('#h-bill'), S.monthIndex < BILLS.freeMonths ? t('hud_bill_free', { v: clk }) : t('hud_bill', { a: money(G.bill.total), v: clk }));
   $('#h-money').classList.toggle('neg', S.money < 0);
   if (!G.thrN || ++G.thrN % 30 === 0) { G.thr = threatLevel(); G.thrN = G.thrN || 1; }
   const th = $('#h-threat'); setText(th, '🛡 ' + t('threat_' + G.thr)); th.className = 'threat thr' + G.thr;
@@ -2768,7 +2864,7 @@ VIEWS.map = () => {
    ===================================================================== */
 function effText(u) {
   const v = u.eff === 'critChance' ? Math.round(u.val * 100) : ['churnMul', 'homeElecMul', 'kwhMul'].includes(u.eff) ? Math.round((1 - u.val) * 100)
-    : u.eff === 'pueAdd' ? (u.val < 0 ? '−' : '+') + Math.abs(u.val) : fmt(u.val);
+    : u.eff === 'pueAdd' ? (u.val < 0 ? '−' : '+') + Math.abs(u.val) : u.eff === 'redundancy' ? Math.round(u.val * 100) : fmt(u.val);
   return t('eff_' + u.eff, { v });
 }
 // Barre de progression d'achat : se remplit tant qu'on ne peut pas payer, disparaît quand c'est achetable (le bouton s'allume)
@@ -2799,7 +2895,7 @@ function machineCards(rows) {
   TIERS.forEach((tr, i) => {
     if (i > maxT + 1) return;
     if (i === maxT + 1) { out.push(h('div', { class: 'card soon dim' }, h('div', null, tr.icon + ' ' + tierName(i)), h('div', null, t('locked_bigger')))); return; }
-    const btn = h('button', { class: 'btn sm', onclick: () => buyMachine(i) });
+    const btn = h('button', { class: 'btn sm', 'data-tut': 'buy_' + tr.id, onclick: () => buyMachine(i) });
     const bar = h('i'), miss = h('div', { class: 'up-desc' }), own = h('span', { class: 'lvl' }), ms = h('div', { class: 'up-desc' }), where = h('div', { class: 'up-desc gold' });
     rows.push(() => {
       const c = tierCost(i), n = G.prod.cnt[i] || 0, next = MILESTONES.counts.find(x => x > n);
@@ -2973,7 +3069,7 @@ function openMachine(id) {
     if (!S.machines.includes(m)) { Modal.close(rec); return; }
     const tr = TIERS[m.tier], live = [];
     const ups = MACHINE_UPS.map(u => {
-      const btn = h('button', { class: 'btn sm', onclick: () => { if (buyMachineUp(m, u.id)) { build(); refreshPlaceSoft(); } } });
+      const btn = h('button', { class: 'btn sm', 'data-tut': 'mup_' + u.id, onclick: () => { if (buyMachineUp(m, u.id)) { build(); refreshPlaceSoft(); } } });
       const lvTxt = h('span', { class: 'lvl' }), bar = h('div', { class: 'lvbar' });
       for (let k = 0; k < u.max; k++) bar.append(h('i'));
       live.push(() => {
@@ -3110,7 +3206,7 @@ function secCard(icon, name, desc, btn, extra) {
 }
 function secItemCards(grp, rows) {
   return SEC_ITEMS.filter(it => it.grp === grp).map(it => {
-    const btn = h('button', { class: 'btn sm', onclick: () => { if (buySec(it.id)) showSecTab(); } });
+    const btn = h('button', { class: 'btn sm', 'data-tut': 'sec_' + it.id, onclick: () => { if (buySec(it.id)) showSecTab(); } });
     const note = h('div', { class: 'up-desc gold' });
     rows.push(() => {
       const own = hasSec(it.id), locked = it.req && !hasSec(it.req);
@@ -3128,7 +3224,7 @@ function sparkBars(vals, max, col) {
 }
 VIEWS.security = () => {
   const tabs = ['over', 'def', 'rs', 'log'], tab = G.secTab || 'over', rows = [];
-  const head = h('div', { class: 'chips' }, tabs.map(k => h('button', { class: k === tab ? 'on' : '', onclick: () => { G.secTab = k; showView('security'); } }, t('sec_tab_' + k))));
+  const head = h('div', { class: 'chips' }, tabs.map(k => h('button', { class: k === tab ? 'on' : '', 'data-tut': 'sectab_' + k, onclick: () => { G.secTab = k; showView('security'); } }, t('sec_tab_' + k))));
   const body = h('div'), add = (...k) => body.append(...k.flat(Infinity).filter(Boolean));
   if (!installedMachines().length) body.append(h('div', { class: 'card dim' }, '🤖 ' + t('sec_no_machine')));
   if (tab === 'over') {
@@ -3328,7 +3424,7 @@ VIEWS.ops = () => {
   const rows = [], add = [];
   const n = machinesIn(p.id).length;
   // --- check-up et dette technique ---
-  const term = h('pre', { class: 'term' }), chkBtn = h('button', { class: 'btn', onclick: () => { if (runCheckup(p)) refreshOps(); } }, '🩺 ' + t('ops_check'));
+  const term = h('pre', { class: 'term' }), chkBtn = h('button', { class: 'btn', 'data-tut': 'checkup', onclick: () => { if (runCheckup(p)) refreshOps(); } }, '🩺 ' + t('ops_check'));
   const debtInfo = h('div', { class: 'up-desc' });
   rows.push(() => {
     const run = G.checkups[p.id];
@@ -3379,9 +3475,20 @@ VIEWS.ops = () => {
     secCard('🔐', t('phys_' + PHYS[pl].id) + ' · ' + t('ops_phys_def', { v: Math.round(physDef(p) * 100) }),
       np ? t('ops_upgrade_to', { x: t('phys_' + np.id) }) + ' : ' + t('ops_phys_def', { v: Math.round(np.def * 100) }) + (np.monthly ? ' · ' + t('pl_month', { v: money(np.monthly * opsScale(p)) }) : '') : t('sec_dist_max'), phBtn));
   add.push(h('div', { class: 'card dim', style: 'font-size:12px' }, '🔒 ' + t('ops_pra_soon')));
+  const av = h('div', { class: 'up-name' }), avl = h('div', { class: 'up-desc' }), avh = h('div', { class: 'up-desc' }), avBar = h('i');
+  rows.push(() => {
+    const a = G.avail == null ? 1 : G.avail, lost = S.followers * arpu() * (1 - a);
+    setText(av, t('ops_avail', { v: (a * 100).toFixed(1) })); avBar.style.width = a * 100 + '%';
+    avl.className = 'up-desc ' + (a < 1 ? 'red' : 'green');
+    setText(avl, a < 1 ? t('ops_avail_loss', { v: money(lost) }) : t('ops_avail_ok'));
+    setText(avh, t('ops_headroom', { v: Math.round(effSum('redundancy') * 100) }));
+  });
+  const availCard = [h('div', { class: 'h2' }, '📶 ' + t('ops_avail_t')),
+    h('div', { class: 'card' }, av, h('div', { class: 'bar' }, avBar), avl, avh, h('p', { class: 'up-desc', style: 'margin-top:6px' }, t('ops_avail_help'))),
+    upgradeCards('redund', rows)].flat();
   G.live = () => rows.forEach(f => f());
   G.live();
-  return h('div', null, placeChips(p, pl2 => { G.opsPlace = pl2.id; refreshOps(); }),
+  return h('div', null, availCard, placeChips(p, pl2 => { G.opsPlace = pl2.id; refreshOps(); }),
     h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, placeType(p).icon), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, placeName(p)),
       h('div', { class: 'up-desc' }, t('machines_n', { n }))))), add.flat().filter(Boolean));
 };
@@ -3411,6 +3518,70 @@ VIEWS.team = () => {
   return h('div', null, backBtn(), h('div', { class: 'card' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, '👥 ' + t('team_total', { n: S.staff.length })), tot),
     h('p', { class: 'up-desc' }, t('team_help'))), cards);
 };
+
+/* =====================================================================
+   === UI: tutorial ===
+   ===================================================================== */
+// Chaque étape : target = élément à mettre en lumière (sélecteur ou fonction) · done = condition de passage · next = bouton « Suivant »
+const TUTORIAL = [
+  { id:'goal', next:true },
+  { id:'tap', target: () => G.view === 'map' ? '.tap' : '#nav button:nth-child(1)', done: () => S.clicks - S.tut.c0 >= 10 },
+  { id:'shop', target:'#nav button:nth-child(2)', done: () => G.view === 'shop' },
+  { id:'buy', target: () => G.view === 'shop' ? '[data-tut=buy_rpi]' : '#nav button:nth-child(2)', done: () => S.machines.length > 0 },
+  { id:'followers', target:'#hud .hud-res.f', next:true },
+  { id:'place', target: () => G.view === 'map' ? '.pin' : '#nav button:nth-child(1)', done: () => G.view === 'place' },
+  { id:'upgrade', target: () => Modal.count() ? '[data-tut=mup_ram]' : G.view === 'place' ? '.mach' : '#nav button:nth-child(1)', done: () => S.machines.some(m => Object.keys(m.ups || {}).length) },
+  { id:'security', target: () => G.view !== 'security' ? '#nav button:nth-child(3)' : G.secTab !== 'def' ? '[data-tut=sectab_def]' : '[data-tut=sec_fail2ban]', done: () => hasSec('fail2ban') || S.sec.fw[0] > 0 },
+  { id:'ops', target: () => G.view !== 'ops' ? '#nav button:nth-child(4)' : '[data-tut=checkup]', done: () => (S.stats.checkups || 0) > 0 },
+  { id:'bills', target:'#h-bill', next:true },
+  { id:'save', next:true },
+  { id:'end', next:true }
+];
+function startTutorialResume() { S.flags.welcomed = true; if (S.tut.step === 0) S.tut.c0 = S.clicks; }
+function startTutorial() {
+  Modal.closeAll();
+  S.tut = { active: true, step: 0, c0: S.clicks };
+  S.flags.welcomed = true; Save.soon();
+  if (G.view !== 'map') showView('map');
+}
+function endTutorial() { S.tut.active = false; Save.soon(); const o = $('#tut'); if (o) o.remove(); G.tutKey = null; }
+function tutNext() {
+  S.tut.step++; G.tutScrolled = false; sfx('upgrade');
+  if (S.tut.step >= TUTORIAL.length) endTutorial(); else Save.soon();
+}
+function updateTutorial() {
+  if (!S.tut || !S.tut.active) return;
+  const st = TUTORIAL[S.tut.step]; if (!st) { endTutorial(); return; }
+  if (st.done && st.done()) { tutNext(); return; }
+  let o = $('#tut');
+  if (!o) {
+    o = h('div', { id: 'tut' }, h('div', { class: 'tut-spot' }), h('div', { class: 'tut-bubble' }));
+    document.body.append(o);
+  }
+  const spot = o.firstChild, bub = o.lastChild;
+  const key = S.tut.step + ':' + lang();
+  if (G.tutKey !== key) {
+    G.tutKey = key;
+    bub.replaceChildren(h('div', { class: 'tut-step' }, t('tut_step', { a: S.tut.step + 1, b: TUTORIAL.length })),
+      h('b', null, t('tut_' + st.id + '_t')), h('p', null, t('tut_' + st.id)),
+      h('div', { class: 'btns' }, h('button', { class: 'btn sm cy', onclick: () => confirmBox(t('tut_skip_q'), endTutorial) }, t('tut_skip')),
+        st.next ? h('button', { class: 'btn sm', onclick: tutNext }, S.tut.step === TUTORIAL.length - 1 ? t('tut_go') : t('tut_next')) : null));
+  }
+  const sel = typeof st.target === 'function' ? st.target() : st.target;
+  const el = sel ? document.querySelector(sel) : null;
+  const vh = innerHeight;
+  if (el && el.offsetParent !== null) {
+    let r = el.getBoundingClientRect();
+    if (!G.tutScrolled && (r.top < 60 || r.bottom > vh - 80) && el.closest('#view, .modal')) { el.scrollIntoView({ block: 'center' }); G.tutScrolled = true; r = el.getBoundingClientRect(); }
+    const pad = 6;
+    Object.assign(spot.style, { display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+    const below = r.top + r.height / 2 < vh / 2;
+    bub.style.top = below ? Math.min(vh - bub.offsetHeight - 10, r.bottom + 14) + 'px' : Math.max(10, r.top - bub.offsetHeight - 14) + 'px';
+  } else {
+    spot.style.display = 'none';
+    bub.style.top = Math.max(10, (vh - bub.offsetHeight) / 2) + 'px';
+  }
+}
 
 /* === UI: placeholders & more === */
 function soonView(id) {
@@ -3500,10 +3671,10 @@ VIEWS.settings = () => {
         h('button', { class: 'btn cy', onclick: x(openExport) }, '⬆ ' + t('export')),
         h('button', { class: 'btn cy', onclick: x(openImport) }, '⬇ ' + t('import')),
         h('button', { class: 'btn red', onclick: x(() => confirmBox(t('reset_q1'), () => confirmBox(t('reset_q2'), () => {
-          Save.resetSlot(); G.disp.money = 0; G.disp.followers = 0; renderAll(); toast(t('reset_done')); }, true), true)) }, '🗑 ' + t('reset'))),
+          Save.resetSlot(); G.disp.money = S.money; G.disp.followers = 0; G.view = 'map'; renderAll(); startTutorial(); toast(t('reset_done')); }, true), true)) }, '🗑 ' + t('reset'))),
       saveAgo),
     h('div', { class: 'h2' }, t('set_misc')),
-    h('div', { class: 'card' }, h('button', { class: 'btn sm', onclick: x(showWelcome) }, '🎓 ' + t('set_intro'))),
+    h('div', { class: 'card' }, h('button', { class: 'btn sm', onclick: x(startTutorial) }, '🎓 ' + t('set_intro'))),
     h('button', { class: 'ver', onclick: () => adminToken('ver') }, t('version', { v: APP_VERSION }) + ' · ' + (Native.isNative ? 'APK' : 'web')));
 };
 
@@ -3670,7 +3841,7 @@ async function runSelfTest() {
       const room = buyPlace('room', 'lyon'); if (!room || mapUnlocked() !== 2) return { ok: false, info: 'lieu/carte' };
       buyMachine(3, room.id);
       if (!moveMachine(m, room.id) || !inTransit(m) || machineFps(m) !== 0) return { ok: false, info: 'déménagement' };
-      S.money = -1; G.monthBatch = []; S.monthIndex++; onNewMonth(); // découvert : pas encore de coupure
+      S.money = -1; G.monthBatch = []; S.monthIndex = BILLS.freeMonths + 1; onNewMonth(); // découvert : pas encore de coupure
       if (room.off || S.debt.since == null) return { ok: false, info: 'découvert' };
       S.money = -1; S.monthIndex++; onNewMonth();
       if (!room.off || placeCosts(room).total !== 0) return { ok: false, info: 'coupure' };
@@ -3702,7 +3873,7 @@ async function runSelfTest() {
       const ti0 = S.ti; resolveAttack(A, 'blocked'); if (!(S.ti > ti0)) return { ok: false, info: 'TI' };
       S.ti = 100; if (!buyResearch('tifeed') || !hasRs('tifeed') || S.ti !== 80) return { ok: false, info: 'recherche' };
       // CVE : publication, aggravation, correctif, fermeture
-      const c = publishCve({ pkg: 'openssh-server', kind: 'rce', cvss: 9.8 });
+      const c = publishCve({ pkg: 'openssh-server', kind: 'rce', cvss: 9.8, zero: false });
       m.downUntil = 0;
       S.gameTime = c.exploitAt + 1; const pv = successChance(A, m);
       if (!(pv > p1)) return { ok: false, info: 'CVE sans effet' };
@@ -3728,7 +3899,7 @@ async function runSelfTest() {
       if (!backupTested(home)) return { ok: false, info: 'test restauration' };
       const A = ATTACKS.find(a => a.id === 'theft'), p0 = successChance(A, m); upgradePhys(home); upgradePhys(home);
       if (!(successChance(A, m) < p0)) return { ok: false, info: 'sécu physique' };
-      const n0 = S.patchN; const c = publishCve({ pkg: 'openssh-server', kind: 'rce', cvss: 9 }); buySec('debsecan');
+      const n0 = S.patchN; const c = publishCve({ pkg: 'openssh-server', kind: 'rce', cvss: 9, zero: false }); buySec('debsecan');
       const u0 = patchUnit(); patchMachines(c, cveAffected(c)); if (!(S.patchN === n0 + 1 && patchUnit() > u0)) return { ok: false, info: 'prix patch' };
       S.monthIndex = 0; S.gameTime = MONTH_SEC + 1; G.monthBatch = []; checkMonth(); if (S.patchN !== 0) return { ok: false, info: 'remise à zéro' };
       return { ok: true, info: S.staff.length + ' employés' };
@@ -3763,6 +3934,7 @@ function frame(now) {
   updateHud(dt);
   if (now - G.lastLive > 100) {
     G.lastLive = now;
+    try { updateTutorial(); } catch (e) { if (S.tut) S.tut.active = false; }
     if (G.placeDirty && !Modal.count()) { G.placeDirty = false; refreshPlace(); }
     if (G.live) try { G.live(); } catch (e) { G.live = null; }
     const tm = Modal.top(); if (tm && tm.live) try { tm.live(); } catch (e) { tm.live = null; }
@@ -3780,7 +3952,7 @@ function boot() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') Modal.closeTop(); });
   startLoop();
   requestAnimationFrame(frame);
-  if (!S.flags.welcomed) showWelcome();
+  if (S.tut && S.tut.active) startTutorialResume();
   if (!Save.ok) setTimeout(() => toast(t('storage_ko')), 800);
 }
 boot();
