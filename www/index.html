@@ -235,13 +235,20 @@
  - D77 VulnWatch : filtre « Me concerne » retiré (demande joueur). Les CVE corrigées chez nous
        gardent l'étiquette « Me concerne » dans « Toutes » / « Fermées ».
  - D76 Plus de pastille de notification sur VulnWatch (onglet Plus et tuile) : demande joueur.
- APRÈS 1.0 (v1.1.0)
+ APRÈS 1.0 (v1.1.x)
  - D92 Arbre de compétences (demande joueur) : 5 points par victoire contre La Grande Tempête
        (une fois par partie), conservés pour toujours, choix définitifs (pas de réinitialisation).
        4 branches de 4 compétences (1, 1, 2, 3 points), chacune exige la précédente ; la
        compétence ultime (5 points) exige 2 branches terminées. Total : 33 points.
        Les points d'héritage automatiques sont conservés en plus. « New Game+ » devient
        « Renaissance » (« Rebirth » en anglais). Une sauvegarde qui a déjà gagné reçoit 5 points.
+ - D93 Nettoyage (v1.1.1), sans changer le jeu : code mort retiré (écrans « bientôt » des
+       phases, écran d'accueil jamais affiché, 18 textes et 1 style inutilisés, variables
+       jamais lues) ; briques communes : pay() pour tous les achats simples, billChanged()
+       et defChanged(), upPlaceLvl() pour les niveaux d'un lieu, upRow/kvRow/headRow/
+       machineHead/missTxt/closeBtns pour l'interface, geoBase() pour les cartes, sandbox()
+       pour les auto-tests. Performances : index des lieux par id, bonus globaux calculés
+       une fois par tick, factures en un seul passage, compteurs du haut à 10 Hz.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub
@@ -487,7 +494,7 @@ body.hc #app::after{display:none}
 .soon{text-align:center; padding:26px 14px}
 .soon .big{font-size:42px}
 .more-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px}
-.tile{min-height:84px; border-radius:var(--r); border:1px solid var(--line); background:var(--panel);
+.tile{position:relative; min-height:84px; border-radius:var(--r); border:1px solid var(--line); background:var(--panel);
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-weight:700}
 .tile .ic{font-size:26px}
 .tile:active{background:var(--panel2)}
@@ -589,8 +596,6 @@ canvas.chart{width:100%; height:160px; display:block}
 .logrow small{display:block; color:var(--dim); font-size:11px}
 .logrow.success b{color:var(--red)} .logrow.partial b{color:var(--orange)}
 select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green); border:1px solid var(--line); border-radius:8px; padding:0 8px; font-size:14px; max-width:100%}
-.badge{position:absolute; top:8px; right:calc(50% - 18px); width:9px; height:9px; border-radius:50%; background:var(--red); box-shadow:0 0 8px var(--red)}
-.tile{position:relative}
 .vw-banner{background:linear-gradient(90deg,#14202a,#0b1220); border:1px solid #2a4a66; border-radius:12px; padding:12px; margin-bottom:8px}
 .vw-logo{font-size:22px; color:#cfe8ff; letter-spacing:.04em} .vw-logo span{color:#ff6b6b} .vw-logo b{color:#6ec1ff}
 .vw-tag{font-size:11px; color:#8aa4bd; margin-top:2px}
@@ -778,10 +783,9 @@ details.help p{margin:8px 0 0}
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 const SAVE_VERSION = 13;
 const GAME_ID = 'rack-and-root';
-const PHASE = 10;
 
 const START_MONEY = 42;   // la réponse à la grande question sur la vie, l'univers et le reste
 
@@ -797,6 +801,7 @@ const TIME = {
   maxTickDt: 1.0        // au-delà, le tick est traité comme du hors-ligne
 };
 const MONTH_SEC = TIME.daySec * TIME.monthDays;
+const untilBill = () => fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed);   // temps réel avant la prochaine facture
 
 /* === DATA: click === */
 const CLICK = {
@@ -1094,10 +1099,10 @@ const ROLES = [
   { id:'soc',       icon:'🕵️', salary:4000, max:6 },
   { id:'pentester', icon:'🗡️', salary:5000, max:4 },
   { id:'dctech',    icon:'🔧', salary:2800, max:6 },
-  { id:'sales',     icon:'💼', salary:4000, max:5, phase:6 },
-  { id:'ciso',      icon:'🛡️', salary:9000, max:1, phase:6 },
-  { id:'dpo',       icon:'⚖️', salary:7000, max:1, phase:6 },
-  { id:'drp',       icon:'🔁', salary:6000, max:2, phase:7 }
+  { id:'sales',     icon:'💼', salary:4000, max:5 },
+  { id:'ciso',      icon:'🛡️', salary:9000, max:1 },
+  { id:'dpo',       icon:'⚖️', salary:7000, max:1 },
+  { id:'drp',       icon:'🔁', salary:6000, max:2 }
 ];
 // niveaux d'expérience : mul = efficacité · sal = multiplicateur de salaire
 const STAFF = { levels:[ { key:'junior', mul:1, sal:1 }, { key:'confirmed', mul:1.6, sal:1.8 }, { key:'senior', mul:2.2, sal:3 } ],
@@ -1267,8 +1272,8 @@ const ACHIEVEMENTS = [
   { id:'tier3',     cat:'places', icon:'🏛️', test: () => S.places.some(p => p.type === 'tier3') },
   { id:'hyper',     cat:'places', icon:'🌐', test: () => S.places.some(p => p.type === 'hyper') },
   { id:'regions5',  cat:'places', icon:'🗺️', test: () => new Set(S.places.map(p => p.region)).size >= 5 },
-  { id:'conts3',    cat:'places', icon:'✈️', test: () => new Set(S.places.map(p => (regionById(p.region) || {}).cont)).size >= 3 },
-  { id:'conts5',    cat:'places', icon:'🌏', test: () => new Set(S.places.map(p => (regionById(p.region) || {}).cont)).size >= 5 },
+  { id:'conts3',    cat:'places', icon:'✈️', test: () => new Set(S.places.map(p => placeCont(p))).size >= 3 },
+  { id:'conts5',    cat:'places', icon:'🌏', test: () => new Set(S.places.map(p => placeCont(p))).size >= 5 },
   { id:'block100',  cat:'sec', icon:'🛡️', test: () => S.stats.attacks.blocked >= 100 },
   { id:'block10k',  cat:'sec', icon:'🏰', test: () => S.stats.attacks.blocked >= 1e4 },
   { id:'ddos100',   cat:'sec', icon:'🌊', test: () => (S.stats.attackTypes.ddos || 0) + (S.stats.attackTypes.megaddos || 0) >= 100 },
@@ -1405,7 +1410,6 @@ const MORE_VIEWS = [
   {id:'stats', icon:'📊', key:'view_stats'}, {id:'endgame', icon:'🌐', key:'view_endgame'}, {id:'skills', icon:'🌳', key:'view_skills'},
   {id:'help', icon:'❓', key:'view_help'}, {id:'settings', icon:'⚙️', key:'view_settings'}
 ];
-const SOON = {};
 
 /* =====================================================================
    === DATA: i18n ===
@@ -1413,16 +1417,13 @@ const SOON = {};
 const I18N = {
 fr: {
   money:'{v} $', per_sec:'{v}/s', followers:'Followers', ti:'Threat Intel',
-  hud_bill:'🧾 {a} dans {v}', hud_threat:'Menace', threat_low:'faible',
+  hud_bill:'🧾 {a} dans {v}', threat_low:'faible',
   months:'janv.,févr.,mars,avr.,mai,juin,juil.,août,sept.,oct.,nov.,déc.', date_fmt:'{d} {m} {y}',
   dur_hms:'{h} h {m} min', dur_ms:'{m} min {s} s', dur_s:'{s} s',
   tab_map:'Carte', tab_shop:'Boutique', tab_sec:'Sécurité', tab_ops:'Ops', tab_more:'Plus',
   view_place:'Lieu', view_vuln:'VulnWatch', view_energy:'Consommations', view_clients:'Clients', view_team:'Équipe',
   view_ach:'Succès', view_stats:'Statistiques', view_settings:'Paramètres', back:'Retour',
-  soon_title:'Module en cours de déploiement', soon_phase:'Disponible à la phase {n} du développement.',
-  teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
-  teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
-  map_level_0:'Quartier', map_home:'Maison',
+  map_level_0:'Quartier',
   view_endgame:'Objectif final', view_help:'Aide', view_skills:'Compétences',
   sk_pts:'{n} point(s) à dépenser', sk_help:'Bats La Grande Tempête pour gagner {n} points, une fois par partie. Les compétences restent pour toujours, même après une Renaissance. Attention : chaque choix est définitif.',
   sk_learn:'Apprendre · {n} pt(s)', sk_cost:'{n} pt(s)', sk_need:'Nécessite : {s}', sk_need_final:'Nécessite {n} branches terminées', sk_won:'+{n} points de compétence (Plus → Compétences)',
@@ -1570,7 +1571,7 @@ fr: {
   cl_intro2:'Si tes nœuds tombent (attaque, panne), le SLA peut être violé : tu rembourses une partie du mois et la satisfaction baisse. Le cluster, Ceph et la HA (Boutique → Proxmox) protègent tes clients.',
   cl_income:'Revenus clients', cl_vm:'VM louées', cl_vm_use:'{u} / {a} (libres : {f})', cl_sat:'Satisfaction moyenne', cl_up:'Disponibilité clients', cl_up_ok:'nominale',
   cl_no_vm:'Aucune VM : achète un nœud Proxmox (Boutique → Machines) puis crée des VM dans sa fiche.',
-  cl_tab_offers:'Offres', cl_tab_contracts:'Contrats', cl_tab_certs:'Certifs', cl_tab_certs_long:'Certifications',
+  cl_tab_offers:'Offres', cl_tab_contracts:'Contrats', cl_tab_certs:'Certifs',
   cl_vms:'{n} VM', cl_months:'{n} mois', cl_req_cert:'Exige : {c}', cl_ddos:'Gaming : attire les DDoS', cl_expires:'Offre valable {d} j',
   cl_need_vm:'Il manque {n} VM libre(s)', cl_need_cert:'Certification requise : {c} (dans un de tes datacenters)', cl_need_vm_cert:'Il manque {n} VM libre(s) dans un datacenter certifié {c}', cl_need_ha:'SLA 99,99 % : il faut la HA Proxmox',
   cl_accept:'Signer', cl_decline:'Refuser', cl_no_offer:'Aucune offre pour l\'instant. Prochaine dans ~{d} j.', cl_offer_help:'Jusqu\'à {n} offres en attente. Les commerciaux (Équipe) en apportent plus, et mieux payées.',
@@ -1586,7 +1587,7 @@ fr: {
   certd_secnum:'Secteur public. La plus exigeante.', certd_iso50001:'Management de l\'énergie : électricité de ce datacenter −10 %.', certd_iso14001:'Management environnemental : électricité de ce datacenter −5 %.',
   certd_tier3:'Datacenter Tier III : +10 % sur les contrats hébergés ici.', certd_tier4:'Datacenter Tier IV : +15 % sur les contrats hébergés ici.',
   cert_help:'Chaque datacenter passe ses propres certifications : audit payant de quelques jours, si tous les prérequis sont remplis (sécurité physique et sauvegardes de ce datacenter, équipe et mesures de sécurité de l\'entreprise). Un client qui exige une certification n\'est hébergé que dans les datacenters qui l\'ont. Audit de surveillance annuel facturé chaque mois (Audits). Un incident grave dans le datacenter peut la faire suspendre : un RSSI réduit ce risque.', cert_of:'Certifications · {p}', cert_none:'Aucune certification', cert_manage:'Gérer dans Ops',
-  cert_audit_btn:'Audit · {v}', cert_running:'Audit en cours · {p} %', cert_stamp:'ACQUIS', cert_held:'Prochain audit de surveillance : {d} ({v}/an)', cert_auditing:'Audit en cours · {d} j',
+  cert_audit_btn:'Audit · {v}', cert_running:'Audit en cours · {p} %', cert_stamp:'ACQUIS', cert_held:'Prochain audit de surveillance : {d} ({v}/an)',
   cert_audit_start:'🔎 Audit {c} lancé ({d})', cert_won_t:'Certification obtenue !', cert_won:'{c} : de nouveaux clients te font confiance.', cert_failed:'❌ Audit {c} échoué : un prérequis n\'est plus rempli.',
   cert_lost_audit:'❌ {c} perdue à l\'audit de surveillance (prérequis manquant).', cert_lost_breach:'🚨 {c} suspendue après un incident de sécurité grave !',
   req_cert:'Certification {c}', req_staff:'Employé : {r}', req_rs:'Recherche : {r}', req_place:'Type de lieu : {p}', req_phys:'Sécurité physique ≥ {l}', req_backup:'Sauvegardes ≥ {l}',
@@ -1645,7 +1646,7 @@ fr: {
   ops_maint:'Maintenance', ops_maint_contract:'Contrat de maintenance', ops_maint_info:'{v}/mois · pannes −60 %, réparations 2× plus rapides',
   ops_phys:'Sécurité physique', ops_phys_def:'intrusions −{v} %', phys_none:'Porte standard', phys_lock:'Serrure renforcée', phys_badge:'Badges',
   phys_cctv:'Vidéosurveillance', phys_guards:'Gardiens', phys_bio:'Biométrie', phys_mantrap:'Sas d\'accès (mantrap)',
-  ops_pra_soon:'PRA, liens entre datacenters et incidents : phase 7.', ops_breakdown:'🔧 Panne matérielle : {host} ({p})',
+  ops_breakdown:'🔧 Panne matérielle : {host} ({p})',
   iss_smart:'Disque SMART en échec', iss_tls:'Certificat TLS bientôt expiré', iss_updates:'Mises à jour en retard', iss_backup:'Sauvegarde corrompue',
   iss_raid:'RAID dégradé', iss_fan:'Ventilateur HS', iss_disk:'Disque presque plein', iss_ntp:'Horloge désynchronisée (NTP)', iss_logs:'Logs qui saturent /var',
   iss_psu:'Alimentation redondante HS', iss_cert:'Clé SSH d\'un ancien employé encore active', iss_zombie:'Service zombie oublié',
@@ -1736,7 +1737,7 @@ fr: {
   debt_cleared:'✅ Retour à l\'équilibre', en_next:'Prochaine facture (estimation)', en_in:'dans {v}', en_history:'Historique', en_forecast:'prévision',
   en_by_cat:'Par poste (mois en cours)', en_by_place:'Par lieu', en_upgrades:'Améliorations énergie', en_no_history:'Pas encore de facture payée.',
   en_status_ok:'Solde positif', en_overdraft:'⚠️ Découvert : repasse au-dessus de 0 avant la prochaine facture !', en_kw:'{v} kW', en_paid:'Montant payé',
-  en_later:'phase {n}', en_ups:'Onduleurs et groupe électrogène', cat_elec:'Électricité', cat_water:'Eau', cat_rent:'Loyer', cat_net:'Internet',
+  cat_elec:'Électricité', cat_water:'Eau', cat_rent:'Loyer', cat_net:'Internet',
   cat_ins:'Assurance', cat_salary:'Salaires', cat_audit:'Audits de certification', cat_maint:'Contrats de maintenance',
   up_solar:'Panneaux solaires', up_green:'Contrat d\'énergie verte', up_freecool:'Free cooling',
   eff_homeElecMul:'électricité de la maison −{v} %', eff_kwhMul:'prix du kWh −{v} %', eff_pueAdd:'PUE des datacenters {v}',
@@ -1755,14 +1756,14 @@ fr: {
   free_slot:'Slot libre — toucher pour installer', stock_title:'Stock', stock_empty:'Aucune machine en stock.', install:'Installer',
   install_title:'Installer : {place}', install_stock:'Depuis le stock', install_buy:'Acheter et installer',
   install_none:'Rien ne rentre dans {n} slot(s) libre(s). Vends, range ou fais évoluer une machine.',
-  m_rename:'Renommer', m_rename_title:'Nouveau nom d\'hôte', m_rename_bad:'Nom invalide : minuscules, chiffres et tirets (63 max).',
+  m_rename_title:'Nouveau nom d\'hôte', m_rename_bad:'Nom invalide : minuscules, chiffres et tirets (63 max).',
   m_renamed:'✏️ Renommé en {host}', m_upgrades:'Améliorations', m_bonus:'+{v} % / niveau', m_total:'Bonus total : +{v} %',
   m_evolve:'Évoluer en {t}', m_evolve_need:'Monte les 4 améliorations au max pour évoluer.',
   m_evolve_place:'Déménage-la dans un lieu plus grand : {place} n\'accepte pas de {t}.',
   m_evolve_room:'Il manque {n} slot(s) libre(s) ici pour un {t}.', m_evolve_top:'Palier maximal atteint.',
   m_evolve_install:'Installe-la d\'abord pour la faire évoluer.', m_evolved:'⬆️ {host} est maintenant un {t} !',
   m_stock:'Ranger en stock', m_sell:'Vendre ({v})', m_sell_q:'Vendre {host} pour {v} ?', m_sold:'💸 {host} vendu',
-  m_stocked:'📦 {host} rangé en stock', m_os:'Debian 12 « bookworm »', m_in_stock:'En stock', m_where:'Lieu : {p}',
+  m_stocked:'📦 {host} rangé en stock', m_in_stock:'En stock', m_where:'Lieu : {p}',
   lvl_of:'niv. {a}/{b}', eff_arpuMul:'$ par follower ×{v}', eff_churnMul:'désabonnements −{v} %',
   up_ads:'Bannières de pub', up_newsletter:'Newsletter', up_donate:'Bouton de dons', up_seo:'SEO',
   up_premium:'Offre premium', up_statuspage:'Page de statut publique', up_sponsor:'Sponsors open source',
@@ -1770,7 +1771,7 @@ fr: {
   map_nro:'NRO', machines_n:'{n} machine(s)',
   test_machines:'Machines : coûts, évolution, vente', test_offline:'Économie hors ligne (formule exacte)',
   tap_hint:'Tape le terminal pour gagner des $', per_click:'{v} / clic', crit_chance:'critique {v} %',
-  combo:'COMBO', crit_word:'CRITIQUE', new_month:'📅 Nouveau mois : {m}',
+  combo:'COMBO', crit_word:'CRITIQUE',
   shop_click:'Clic', shop_machines:'Machines', shop_monet:'Monétisation', shop_places:'Lieux',
   up_kb:'Clavier mécanique', up_alias:'Alias bash', up_tmux:'tmux', up_macro:'Macros clavier', up_nvim:'Neovim',
   up_awk:'One-liner awk', up_ed25519:'Clé SSH ed25519',
@@ -1791,15 +1792,14 @@ fr: {
   reset_q1:'Effacer la partie de cet emplacement ? Tes réglages sont conservés.', reset_q2:'Vraiment sûr ? C\'est définitif (exporte avant si besoin).', reset_done:'🧹 Partie réinitialisée',
   cancel:'Annuler', confirm:'Confirmer', ok:'OK', close:'Fermer', later:'Plus tard',
   remind_title:'💾 Pense à ta sauvegarde', remind_desc:'Dans le navigateur, la sauvegarde automatique peut disparaître si le fichier est rouvert autrement. Un export de temps en temps, et tu ne perds rien.',
-  welcome_title:'Bienvenue dans Rack & Root', welcome_desc:'Tu démarres avec un terminal et une box fibre. Tape le terminal pour gagner tes premiers $, améliore ton setup, puis construis un empire d\'hébergement Debian… sans te faire pirater.',
-  welcome_go:'Lancer le shell', offline_title:'Pendant ton absence…', offline_desc:'Tu étais absent {t}. Ton infra a produit :',
+  offline_title:'Pendant ton absence…', offline_desc:'Tu étais absent {t}. Ton infra a produit :',
   slot_loaded:'📂 Emplacement {n} chargé',
   st_clicks:'Clics', st_crits:'Critiques', st_combo:'Meilleur combo', st_total:'Total gagné', st_play:'Temps de jeu',
   st_date:'Date en jeu', st_money:'Argent actuel',
   adm_title:'root@rack:~# panneau admin', adm_selftest:'Lancer l\'auto-test', adm_cheats:'Triche', adm_speed:'Vitesse du jeu',
   adm_month:'Avancer d\'un mois', adm_internal:'Stats internes', adm_seq:'Combinaison secrète',
   adm_rec:'Enregistrer une nouvelle séquence', adm_seq_default:'Restaurer la séquence par défaut', adm_seq_restored:'Séquence par défaut restaurée',
-  adm_lock:'Reverrouiller', adm_locked:'🔒 Panneau reverrouillé', adm_more:'Les autres commandes (attaques, incidents, succès, fin…) arrivent à la phase 8.',
+  adm_lock:'Reverrouiller', adm_locked:'🔒 Panneau reverrouillé',
   adm_seq_custom:'Séquence personnalisée active ({n} actions).', adm_seq_def:'Séquence par défaut active.',
   rec_step1:'Fais ta séquence dans les Paramètres (4 à 16 actions, moins de 60 s), puis « Terminer ».',
   rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
@@ -1814,16 +1814,13 @@ fr: {
 },
 en: {
   money:'${v}', per_sec:'{v}/s', followers:'Followers', ti:'Threat Intel',
-  hud_bill:'🧾 {a} in {v}', hud_threat:'Threat', threat_low:'low',
+  hud_bill:'🧾 {a} in {v}', threat_low:'low',
   months:'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec', date_fmt:'{m} {d}, {y}',
   dur_hms:'{h} h {m} min', dur_ms:'{m} min {s} s', dur_s:'{s} s',
   tab_map:'Map', tab_shop:'Shop', tab_sec:'Security', tab_ops:'Ops', tab_more:'More',
   view_place:'Site', view_vuln:'VulnWatch', view_energy:'Utilities', view_clients:'Clients', view_team:'Team',
   view_ach:'Achievements', view_stats:'Statistics', view_settings:'Settings', back:'Back',
-  soon_title:'Module being deployed', soon_phase:'Available in development phase {n}.',
-  teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
-  teaser_ach:'About sixty achievements, a few of them secret.',
-  map_level_0:'Neighborhood', map_home:'Home',
+  map_level_0:'Neighborhood',
   view_endgame:'Final goal', view_help:'Help', view_skills:'Skills',
   sk_pts:'{n} point(s) to spend', sk_help:'Beat The Great Storm to earn {n} points, once per game. Skills stay forever, even after a Rebirth. Careful: every choice is final.',
   sk_learn:'Learn · {n} pt(s)', sk_cost:'{n} pt(s)', sk_need:'Requires: {s}', sk_need_final:'Requires {n} completed branches', sk_won:'+{n} skill points (More → Skills)',
@@ -1968,7 +1965,7 @@ en: {
   cl_intro2:'If your nodes go down (attack, failure), the SLA may be breached: you refund part of the month and satisfaction drops. Cluster, Ceph and HA (Shop → Proxmox) protect your clients.',
   cl_income:'Client revenue', cl_vm:'Rented VMs', cl_vm_use:'{u} / {a} (free: {f})', cl_sat:'Average satisfaction', cl_up:'Client availability', cl_up_ok:'nominal',
   cl_no_vm:'No VMs: buy a Proxmox node (Shop → Machines) then create VMs in its sheet.',
-  cl_tab_offers:'Offers', cl_tab_contracts:'Contracts', cl_tab_certs:'Certs', cl_tab_certs_long:'Certifications',
+  cl_tab_offers:'Offers', cl_tab_contracts:'Contracts', cl_tab_certs:'Certs',
   cl_vms:'{n} VM', cl_months:'{n} months', cl_req_cert:'Requires: {c}', cl_ddos:'Gaming: attracts DDoS', cl_expires:'Offer valid {d} d',
   cl_need_vm:'Missing {n} free VM(s)', cl_need_cert:'Certification required: {c} (in one of your datacenters)', cl_need_vm_cert:'Missing {n} free VM(s) in a {c}-certified datacenter', cl_need_ha:'99.99% SLA: Proxmox HA needed',
   cl_accept:'Sign', cl_decline:'Decline', cl_no_offer:'No offers right now. Next one in ~{d} d.', cl_offer_help:'Up to {n} pending offers. Sales reps (Team) bring more, better paid ones.',
@@ -1984,7 +1981,7 @@ en: {
   certd_secnum:'Public sector. The toughest one.', certd_iso50001:'Energy management: this datacenter\'s electricity −10%.', certd_iso14001:'Environmental management: this datacenter\'s electricity −5%.',
   certd_tier3:'Tier III datacenter: +10% on contracts hosted here.', certd_tier4:'Tier IV datacenter: +15% on contracts hosted here.',
   cert_help:'Each datacenter earns its own certifications: a paid audit lasting a few days, once all prerequisites are met (physical security and backups of that datacenter, company staff and security measures). A client requiring a certification is only hosted in datacenters that hold it. Yearly surveillance audit billed monthly (Audits). A serious incident in the datacenter can get it suspended: a CISO lowers that risk.', cert_of:'Certifications · {p}', cert_none:'No certification', cert_manage:'Manage in Ops',
-  cert_audit_btn:'Audit · {v}', cert_running:'Audit in progress · {p}%', cert_stamp:'CERTIFIED', cert_held:'Next surveillance audit: {d} ({v}/yr)', cert_auditing:'Audit in progress · {d} d',
+  cert_audit_btn:'Audit · {v}', cert_running:'Audit in progress · {p}%', cert_stamp:'CERTIFIED', cert_held:'Next surveillance audit: {d} ({v}/yr)',
   cert_audit_start:'🔎 {c} audit started ({d})', cert_won_t:'Certification earned!', cert_won:'{c}: new clients trust you.', cert_failed:'❌ {c} audit failed: a prerequisite is no longer met.',
   cert_lost_audit:'❌ {c} lost at the surveillance audit (missing prerequisite).', cert_lost_breach:'🚨 {c} suspended after a serious security incident!',
   req_cert:'{c} certification', req_staff:'Staff: {r}', req_rs:'Research: {r}', req_place:'Site type: {p}', req_phys:'Physical security ≥ {l}', req_backup:'Backups ≥ {l}',
@@ -2043,7 +2040,7 @@ en: {
   ops_maint:'Maintenance', ops_maint_contract:'Maintenance contract', ops_maint_info:'{v}/month · failures −60%, repairs 2× faster',
   ops_phys:'Physical security', ops_phys_def:'intrusions −{v}%', phys_none:'Standard door', phys_lock:'Reinforced lock', phys_badge:'Badges',
   phys_cctv:'CCTV', phys_guards:'Guards', phys_bio:'Biometrics', phys_mantrap:'Mantrap',
-  ops_pra_soon:'DR plan, datacenter links and incidents: phase 7.', ops_breakdown:'🔧 Hardware failure: {host} ({p})',
+  ops_breakdown:'🔧 Hardware failure: {host} ({p})',
   iss_smart:'Failing SMART disk', iss_tls:'TLS certificate about to expire', iss_updates:'Updates overdue', iss_backup:'Corrupted backup',
   iss_raid:'Degraded RAID', iss_fan:'Dead fan', iss_disk:'Disk almost full', iss_ntp:'Clock drift (NTP)', iss_logs:'Logs filling /var',
   iss_psu:'Redundant PSU down', iss_cert:'Former employee SSH key still active', iss_zombie:'Forgotten zombie service',
@@ -2134,7 +2131,7 @@ en: {
   debt_cleared:'✅ Back in the black', en_next:'Next bill (estimate)', en_in:'in {v}', en_history:'History', en_forecast:'forecast',
   en_by_cat:'By item (current month)', en_by_place:'By site', en_upgrades:'Energy upgrades', en_no_history:'No bill paid yet.',
   en_status_ok:'Balance positive', en_overdraft:'⚠️ Overdrawn: get above 0 before the next bill!', en_kw:'{v} kW', en_paid:'Amount paid',
-  en_later:'phase {n}', en_ups:'UPS and generator', cat_elec:'Electricity', cat_water:'Water', cat_rent:'Rent', cat_net:'Internet',
+  cat_elec:'Electricity', cat_water:'Water', cat_rent:'Rent', cat_net:'Internet',
   cat_ins:'Insurance', cat_salary:'Salaries', cat_audit:'Certification audits', cat_maint:'Maintenance contracts',
   up_solar:'Solar panels', up_green:'Green energy contract', up_freecool:'Free cooling',
   eff_homeElecMul:'home electricity −{v}%', eff_kwhMul:'kWh price −{v}%', eff_pueAdd:'datacenter PUE {v}',
@@ -2153,14 +2150,14 @@ en: {
   free_slot:'Free slot — tap to install', stock_title:'Storage', stock_empty:'No machine in storage.', install:'Install',
   install_title:'Install: {place}', install_stock:'From storage', install_buy:'Buy and install',
   install_none:'Nothing fits in {n} free slot(s). Sell, store or evolve a machine.',
-  m_rename:'Rename', m_rename_title:'New hostname', m_rename_bad:'Invalid name: lowercase letters, digits and hyphens (63 max).',
+  m_rename_title:'New hostname', m_rename_bad:'Invalid name: lowercase letters, digits and hyphens (63 max).',
   m_renamed:'✏️ Renamed to {host}', m_upgrades:'Upgrades', m_bonus:'+{v}% / level', m_total:'Total bonus: +{v}%',
   m_evolve:'Evolve into {t}', m_evolve_need:'Max out all 4 upgrades to evolve.',
   m_evolve_place:'Move it to a bigger site: {place} does not accept a {t}.',
   m_evolve_room:'{n} more free slot(s) needed here for a {t}.', m_evolve_top:'Top tier reached.',
   m_evolve_install:'Install it first to evolve it.', m_evolved:'⬆️ {host} is now a {t}!',
   m_stock:'Move to storage', m_sell:'Sell ({v})', m_sell_q:'Sell {host} for {v}?', m_sold:'💸 {host} sold',
-  m_stocked:'📦 {host} moved to storage', m_os:'Debian 12 "bookworm"', m_in_stock:'In storage', m_where:'Site: {p}',
+  m_stocked:'📦 {host} moved to storage', m_in_stock:'In storage', m_where:'Site: {p}',
   lvl_of:'lv. {a}/{b}', eff_arpuMul:'$ per follower ×{v}', eff_churnMul:'churn −{v}%',
   up_ads:'Ad banners', up_newsletter:'Newsletter', up_donate:'Donate button', up_seo:'SEO',
   up_premium:'Premium plan', up_statuspage:'Public status page', up_sponsor:'Open source sponsors',
@@ -2168,7 +2165,7 @@ en: {
   map_nro:'Fiber node', machines_n:'{n} machine(s)',
   test_machines:'Machines: costs, evolution, selling', test_offline:'Offline economy (exact formula)',
   tap_hint:'Tap the terminal to earn $', per_click:'{v} / tap', crit_chance:'crit {v}%',
-  combo:'COMBO', crit_word:'CRITICAL', new_month:'📅 New month: {m}',
+  combo:'COMBO', crit_word:'CRITICAL',
   shop_click:'Tapping', shop_machines:'Machines', shop_monet:'Monetization', shop_places:'Sites',
   up_kb:'Mechanical keyboard', up_alias:'Bash aliases', up_tmux:'tmux', up_macro:'Keyboard macros', up_nvim:'Neovim',
   up_awk:'awk one-liner', up_ed25519:'ed25519 SSH key',
@@ -2189,15 +2186,14 @@ en: {
   reset_q1:'Erase the game in this slot? Your settings are kept.', reset_q2:'Really sure? This cannot be undone (export first if needed).', reset_done:'🧹 Game reset',
   cancel:'Cancel', confirm:'Confirm', ok:'OK', close:'Close', later:'Later',
   remind_title:'💾 Mind your save', remind_desc:'In the browser, autosave may vanish if the file is opened another way. Export once in a while and you lose nothing.',
-  welcome_title:'Welcome to Rack & Root', welcome_desc:'You start with a terminal and a fiber box. Tap the terminal to earn your first $, upgrade your setup, then build a Debian hosting empire… without getting hacked.',
-  welcome_go:'Open the shell', offline_title:'While you were away…', offline_desc:'You were away for {t}. Your infra produced:',
+  offline_title:'While you were away…', offline_desc:'You were away for {t}. Your infra produced:',
   slot_loaded:'📂 Slot {n} loaded',
   st_clicks:'Taps', st_crits:'Crits', st_combo:'Best combo', st_total:'Total earned', st_play:'Play time',
   st_date:'In-game date', st_money:'Current money',
   adm_title:'root@rack:~# admin panel', adm_selftest:'Run self-test', adm_cheats:'Cheats', adm_speed:'Game speed',
   adm_month:'Skip one month', adm_internal:'Internal stats', adm_seq:'Secret combination',
   adm_rec:'Record a new sequence', adm_seq_default:'Restore default sequence', adm_seq_restored:'Default sequence restored',
-  adm_lock:'Lock again', adm_locked:'🔒 Panel locked again', adm_more:'More commands (attacks, incidents, achievements, ending…) arrive in phase 8.',
+  adm_lock:'Lock again', adm_locked:'🔒 Panel locked again',
   adm_seq_custom:'Custom sequence active ({n} actions).', adm_seq_def:'Default sequence active.',
   rec_step1:'Perform your sequence in Settings (4 to 16 actions, under 60 s), then tap “Finish”.',
   rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
@@ -2232,6 +2228,17 @@ function h(tag, props, ...kids) {
   return e;
 }
 function setText(el, s) { if (el && el.textContent !== s) el.textContent = s; }
+// Briques d'interface communes
+const closeBtns = () => [{ label: t('close'), cls: 'cy' }];   // fenêtre avec un seul bouton « Fermer »
+const headRow = (label, right) => h('div', { class: 'row' }, h('span', { class: 'grow' }, label), right);   // titre à gauche, valeur à droite
+const kvRow = (label, value) => h('div', { class: 'kv' }, h('span', null, label), h('b', null, value));   // ligne « libellé ……… valeur »
+// carte d'achat : icône, nom (+ étiquette), lignes de texte, élément à droite (bouton)
+const upRow = (icon, name, body, right) => h('div', { class: 'up' }, h('div', { class: 'up-ico' }, icon), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, name), body), right);
+const missTxt = c => S.money >= c ? '' : t('missing', { v: money(c - S.money) });   // « il manque X $ »
+// rafraîchit les valeurs d'un écran 10 fois par seconde (sans le reconstruire)
+function liveRows(rows) { G.live = () => rows.forEach(f => f()); G.live(); }
+// machine dans une liste : icône du palier, nom d'hôte et sous-titre
+const machineHead = (m, sub) => [h('span', { class: 'up-ico' }, TIERS[m.tier].icon), h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, sub))];
 // cyrb53 : checksum rapide (détection de corruption, pas anti-triche)
 function checksum(str) {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -2302,7 +2309,7 @@ function defaultState() {
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
-    flags: { welcomed: false, firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] }, storm: { done: false }, ngp: { n: 0, points: 0 }, legacyCompany: null, skills: { pts: 0, own: {} },
+    flags: { firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] }, storm: { done: false }, ngp: { n: 0, points: 0 }, legacyCompany: null, skills: { pts: 0, own: {} },
     lastExportPlay: 0, lastSeen: Date.now(), created: Date.now(), savedAt: 0
   };
 }
@@ -2345,6 +2352,8 @@ function advance(dt, offline) {
   if (r.money > 0) { if (offline) { S.money += r.money; S.totalMoney += r.money; } else earn(r.money); }
 }
 function offlineCapSec() { return TIME.offlineCapH * 3600; }
+// Paye `cost` si `ok` et si l'argent suffit, sinon son d'erreur ; renvoie true si c'est payé
+function pay(cost, ok = true) { if (!ok || !(S.money >= cost)) { sfx('error'); return false; } S.money -= cost; return true; }
 function earn(v) { S.money += v; S.totalMoney += v; G.hist[G.histIdx] += v; }
 function moneyRate() { let s = 0; for (const v of G.hist) s += v; return s / CLICK.rateWindowS; }
 // Achats progressifs : chaque élément exige le précédent de sa liste (G.noLocks : auto-tests, outils)
@@ -2376,7 +2385,13 @@ const tierName = i => t('tier_' + TIERS[i].id);
 /* === CORE: places === */
 const regionById = id => REGIONS.find(r => r.id === id);
 const regionName = id => t('reg_' + id);
-const placeById = id => S.places.find(p => p.id === id);
+const placeCont = p => (regionById(p.region) || {}).cont;
+// Index des lieux par id, reconstruit quand la liste change (achat, fermeture, chargement)
+function placeById(id) {
+  let ix = G.pIdx;
+  if (!ix || ix.arr !== S.places || ix.n !== S.places.length) ix = G.pIdx = { arr: S.places, n: S.places.length, map: new Map(S.places.map(p => [p.id, p])) };
+  return ix.map.get(id);
+}
 const placeType = p => PLACE_TYPES[p.type];
 const placeName = p => p.type === 'home' ? t('place_home') : t('place_' + p.type) + ' · ' + regionName(p.region);
 const machinesIn = pid => S.machines.filter(m => m.place === pid);
@@ -2407,8 +2422,7 @@ function checkMapLevel() {
 }
 function buyPlace(type, region) {
   const c = placeCost(type);
-  if (S.money < c || !placeUnlocked(type) || !regionsFor(type).some(r => r.id === region)) { sfx('error'); return null; }
-  S.money -= c;
+  if (!pay(c, placeUnlocked(type) && regionsFor(type).some(r => r.id === region))) return null;
   if (!S.unlock.places.includes(type)) S.unlock.places.push(type);
   const p = { id: 'p' + S.nextPlaceId++, type, region, racks: 0, off: false, paid: c };
   S.places.push(p); S.stats.placesBought++;
@@ -2420,8 +2434,8 @@ function buyPlace(type, region) {
 function buyRack(p) {
   if (racksLeft(p) <= 0) return false;
   const c = rackCost(p);
-  if (S.money < c) { sfx('error'); return false; }
-  S.money -= c; p.paid = (p.paid || 0) + c; p.racks = (p.racks || 0) + 1;
+  if (!pay(c)) return false;
+  p.paid = (p.paid || 0) + c; p.racks = (p.racks || 0) + 1;
   sfx('install'); machinesChanged();
   return true;
 }
@@ -2430,7 +2444,7 @@ function closePlace(p) {
   if (p.type === 'home') return 0;
   const v = placeRefund(p);
   for (const m of machinesIn(p.id)) { m.place = null; m.moveUntil = 0; }
-  S.places.splice(S.places.indexOf(p), 1);
+  S.places.splice(S.places.indexOf(p), 1); G.pIdx = null;
   if (v) earn(v);
   if (G.placeId === p.id) G.placeId = 'home';
   machinesChanged();
@@ -2444,10 +2458,10 @@ function restorePlace(p) {
 function placePue(p) { const pt = placeType(p); return pt.rackSlots ? Math.max(PLACE.pueMin, pt.pue + effSum('pueAdd')) : pt.pue; }
 function kwhPrice(p) { const r = regionById(p.region); return certKwhMul(p) * placeType(p).kwh * (r ? r.kwh : 1) * effMul('kwhMul') * (p.type === 'home' ? effMul('homeElecMul') : 1); }
 // Coûts mensuels d'un lieu (un lieu coupé ne coûte rien)
-function placeCosts(p) {
+function placeCosts(p, ms) {
   const z = { elec: 0, water: 0, rent: 0, net: 0, ins: 0, secu: 0, ops: 0, salary: 0, audit: 0, total: 0, kw: 0, fps: 0 };
   if (p.off) return z;
-  const pt = placeType(p), ms = machinesIn(p.id);
+  const pt = placeType(p); ms = ms || machinesIn(p.id);
   const W = ms.reduce((a, m) => a + machineW(m), 0), kwhIT = W * PLACE.hoursPerMonth / 1000;
   const fps = ms.reduce((a, m) => a + machineFps(m), 0);
   z.kw = W / 1000; z.fps = fps;
@@ -2461,7 +2475,8 @@ function placeCosts(p) {
 }
 function billEstimate() {
   const b = { total: 0 }; for (const k of BILLS.cats) b[k] = 0;
-  for (const p of S.places) { const c = placeCosts(p); for (const k of BILLS.cats) b[k] += c[k]; b.total += c.total; }
+  const by = {}; for (const m of S.machines) if (m.place) (by[m.place] = by[m.place] || []).push(m);   // un seul passage sur les machines
+  for (const p of S.places) { const c = placeCosts(p, by[p.id] || []); for (const k of BILLS.cats) b[k] += c[k]; b.total += c.total; }
   const sm = secMonthly(); b.secu += sm; b.total += sm;
   b.salary = salaryTotal(); b.total += b.salary;
   b.audit = certMonthly(); b.total += b.audit;
@@ -2475,8 +2490,7 @@ function moveMachine(m, pid) {
   const p = placeById(pid);
   if (!p || p.id === m.place || !fitsIn(p, m.tier)) return false;
   const c = moveCost(m);
-  if (S.money < c) { sfx('error'); return false; }
-  S.money -= c;
+  if (!pay(c)) return false;
   installMachine(m, pid);
   m.moveUntil = S.gameTime + MOVE.downtimeDays * TIME.daySec;
   S.stats.moves++; sfx('install');
@@ -2494,23 +2508,25 @@ const machineW = m => TIERS[m.tier].w + (isPve(m) ? (m.vms || 0) * PVE.vmW : 0);
 // production de base : un nœud Proxmox produit via ses VM libres (non louées à des clients)
 const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) : TIERS[m.tier].fps;
 function globalFpsMul() { return (1 + ACH.bonus * achCount()) * (1 + LEGACY.prod * legacyPts()) * (hasSkill('rootworld') ? skillVal('rootworld') : 1); }
+// production brute d'une machine installée (sans pannes ni bridage) ; G.prod.gmul = bonus globaux, calculés une fois par computeProd
+const rawFps = (m, mul) => baseFps(m) * (1 + machineBonus(m)) * (mul[m.tier] || 1) * G.prod.gmul;
 function machineFps(m) {
   if (!m.place || inTransit(m) || isDown(m)) return 0;
   const p = placeById(m.place); if (!p || p.off) return 0;
-  return baseFps(m) * (1 + machineBonus(m)) * (G.prod.mul[m.tier] || 1) * globalFpsMul() * (p.throttleUntil > S.gameTime ? INCIDENT.throttle : 1);
+  return rawFps(m, G.prod.mul) * (p.throttleUntil > S.gameTime ? INCIDENT.throttle : 1);
 }
 function computeProd() {
   const cnt = TIERS.map(() => 0);
   for (const m of S.machines) if (m.place) cnt[m.tier]++;
   const mul = cnt.map(n => Math.pow(MILESTONES.mult, MILESTONES.counts.filter(c => n >= c).length));
-  G.prod = { cnt, mul, fps: 0 };
+  G.prod = { cnt, mul, fps: 0, gmul: globalFpsMul() };
   const vs = vmState(); G.vmFree = vs.all ? 1 - vs.used / vs.all : 1;
   G.vmMap = S.clients.list.length ? placeClientVms() : {};
   let fps = 0, cap = 0;
   for (const m of S.machines) {
     fps += machineFps(m);
     const p = m.place && placeById(m.place);
-    if (p && !p.off) cap += baseFps(m) * (1 + machineBonus(m)) * (mul[m.tier] || 1) * globalFpsMul();
+    if (p && !p.off) cap += rawFps(m, mul);
   }
   G.prod.fps = fps; G.prod.cap = cap;
   G.avail = cap > 0 ? clamp(fps * (1 + effSum('redundancy')) / cap, 0, 1) : 1;
@@ -2536,8 +2552,7 @@ function installMachine(m, pid) {
 function buyMachine(tier, pid) {
   if (tier > maxTierAvailable() || !tierUnlocked(tier)) return null;
   const cost = tierCost(tier);
-  if (S.money < cost) { sfx('error'); return null; }
-  S.money -= cost;
+  if (!pay(cost)) return null;
   const n = S.nextId++;
   const m = { id: n, tier, host: hostDefault(tier, n), place: null, ups: {}, spent: cost };
   if (isPve(m)) m.vms = PVE.vmStart;
@@ -2555,8 +2570,8 @@ function buyMachineUp(m, uid) {
   const u = MACHINE_UPS.find(x => x.id === uid);
   if (!u || mupLvl(m, uid) >= u.max) return false;
   const c = mupCost(m, u);
-  if (S.money < c) { sfx('error'); return false; }
-  S.money -= c; m.spent = (m.spent || 0) + c;
+  if (!pay(c)) return false;
+  m.spent = (m.spent || 0) + c;
   m.ups[uid] = mupLvl(m, uid) + 1; S.stats.upgradesBought++;
   sfx('upgrade'); vib(FX.vibTap);
   machinesChanged();
@@ -2575,8 +2590,8 @@ function evolveCheck(m) {
 }
 function evolveMachine(m) {
   const ch = evolveCheck(m);
-  if (!ch.ok || S.money < ch.cost) { sfx('error'); return false; }
-  S.money -= ch.cost; m.spent = (m.spent || 0) + ch.cost;
+  if (!pay(ch.cost, ch.ok)) return false;
+  m.spent = (m.spent || 0) + ch.cost;
   if (m.host === hostDefault(m.tier, m.id)) m.host = hostDefault(ch.next, m.id);
   m.tier = ch.next; m.ups = {}; S.stats.evolved++; freshInstall(m);
   if (m.tier > S.unlock.tier) { S.unlock.tier = m.tier; if (!G.silent) setTimeout(() => announce(TIERS[m.tier].icon, t('unlock_tier_t'), t('unlock_tier', { t: tierName(m.tier) })), 300); }
@@ -2914,34 +2929,36 @@ function secMonthly() { return SEC_ITEMS.reduce((a, it) => a + (hasSec(it.id) &&
 function repMul() { const [a, b] = SECURITY.repArpu; return a + (b - a) * clamp(S.sec.rep, 0, 100) / 100; }
 function tiMul() { return RESEARCH.reduce((m, r) => m * (hasRs(r.id) && r.tiMul ? r.tiMul : 1), 1); }
 function tiAdd() { return RESEARCH.reduce((a, r) => a + (hasRs(r.id) && r.tiAdd ? r.tiAdd : 0), 0); }
-function secChanged() { computeDefense(); G.bill = billEstimate(); Save.soon(); }
+// après un changement qui touche les factures (et la défense)
+function billChanged() { G.bill = billEstimate(); Save.soon(); }
+function defChanged() { computeDefense(); billChanged(); }
 function buySec(id) {
   const it = secItem(id);
   if (!it || hasSec(id) || (it.req && !hasSec(it.req)) || secPrevMissing(it) || S.money < it.cost) { sfx('error'); return false; }
   S.money -= it.cost; S.sec.items[id] = true;
   sfx('upgrade'); vib(FX.vibBuy); if (!G.silent) toast(t('toast_bought', { name: t('sec_' + id) }));
-  secChanged(); return true;
+  defChanged(); return true;
 }
 function buyFirewall(slot) {
   const L = S.sec.fw[slot] || 0;
   if (L >= FIREWALL.levels.length) return false;
   const c = fwCost(slot, L);
-  if (S.money < c) { sfx('error'); return false; }
-  S.money -= c; S.sec.fw[slot] = L + 1;
-  sfx('upgrade'); vib(FX.vibBuy); secChanged(); return true;
+  if (!pay(c)) return false;
+  S.sec.fw[slot] = L + 1;
+  sfx('upgrade'); vib(FX.vibBuy); defChanged(); return true;
 }
 function distUpgrade() {
   const nx = DEBIAN[(S.sec.debian || 0) + 1];
   if (!nx || S.money < nx.cost) { sfx('error'); return false; }
   S.money -= nx.cost; S.sec.debian = (S.sec.debian || 0) + 1;
-  sfx('evolve'); if (!G.silent) toast(t('sec_dist_done', { v: debName(nx) })); secChanged(); return true;
+  sfx('evolve'); if (!G.silent) toast(t('sec_dist_done', { v: debName(nx) })); defChanged(); return true;
 }
 const debName = d => d.v + ' « ' + d.code + ' »';
 function buyResearch(id) {
   const r = rsNode(id);
   if (!r || hasRs(id) || (r.req && !hasRs(r.req)) || S.ti < r.cost) { sfx('error'); return false; }
   S.ti -= r.cost; S.sec.research[id] = true;
-  sfx('upgrade'); if (!G.silent) toast(t('toast_bought', { name: t('rs_' + id) })); secChanged(); return true;
+  sfx('upgrade'); if (!G.silent) toast(t('toast_bought', { name: t('rs_' + id) })); defChanged(); return true;
 }
 // --- attaques ---
 const installedMachines = () => S.machines.filter(m => m.place && !inTransit(m));
@@ -2953,7 +2970,7 @@ const isDown = m => !!m.downUntil && S.gameTime < m.downUntil;
 function machineVulnFactor(m, cat) {
   let f = 1;
   for (const c of S.cves) {
-    if (c.status !== 'open' || c.done[m.id] || !machinePkgs(m).includes(c.pkg)) continue;
+    if (c.status !== 'open' || c.done[m.id] || !usesPkg(m, c)) continue;
     if (PACKAGES[c.pkg].cat !== cat && !(cat === 'zeroday' && c.zeroday)) continue;
     f += c.cvss / 10 * CVE.risk[cveState(c)] * (c.mitig ? CVE.mitigMul : 1) * Math.max(STAFF.pentestRiskMin, 1 - STAFF.pentestRisk * staffPower('pentester'));
   }
@@ -2961,7 +2978,7 @@ function machineVulnFactor(m, cat) {
 }
 function pickTarget() {
   const ms = installedMachines(); if (!ms.length) return null;
-  const w = ms.map(m => 1 + (S.cves.some(c => c.status === 'open' && cveState(c) === 'exploited' && !c.done[m.id] && machinePkgs(m).includes(c.pkg)) ? CVE.exploitTargetBoost : 0));
+  const w = ms.map(m => 1 + (S.cves.some(c => c.status === 'open' && cveState(c) === 'exploited' && !c.done[m.id] && usesPkg(m, c)) ? CVE.exploitTargetBoost : 0));
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ms.length; i++) { r -= w[i]; if (r <= 0) return ms[i]; }
   return ms[ms.length - 1];
@@ -3046,14 +3063,15 @@ function sampleUptime() {
    === SYSTEM: CVE ===
    ===================================================================== */
 const machinePkgs = m => BASE_PKGS.concat(TIER_PKGS[m.tier] || []);
+const usesPkg = (m, c) => machinePkgs(m).includes(c.pkg);   // la machine embarque le paquet touché par la CVE
 const fleetPkgs = () => { const s = new Set(); for (const m of S.machines) machinePkgs(m).forEach(x => s.add(x)); return s; };
 const cveState = c => S.gameTime >= c.exploitAt ? 'exploited' : S.gameTime >= c.pocAt ? 'poc' : 'pub';
 const cveSev = c => c.cvss >= 9 ? 'critical' : c.cvss >= 7 ? 'high' : c.cvss >= 4 ? 'medium' : 'low';
 const cveFixAvail = c => S.gameTime >= c.fixAt;
 const cveKnown = c => hasSec('debsecan') || c.scanned;
-function cveAffected(c) { return S.machines.filter(m => !c.done[m.id] && machinePkgs(m).includes(c.pkg)); }
+function cveAffected(c) { return S.machines.filter(m => !c.done[m.id] && usesPkg(m, c)); }
 // « me concerne » : le paquet touche (ou a touché) au moins une de nos machines, corrigée ou non
-const cveMine = c => (!!c.hit && !c.credit) || cveAffected(c).length > 0 || S.machines.some(m => c.done[m.id] && machinePkgs(m).includes(c.pkg));
+const cveMine = c => (!!c.hit && !c.credit) || cveAffected(c).length > 0 || S.machines.some(m => c.done[m.id] && usesPkg(m, c));
 const rnd = (a, b) => a + Math.random() * (b - a);
 function pkgVer(pkg, n) { return PACKAGES[pkg].ver.replace('{d}', debianCur().v).replace('{n}', n); }
 function newCveId() { const y = TIME.startYear + Math.floor(S.gameTime / MONTH_SEC / TIME.yearMonths); let id; do { id = 'CVE-' + y + '-' + String(10000 + Math.floor(Math.random() * 89999)); } while (S.cves.some(c => c.id === id)); return id; }
@@ -3118,8 +3136,8 @@ function patchMachines(c, list, half, auto) {
 }
 function mitigateCve(c) {
   const cost = mitigCost(c);
-  if (c.mitig || S.money < cost) { sfx('error'); return false; }
-  S.money -= cost; c.mitig = true; sfx('upgrade'); Save.soon(); return true;
+  if (!pay(cost, !c.mitig)) return false;
+  c.mitig = true; sfx('upgrade'); Save.soon(); return true;
 }
 // nouvelles machines : paquets à jour pour les CVE déjà corrigeables
 function freshInstall(m) { for (const c of S.cves) if (c.status === 'open' && cveFixAvail(c)) c.done[m.id] = true; }
@@ -3173,7 +3191,6 @@ function legendAlert(c) {
    === SYSTEM: team ===
    ===================================================================== */
 const roleById = id => ROLES.find(r => r.id === id);
-const roleActive = r => !r.phase || r.phase <= PHASE;
 const staffOf = role => S.staff.filter(x => x.role === role);
 const staffPower = role => staffOf(role).reduce((a, x) => a + STAFF.levels[x.lvl].mul, 0);
 const staffSalary = x => roleById(x.role).salary * STAFF.levels[x.lvl].sal;
@@ -3182,17 +3199,16 @@ const hireCost = r => r.salary * STAFF.hireMonths;
 const trainCost = x => x.lvl + 1 < STAFF.levels.length ? roleById(x.role).salary * STAFF.levels[x.lvl + 1].sal * STAFF.trainMonths : 0;
 function hire(roleId) {
   const r = roleById(roleId);
-  if (!r || !roleActive(r) || staffOf(roleId).length >= r.max || S.money < hireCost(r)) { sfx('error'); return null; }
+  if (!r || staffOf(roleId).length >= r.max || S.money < hireCost(r)) { sfx('error'); return null; }
   S.money -= hireCost(r);
   const used = new Set(S.staff.map(x => x.name));
   const free = FIRST_NAMES.filter(n => !used.has(n));
   const x = { id: S.nextStaffId++, role: roleId, lvl: 0, name: (free.length ? free : FIRST_NAMES)[Math.floor(Math.random() * (free.length || FIRST_NAMES.length))] };
   S.staff.push(x); sfx('install'); if (!G.silent) toast(t('team_hired', { n: x.name, r: t('role_' + roleId) }));
-  staffChanged(); return x;
+  defChanged(); return x;
 }
-function train(x) { const c = trainCost(x); if (!c || S.money < c) { sfx('error'); return false; } S.money -= c; x.lvl++; sfx('upgrade'); staffChanged(); return true; }
-function fire(x) { S.staff.splice(S.staff.indexOf(x), 1); staffChanged(); }
-function staffChanged() { computeDefense(); G.bill = billEstimate(); Save.soon(); }
+function train(x) { const c = trainCost(x); if (!pay(c, !!c)) return false; x.lvl++; sfx('upgrade'); defChanged(); return true; }
+function fire(x) { S.staff.splice(S.staff.indexOf(x), 1); defChanged(); }
 
 /* =====================================================================
    === SYSTEM: entreprise ===
@@ -3222,8 +3238,8 @@ const vmCap = () => PVE.vmMax + (hasUp('corosync') ? PVE.clusterVm : 0);
 const vmCost = m => Math.ceil(PVE.vmBase * Math.pow(PVE.vmGrowth, m.vms || 0));
 function buyVm(m) {
   if (!isPve(m) || (m.vms || 0) >= vmCap()) return false;
-  const c = vmCost(m); if (S.money < c) { sfx('error'); return false; }
-  S.money -= c; m.vms = (m.vms || 0) + 1; m.spent = (m.spent || 0) + c;
+  const c = vmCost(m); if (!pay(c)) return false;
+  m.vms = (m.vms || 0) + 1; m.spent = (m.spent || 0) + c;
   sfx('install'); machinesChanged(); return true;
 }
 // État du parc de VM : all = VM installées (lieux allumés) · up = VM disponibles pour les clients · used = VM louées
@@ -3290,7 +3306,7 @@ function newOffer(opt) {
   if (!seg) {
     // les segments qui exigent une certification qu'on n'a pas sont moins fréquents
     const ws = SEGMENTS.map(s => s.w * (s.cert && !hasCert(s.cert) ? 0.5 : 1)), tot = ws.reduce((a, b) => a + b, 0);
-    let r = Math.random() * tot; seg = SEGMENTS.find((s, i) => (r -= ws[i]) < 0) || SEGMENTS[0];
+    let r = Math.random() * tot; seg = SEGMENTS.find((_, i) => (r -= ws[i]) < 0) || SEGMENTS[0];
   }
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
   const vms = opt.vms || ri(seg.vms[0], seg.vms[1]), sla = opt.sla != null ? opt.sla : ri(seg.sla[0], seg.sla[1]);
@@ -3324,8 +3340,8 @@ function acceptOffer(id) {
 function declineOffer(id) { const i = S.clients.offers.findIndex(x => x.id === id); if (i >= 0) S.clients.offers.splice(i, 1); Save.soon(); }
 const cancelCost = c => Math.ceil(clientRev(c) * CLIENTS.cancelMonths);
 function cancelClient(c) {
-  const k = cancelCost(c); if (S.money < k) { sfx('error'); return false; }
-  S.money -= k; S.clients.list.splice(S.clients.list.indexOf(c), 1); S.clients.lost = (S.clients.lost || 0) + 1;
+  const k = cancelCost(c); if (!pay(k)) return false;
+  S.clients.list.splice(S.clients.list.indexOf(c), 1); S.clients.lost = (S.clients.lost || 0) + 1;
   machinesChanged(); return true;
 }
 function loseClient(c, why) {
@@ -3463,7 +3479,9 @@ const certCount = () => dcPlaces().reduce((a, p) => a + CERTS.filter(c => hasCer
    ===================================================================== */
 const powerLvl = p => p.power || 0;
 const powerCost = p => POWER[powerLvl(p) + 1] ? Math.ceil(POWER[powerLvl(p) + 1].cost * opsScale(p)) : 0;
-function upgradePower(p) { const c = powerCost(p); if (!c || S.money < c) { sfx('error'); return false; } S.money -= c; p.power = powerLvl(p) + 1; sfx('upgrade'); G.bill = billEstimate(); Save.soon(); return true; }
+// monte d'un niveau un équipement de lieu (alimentation, sécurité physique, sauvegardes) ; coût 0 = niveau max
+function upPlaceLvl(p, key, cost) { if (!pay(cost, !!cost)) return false; p[key] = (p[key] || 0) + 1; sfx('upgrade'); billChanged(); return true; }
+function upgradePower(p) { return upPlaceLvl(p, 'power', powerCost(p)); }
 
 /* =====================================================================
    === SYSTEM: PRA (liens entre datacenters) ===
@@ -3487,14 +3505,13 @@ function addLink(aId, bId, mode) {
   const a = placeById(aId), b = placeById(bId);
   if (!isDc(a) || !isDc(b) || a === b || S.links.some(l => (l.a === aId && l.b === bId) || (l.a === bId && l.b === aId))) return null;
   if (mode === 'sync' && !canSync(a, b)) return null;
-  const c = linkCost(a, b); if (S.money < c) { sfx('error'); return null; }
-  S.money -= c;
+  const c = linkCost(a, b); if (!pay(c)) return null;
   const l = { id: S.nextLinkId++, a: aId, b: bId, mode, tested: 0 };
-  S.links.push(l); sfx('evolve'); G.bill = billEstimate(); Save.soon();
+  S.links.push(l); sfx('evolve'); billChanged();
   if (!G.silent) toast(t('pra_linked', { a: placeName(a), b: placeName(b) }));
   return l;
 }
-function removeLink(l) { S.links.splice(S.links.indexOf(l), 1); G.bill = billEstimate(); Save.soon(); }
+function removeLink(l) { S.links.splice(S.links.indexOf(l), 1); billChanged(); }
 // partenaire de bascule disponible : un datacenter relié, allumé, sans incident en cours
 function praTarget(p) {
   const ok = linksOf(p).filter(l => { const o = linkOther(l, p); return o && !o.off && !(S.incident && S.incident.pl === o.id); });
@@ -3502,8 +3519,8 @@ function praTarget(p) {
 }
 const drillCost = () => Math.max(PRA.drillMin, Math.ceil(PRA.drillIncomeSec * Math.max(0, incomePerSec())));
 function startDrill(l) {
-  const c = drillCost(); if (l.drillEnd || S.money < c) { sfx('error'); return false; }
-  S.money -= c; l.drillEnd = S.gameTime + PRA.drillDays * TIME.daySec; sfx('install'); Save.soon(); return true;
+  if (!pay(drillCost(), !l.drillEnd)) return false;
+  l.drillEnd = S.gameTime + PRA.drillDays * TIME.daySec; sfx('install'); Save.soon(); return true;
 }
 function finishDrill(l) {
   delete l.drillEnd;
@@ -3522,6 +3539,7 @@ function finishDrill(l) {
 /* =====================================================================
    === SYSTEM: incidents ===
    ===================================================================== */
+const incTitle = I => I.icon + ' ' + t('inc_' + I.id + '_t');
 const incById = id => INCIDENTS.find(x => x.id === id);
 const incPayCost = inc => Math.max(INCIDENT.payMin * opsScale(placeById(inc.pl)), Math.ceil(incById(inc.type).pay * Math.max(0, incomePerSec())));
 function incidentChance(p, I) {
@@ -3619,8 +3637,8 @@ function resolveIncident(choice, auto) {
     if (I.part) { const ms = machinesIn(p.id); for (const m of ms) if (Math.random() < I.part) downMachine(m, inc.out * 2, 'hardware'); }
     msg = (msg || '') + parts.join(' ');
   }
-  if (!G.silent) toast(I.icon + ' ' + t('inc_' + I.id + '_t') + ' · ' + placeName(p) + ' — ' + msg);
-  machinesChanged(); G.bill = billEstimate(); Save.soon();
+  if (!G.silent) toast(incTitle(I) + ' · ' + placeName(p) + ' — ' + msg);
+  machinesChanged(); billChanged();
   return true;
 }
 
@@ -3642,8 +3660,9 @@ function checkAchievements() {
 /* =====================================================================
    === SYSTEM: easter eggs ===
    ===================================================================== */
-const eggMachine = k => S.machines.find(m => (m.host || '').trim().toLowerCase() === EGGS[k].host && TIERS[m.tier].id === EGGS[k].tier);
-const eggOf = m => Object.keys(EGGS).find(k => (m.host || '').trim().toLowerCase() === EGGS[k].host && TIERS[m.tier].id === EGGS[k].tier) || null;
+const isEgg = (m, k) => (m.host || '').trim().toLowerCase() === EGGS[k].host && TIERS[m.tier].id === EGGS[k].tier;
+const eggMachine = k => S.machines.find(m => isEgg(m, k));
+const eggOf = m => Object.keys(EGGS).find(k => isEgg(m, k)) || null;
 // appelé après un renommage : bonus actif tant que le nom (et le palier) correspondent
 function eggCheck(m, before) {
   const k = eggOf(m);
@@ -3670,7 +3689,7 @@ function adminCmd(line) {
     case 'speed': if (!ADMIN.speeds.includes(n)) return t('con_speed', { v: ADMIN.speeds.join(' / ') }); G.speed = n; return '×' + n;
     case 'god': G.godmode = !G.godmode; return t('adm_god') + ' : ' + (G.godmode ? 'ON' : 'OFF');
     case 'attack': { const A = ATTACKS.find(x => x.id === a); if (!A) return ATTACKS.map(x => x.id).join(' '); return resolveAttack(A, 'success') ? '🚨 ' + t('atk_' + A.id) : t('sec_no_machine'); }
-    case 'incident': { const I = incById(a); if (!I) return INCIDENTS.map(x => x.id).join(' '); S.incident = null; return newIncident(I.id) ? I.icon + ' ' + t('inc_' + I.id + '_t') : t('con_inc_none'); }
+    case 'incident': { const I = incById(a); if (!I) return INCIDENTS.map(x => x.id).join(' '); S.incident = null; return newIncident(I.id) ? incTitle(I) : t('con_inc_none'); }
     case 'month': S.gameTime += MONTH_SEC; checkMonth(); return '⏭ ' + gameDate(S.gameTime, true);
     case 'unlock': adminUnlockAll(); return t('con_unlocked');
     case 'ach': if (a === 'unlock') { ACHIEVEMENTS.forEach(x => unlockAch(x.id, true)); return t('con_ach_all'); } if (a === 'reset') { S.ach = {}; computeProd(); return t('con_ach_reset'); } return 'ach unlock | ach reset';
@@ -3684,7 +3703,7 @@ function adminUnlockAll() {
   earn(1e18); S.ti += 1e5; S.sec.rep = 100; S.unlock.tier = TIERS.length - 1; S.unlock.places = PLACE_ORDER.slice();
   for (const r of RESEARCH) S.sec.research[r.id] = true;
   if (!S.company) foundCompany('Root & Co', COMPANY.colors[1]);
-  computeDefense(); computeProd(); G.bill = billEstimate(); Save.soon();
+  computeDefense(); computeProd(); billChanged();
 }
 function cowsay(msg) {
   // bulle sur plusieurs lignes (28 caractères max) pour tenir sur un écran de téléphone
@@ -3771,7 +3790,7 @@ function hyperMesh() {
   return best;
 }
 function endgameReqs() {
-  const hc = new Set(S.places.filter(p => p.type === 'hyper').map(p => (regionById(p.region) || {}).cont)), mesh = hyperMesh();
+  const hc = new Set(S.places.filter(p => p.type === 'hyper').map(p => placeCont(p))), mesh = hyperMesh();
   return [
     { k: 'hyper', ok: ENDGAME.conts.every(c => hc.has(c)), txt: t('end_req_hyper', { n: ENDGAME.conts.filter(c => hc.has(c)).length }), sub: ENDGAME.conts.map(c => (hc.has(c) ? '✓ ' : '✗ ') + t('cont_' + c)).join(' · ') },
     { k: 'mesh', ok: mesh.ok, txt: t('end_req_mesh', { n: ENDGAME.conts.filter(c => (mesh.deg[c] || 0) >= ENDGAME.meshMin).length }),
@@ -3794,7 +3813,7 @@ function newGamePlus() {
   const keep = { settings: S.settings, admin: S.admin, ach: S.ach, skills: S.skills, ngp: { n: ((S.ngp && S.ngp.n) || 0) + 1, points: legacyPts() + legacyGain() },
     legacyCompany: S.company ? { name: S.company.name, color: S.company.color } : S.legacyCompany || null };
   S = defaultState(); Object.assign(S, deepClone(keep));
-  S.tut.active = false; S.flags.welcomed = true; for (const k of TIPS) S.flags.tips[k] = true;
+  S.tut.active = false; for (const k of TIPS) S.flags.tips[k] = true;
   S.money = START_MONEY + LEGACY.money * legacyPts() + (hasSkill('angel') ? skillVal('angel') : 0);
   if (hasSkill('harden')) for (const id of skillVal('harden')) S.sec.items[id] = true;
   unlockAch('ngplus', true);
@@ -3812,14 +3831,14 @@ const backupLvl = p => p.backup || 0;
 const backupCost = p => BACKUPS[backupLvl(p) + 1] ? Math.ceil(BACKUPS[backupLvl(p) + 1].setup * opsScale(p)) : 0;
 const backupTested = p => !!p.testedAt && S.gameTime - p.testedAt < OPS.testValidDays * TIME.daySec;
 const restoreChance = p => BACKUPS[backupLvl(p)].restore[backupTested(p) ? 1 : 0];
-const fixCost = (p, is) => Math.max(OPS.fixMin, Math.ceil(OPS.fixIncomeSec * Math.max(0, incomePerSec()) * is.w / 10));
+const fixCost = is => Math.max(OPS.fixMin, Math.ceil(OPS.fixIncomeSec * Math.max(0, incomePerSec()) * is.w / 10));
 const maintCost = p => OPS.maintPerMachine * machinesIn(p.id).length * opsScale(p);
 function placeOpsCosts(p) {
   const n = machinesIn(p.id).length;
   return { backup: BACKUPS[backupLvl(p)].perMachine * n, maint: (p.maint ? maintCost(p) : 0) + POWER[powerLvl(p)].monthly * opsScale(p), phys: PHYS[physLvl(p)].monthly * opsScale(p) };
 }
-function upgradePhys(p) { const c = physCost(p); if (!c || S.money < c) { sfx('error'); return false; } S.money -= c; p.phys = physLvl(p) + 1; sfx('upgrade'); G.bill = billEstimate(); Save.soon(); return true; }
-function upgradeBackup(p) { const c = backupCost(p); if (!c || S.money < c) { sfx('error'); return false; } S.money -= c; p.backup = backupLvl(p) + 1; p.testedAt = 0; sfx('upgrade'); G.bill = billEstimate(); Save.soon(); return true; }
+function upgradePhys(p) { return upPlaceLvl(p, 'phys', physCost(p)); }
+function upgradeBackup(p) { const ok = upPlaceLvl(p, 'backup', backupCost(p)); if (ok) p.testedAt = 0; return ok; }   // une sauvegarde changée doit être retestée
 function startRestoreTest(p) { if (!backupLvl(p) || p.testAt) return false; p.testAt = S.gameTime + OPS.testDays * TIME.daySec; Save.soon(); return true; }
 function finishRestoreTest(p, quiet) {
   p.testAt = 0;
@@ -3854,9 +3873,9 @@ function finishCheckup(p) {
 }
 function fixIssue(p, is, bySys) {
   if (bySys) { if (!staffOf('sysadmin').length || is.fixAt) return false; is.fixAt = S.gameTime + OPS.sysFixDays * TIME.daySec; Save.soon(); return true; }
-  const c = fixCost(p, ISSUES.find(x => x.id === is.id));
-  if (S.money < c) { sfx('error'); return false; }
-  S.money -= c; resolveIssue(p, is); sfx('install'); return true;
+  const c = fixCost(ISSUES.find(x => x.id === is.id));
+  if (!pay(c)) return false;
+  resolveIssue(p, is); sfx('install'); return true;
 }
 function resolveIssue(p, is) {
   p.issues = (p.issues || []).filter(x => x !== is);
@@ -3956,7 +3975,7 @@ function handleDebt() {
   if (S.money >= 0) { S.debt.since = null; return; }
   if (S.staff.length) {
     const x = S.staff.slice().sort((a, b) => staffSalary(b) - staffSalary(a))[0];
-    S.staff.splice(S.staff.indexOf(x), 1); G.debtQuit = x; staffChanged();
+    S.staff.splice(S.staff.indexOf(x), 1); G.debtQuit = x; defChanged();
     S.stats.quits = (S.stats.quits || 0) + 1;
   }
   if (S.debt.since == null) { S.debt.since = S.monthIndex; G.debtWarn = G.debtWarn || 'overdraft'; return; }
@@ -3986,7 +4005,7 @@ function notifyBills(list) {
       buttons: [{ label: '⚡ ' + t('view_energy'), onClick: () => showView('energy') }, { label: t('ok'), cls: 'cy' }] });
   } else if (!S.flags.firstBill) {
     S.flags.firstBill = true;
-    Modal.open({ title: '🧾 ' + t('bill_first_title'), body: [h('p', null, t('bill_first_desc')), h('div', { class: 'kv' }, h('span', null, t('en_paid')), h('b', null, money(sum)))],
+    Modal.open({ title: '🧾 ' + t('bill_first_title'), body: [h('p', null, t('bill_first_desc')), kvRow(t('en_paid'), money(sum))],
       buttons: [{ label: t('ok') }, { label: '⚡ ' + t('view_energy'), cls: 'cy', onClick: () => showView('energy') }] });
   } else {
     toast(list.length === 1 ? t('bill_paid', { m: gameDate((S.monthIndex - 1) * MONTH_SEC, true), v: money(sum) }) : t('bills_paid', { n: list.length, v: money(sum) }));
@@ -4111,15 +4130,16 @@ function updateHud(dt) {
     d += (target - d) * k; if (Math.abs(target - d) < Math.max(0.5, Math.abs(target) * 1e-4)) d = target;
     G.disp[key] = d;
   }
-  setText($('#h-money'), money(G.disp.money));
-  setText($('#h-mrate'), '+' + t('per_sec', { v: fmt(moneyRate()) }));
+  setText($('#h-money'), money(G.disp.money)); $('#h-money').classList.toggle('neg', S.money < 0);
   setText($('#h-fol'), fmt(G.disp.followers));
+  // le reste ne bouge qu'au rythme du jeu : 10 fois par seconde suffit (au lieu de 60)
+  G.hudT = (G.hudT || 0) + dt; if (G.hudT < 0.1) return; G.hudT = 0;
+  setText($('#h-mrate'), '+' + t('per_sec', { v: fmt(moneyRate()) }));
   setText($('#h-frate'), '+' + t('per_sec', { v: fmt(followersPerSec()) }));
   setText($('#h-date'), '📅 ' + gameDate(S.gameTime));
-  const clk = fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed);
+  const clk = untilBill();
   setText($('#h-bill'), S.monthIndex < BILLS.freeMonths ? t('hud_bill_free', { v: clk }) : t('hud_bill', { a: money(G.bill.total), v: clk }));
-  $('#h-money').classList.toggle('neg', S.money < 0);
-  if (!G.thrN || ++G.thrN % 30 === 0) { G.thr = threatLevel(); G.thrN = G.thrN || 1; }
+  if (!G.thrN || ++G.thrN % 3 === 0) { G.thr = threatLevel(); G.thrN = G.thrN || 1; }
   const th = $('#h-threat'); setText(th, '🛡 ' + t('threat_' + G.thr)); th.className = 'threat thr' + G.thr;
 }
 
@@ -4143,14 +4163,12 @@ function renderAll() { computeDefense(); computeProd(); document.documentElement
    === UI: map / tap ===
    ===================================================================== */
 function neighborhoodSvg() {
-  const NS = 'http://www.w3.org/2000/svg';
-  const s = (tag, a, ...k) => { const e = document.createElementNS(NS, tag); for (const n in a) e.setAttribute(n, a[n]); e.append(...k); return e; };
-  const svg = s('svg', { viewBox: '0 0 360 190', role: 'img', 'aria-label': t('map_level_0') });
-  svg.append(s('rect', { width: 360, height: 190, fill: '#04100b' }));
+  const svg = sv('svg', { viewBox: '0 0 360 190', role: 'img', 'aria-label': t('map_level_0') });
+  svg.append(sv('rect', { width: 360, height: 190, fill: '#04100b' }));
   // rues
   const road = { fill: '#0c2219' };
-  [60, 140].forEach(y => svg.append(s('rect', Object.assign({ x: 0, y: y - 6, width: 360, height: 12 }, road))));
-  [90, 230, 320].forEach(x => svg.append(s('rect', Object.assign({ x: x - 6, y: 0, width: 12, height: 190 }, road))));
+  [60, 140].forEach(y => svg.append(sv('rect', Object.assign({ x: 0, y: y - 6, width: 360, height: 12 }, road))));
+  [90, 230, 320].forEach(x => svg.append(sv('rect', Object.assign({ x: x - 6, y: 0, width: 12, height: 190 }, road))));
   // pâtés de maisons (pseudo-aléatoire déterministe)
   const blocks = [[0, 84, 0, 54], [96, 224, 0, 54], [236, 314, 0, 54], [326, 360, 0, 54], [0, 84, 66, 134], [96, 224, 66, 134],
     [326, 360, 66, 134], [0, 84, 146, 190], [96, 224, 146, 190], [236, 314, 146, 190], [326, 360, 146, 190]];
@@ -4160,34 +4178,34 @@ function neighborhoodSvg() {
     if (Math.abs(x - homeX) < 26 && Math.abs(y - homeY) < 26) continue;
     if (rnd() < .3) continue;
     const w = 9 + rnd() * 5, hh = 8 + rnd() * 4;
-    svg.append(s('rect', { x, y: y + 4, width: w, height: hh, rx: 1.2, fill: '#0f251c', stroke: '#17402f', 'stroke-width': .6 }));
-    svg.append(s('path', { d: `M${x - 1} ${y + 4.5}L${x + w / 2} ${y}L${x + w + 1} ${y + 4.5}Z`, fill: '#123326' }));
-    if (rnd() < .25) svg.append(s('rect', { x: x + w / 2 - 1, y: y + 7, width: 2, height: 2, fill: '#ffd44766' }));
+    svg.append(sv('rect', { x, y: y + 4, width: w, height: hh, rx: 1.2, fill: '#0f251c', stroke: '#17402f', 'stroke-width': .6 }));
+    svg.append(sv('path', { d: `M${x - 1} ${y + 4.5}L${x + w / 2} ${y}L${x + w + 1} ${y + 4.5}Z`, fill: '#123326' }));
+    if (rnd() < .25) svg.append(sv('rect', { x: x + w / 2 - 1, y: y + 7, width: 2, height: 2, fill: '#ffd44766' }));
   }
   // parc
-  svg.append(s('rect', { x: 238, y: 68, width: 76, height: 64, rx: 6, fill: '#062014' }));
-  for (let i = 0; i < 9; i++) svg.append(s('circle', { cx: 248 + (i % 3) * 26 + rnd() * 6, cy: 80 + Math.floor(i / 3) * 18 + rnd() * 4, r: 5 + rnd() * 2, fill: '#0d3a22' }));
+  svg.append(sv('rect', { x: 238, y: 68, width: 76, height: 64, rx: 6, fill: '#062014' }));
+  for (let i = 0; i < 9; i++) svg.append(sv('circle', { cx: 248 + (i % 3) * 26 + rnd() * 6, cy: 80 + Math.floor(i / 3) * 18 + rnd() * 4, r: 5 + rnd() * 2, fill: '#0d3a22' }));
   // NRO + fibre
   const fiberD = `M${homeX} ${homeY}L${homeX} 140L230 140L230 60L320 60L320 22`;
-  svg.append(s('path', { d: fiberD, fill: 'none', stroke: '#22e6ff33', 'stroke-width': 3 }));
-  svg.append(s('path', { d: fiberD, fill: 'none', stroke: '#22e6ff', 'stroke-width': 1.2, class: 'fiber' }));
-  svg.append(s('rect', { x: 310, y: 8, width: 20, height: 14, rx: 2, fill: '#0b1612', stroke: '#22e6ff' }));
-  svg.append(s('text', { x: 300, y: 32, 'font-size': 8, fill: '#6f9e86', 'font-family': 'monospace', 'text-anchor': 'end' }, t('map_nro')));
+  svg.append(sv('path', { d: fiberD, fill: 'none', stroke: '#22e6ff33', 'stroke-width': 3 }));
+  svg.append(sv('path', { d: fiberD, fill: 'none', stroke: '#22e6ff', 'stroke-width': 1.2, class: 'fiber' }));
+  svg.append(sv('rect', { x: 310, y: 8, width: 20, height: 14, rx: 2, fill: '#0b1612', stroke: '#22e6ff' }));
+  svg.append(sv('text', { x: 300, y: 32, 'font-size': 8, fill: '#6f9e86', 'font-family': 'monospace', 'text-anchor': 'end' }, t('map_nro')));
   // paquets de données : plus de production = plus de paquets
   const fps = followersPerSec(), np = fps > 0 ? clamp(1 + Math.floor(Math.log10(fps + 1) * 2), 1, 8) : 0;
   for (let i = 0; i < np; i++) {
-    const c = s('circle', { r: 2.2, fill: '#39ff88' });
-    c.append(s('animateMotion', { path: fiberD, dur: '2.4s', begin: (i * 2.4 / np).toFixed(2) + 's', repeatCount: 'indefinite' }));
+    const c = sv('circle', { r: 2.2, fill: '#39ff88' });
+    c.append(sv('animateMotion', { path: fiberD, dur: '2.4s', begin: (i * 2.4 / np).toFixed(2) + 's', repeatCount: 'indefinite' }));
     svg.append(c);
   }
   // la maison (pin)
   const p = S.places[0], n = machinesIn(p.id).length;
-  const pin = s('g', { class: 'pin', transform: `translate(${homeX} ${homeY})` },
-    s('circle', { class: 'pulse', r: 15, fill: 'none', stroke: '#39ff88', 'stroke-width': 2 }),
-    s('circle', { r: 15, fill: '#0b1612', stroke: '#39ff88', 'stroke-width': 2 }),
-    s('text', { 'text-anchor': 'middle', y: 5, 'font-size': 15 }, '🏠'),
-    s('text', { 'text-anchor': 'middle', y: 31, 'font-size': 10, fill: '#c9ffe1', 'font-family': 'monospace' }, placeName(p)));
-  if (n) pin.append(s('circle', { cx: 12, cy: -12, r: 8, fill: '#39ff88' }), s('text', { x: 12, y: -9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#02110a', 'font-family': 'monospace' }, String(n)));
+  const pin = sv('g', { class: 'pin', transform: `translate(${homeX} ${homeY})` },
+    sv('circle', { class: 'pulse', r: 15, fill: 'none', stroke: '#39ff88', 'stroke-width': 2 }),
+    sv('circle', { r: 15, fill: '#0b1612', stroke: '#39ff88', 'stroke-width': 2 }),
+    sv('text', { 'text-anchor': 'middle', y: 5, 'font-size': 15 }, '🏠'),
+    sv('text', { 'text-anchor': 'middle', y: 31, 'font-size': 10, fill: '#c9ffe1', 'font-family': 'monospace' }, placeName(p)));
+  if (n) pin.append(sv('circle', { cx: 12, cy: -12, r: 8, fill: '#39ff88' }), sv('text', { x: 12, y: -9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#02110a', 'font-family': 'monospace' }, String(n)));
   pin.addEventListener('click', () => { sfx('blip'); openPlace('home', 'map'); });
   svg.append(pin);
   return svg;
@@ -4218,7 +4236,7 @@ function pickPlace(places) {
   if (places.length === 1) { openPlace(places[0].id, 'map'); return; }
   Modal.open({ title: t('map_pick_place'), body: places.map(p => h('button', { class: 'pick', onclick: () => { Modal.closeAll(); openPlace(p.id, 'map'); } },
     h('span', { class: 'up-ico' }, placeType(p).icon), h('div', { class: 'grow' }, h('b', null, placeName(p)), h('small', null, t('machines_n', { n: machinesIn(p.id).length }))))),
-    buttons: [{ label: t('close'), cls: 'cy' }] });
+    buttons: closeBtns() });
 }
 function citySvg() {
   const svg = sv('svg', { viewBox: '0 0 360 200', role: 'img', 'aria-label': regionName(HOME_REGION) });
@@ -4265,10 +4283,8 @@ function geoView(key) {
 }
 function geoSvg(key) {
   const g = geoView(key), [l0, b0, l1, b1] = g.bbox;
-  const svg = sv('svg', { viewBox: `0 0 ${g.W} ${g.H}`, role: 'img', 'aria-label': t('map_level_' + ({ france: 2, europe: 3, world: 4 })[key]) });
-  svg.append(sv('rect', { width: g.W, height: g.H, fill: '#04100b' }));
-  svg.append(sv('path', { d: g.land, stroke: '#174d36', 'stroke-width': g.r, 'stroke-linecap': 'round' }));
-  if (g.hl) svg.append(sv('path', { d: g.hl, stroke: '#23794f', 'stroke-width': g.r, 'stroke-linecap': 'round' }));
+  const svg = geoBase(g, { role: 'img', 'aria-label': t('map_level_' + ({ france: 2, europe: 3, world: 4 })[key]) }, '#174d36', '#23794f');
+  svg.prepend(sv('rect', { width: g.W, height: g.H, fill: '#04100b' }));
   const vis = REGIONS.filter(r => r.lon >= l0 && r.lon <= l1 && r.lat >= b0 && r.lat <= b1);
   // villes disponibles (points discrets)
   for (const r of vis) { const [x, y] = g.f(r.lon, r.lat); svg.append(sv('circle', { cx: x, cy: y, r: 1.8, fill: '#3c6b55' })); }
@@ -4394,10 +4410,9 @@ function upgradeCards(cat, rows) {
       setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || lock || S.money < c;
       setBar(bar, maxed || lock ? -1 : S.money / c, btn);
       setText(miss, maxed ? '' : lock ? '🔒 ' + (upPrevMissing(u) ? t('sec_req', { r: t('up_' + upPrevMissing(u).id) }) : u.req && !hasUp(u.req) ? t('sec_req', { r: t('up_' + u.req) }) : t('pve_need_nodes', { n: u.nodes, h: pveNodes().length }))
-        : S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+        : missTxt(c));
     });
-    return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, u.icon),
-      h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('up_' + u.id), lv), h('div', { class: 'up-desc' }, effText(u)), miss), btn),
+    return h('div', { class: 'card' }, upRow(u.icon, [t('up_' + u.id), lv], [h('div', { class: 'up-desc' }, effText(u)), miss], btn),
       h('div', { class: 'bar' }, bar));
   });
 }
@@ -4416,13 +4431,11 @@ function machineCards(rows) {
       setText(own, t('owned', { n: ownedOfTier(i) }));
       setText(btn, money(c)); btn.disabled = S.money < c;
       setBar(bar, S.money / c, btn);
-      setText(miss, S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+      setText(miss, missTxt(c));
       setText(ms, next ? t('milestone_next', { n, m: next }) : t('milestone_max'));
       setText(where, S.places.some(p => fitsIn(p, i)) ? '' : t('buy_to_stock'));
     });
-    out.push(h('div', { class: 'card', style: `border-left:3px solid ${tr.c}` }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, tr.icon),
-      h('div', { class: 'grow' }, h('div', { class: 'up-name' }, tierName(i), own),
-        h('div', { class: 'up-desc' }, [t('fps_v', { v: fmt(tr.fps) }), t('slots_n', { n: tr.size }), t('watts', { v: tr.w })].map(x => x.replace(/ /g, '\u00a0')).join(' · ')), ms, miss, where), btn),
+    out.push(h('div', { class: 'card', style: `border-left:3px solid ${tr.c}` }, upRow(tr.icon, [tierName(i), own], [h('div', { class: 'up-desc' }, [t('fps_v', { v: fmt(tr.fps) }), t('slots_n', { n: tr.size }), t('watts', { v: tr.w })].map(x => x.replace(/ /g, '\u00a0')).join(' · ')), ms, miss, where], btn),
       h('div', { class: 'bar' }, bar)));
   });
   return out;
@@ -4441,10 +4454,9 @@ function placeCards(rows) {
       const lock = !placeUnlocked(k);
       setText(btn, money(c)); btn.disabled = S.money < c || !regs || lock;
       setBar(bar, regs && !lock ? S.money / c : -1, btn);
-      setText(miss, lock ? '🔒 ' + t('locked_place', { p: t('place_' + placePrev(k)) }) : S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+      setText(miss, lock ? '🔒 ' + t('locked_place', { p: t('place_' + placePrev(k)) }) : missTxt(c));
     });
-    return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, pt.icon),
-      h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('place_' + k), own), lines.map(l => h('div', { class: 'up-desc' }, l)), miss), btn),
+    return h('div', { class: 'card' }, upRow(pt.icon, [t('place_' + k), own], [lines.map(l => h('div', { class: 'up-desc' }, l)), miss], btn),
       h('div', { class: 'bar' }, bar));
   });
 }
@@ -4460,7 +4472,6 @@ function openBuyPlace(type) {
 VIEWS.shop = () => {
   const rows = [];
   const info = h('div', { class: 'up-desc', style: 'margin:0 2px 8px' });
-  const soon = (key, phase) => h('div', { class: 'card soon dim' }, h('div', null, '🔒 ' + t(key)), h('div', null, t('soon_phase', { n: phase })));
   const el = h('div', null,
     h('div', { class: 'h2' }, '🖥️ ' + t('shop_machines')), machineCards(rows),
     h('div', { class: 'h2' }, '📈 ' + t('shop_monet')), info, upgradeCards('monet', rows),
@@ -4490,7 +4501,7 @@ function machineBlock(m, refs) {
   });
   return el;
 }
-function compactRacks(p, refs) {
+function compactRacks(p) {
   const pt = placeType(p), RS = pt.rackSlots || 40, cap = placeCap(p), nR = Math.ceil(cap / RS);
   const wrap = h('div', { class: 'racks' }), segs = [];
   let u = 0;
@@ -4525,7 +4536,7 @@ VIEWS.place = () => {
       u += TIERS[m.tier].size;
     }
     for (let i = u; i < cap; i++) rack.append(h('button', { class: 'slot-free', onclick: () => openInstall(p.id) }, h('span', { class: 'u' }, 'U' + (i + 1)), t('free_slot')));
-  } else rack = compactRacks(p, refs);
+  } else rack = compactRacks(p);
   const stock = S.machines.filter(m => !m.place);
   const back = G.placeBack || 'more';
   const rackBtn = racksLeft(p) > 0 ? h('button', { class: 'btn sm gold', style: 'width:100%; margin-top:8px', onclick: () => { if (buyRack(p)) refreshPlace(); } }) : null;
@@ -4542,14 +4553,13 @@ VIEWS.place = () => {
     h('button', { class: 'back', onclick: () => showView(back) }, '← ' + t({ map: 'tab_map', shop: 'tab_shop', energy: 'view_energy' }[back] || 'tab_more')),
     S.places.length > 1 ? h('div', { class: 'chips' }, S.places.map(pl => h('button', { class: (pl.id === p.id ? 'on' : '') + (pl.off ? ' off' : ''),
       onclick: () => { G.placeId = pl.id; refreshPlace(); } }, placeType(pl).icon + ' ' + (pl.type === 'home' ? t('place_home') : regionName(pl.region))))) : null,
-    h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, pt.icon), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, placeName(p)), sub)),
+    h('div', { class: 'card' }, upRow(pt.icon, placeName(p), sub),
       h('div', { class: 'bar' }, slotBar), stats, rackBtn),
     p.off ? h('div', { class: 'card warn' }, h('div', null, '🔌 ' + t('pl_off')), h('button', { class: 'btn sm', style: 'margin-top:8px', onclick: () => { if (restorePlace(p)) { toast(t('pl_restored', { p: placeName(p) })); refreshPlace(); } } }, t('pl_restore'))) : null,
     cap === 0 ? h('div', { class: 'card warn' }, t('pl_need_rack')) : null,
     rack,
     h('div', { class: 'h2' }, '📦 ' + t('stock_title') + ' (' + stock.length + ')'),
-    stock.length ? stock.map(m => h('button', { class: 'pick', onclick: () => openMachine(m.id) }, h('span', { class: 'up-ico' }, TIERS[m.tier].icon),
-      h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier) + ' · ' + t('slots_n', { n: TIERS[m.tier].size }))),
+    stock.length ? stock.map(m => h('button', { class: 'pick', onclick: () => openMachine(m.id) }, machineHead(m, tierName(m.tier) + ' · ' + t('slots_n', { n: TIERS[m.tier].size })),
       fitsIn(p, m.tier) ? h('span', { class: 'btn sm', onclick: e => { e.stopPropagation(); if (installMachine(m, p.id)) { sfx('install'); machinesChanged(); toast(t('toast_installed', { host: m.host, place: placeName(p) })); refreshPlace(); } } }, t('install')) : null))
       : h('div', { class: 'card dim' }, t('stock_empty')),
     p.type !== 'home' ? h('button', { class: 'btn sm red', style: 'margin-top:14px', onclick: () => confirmBox(t('pl_close_q', { p: placeName(p), v: money(placeRefund(p)) }), () => {
@@ -4561,10 +4571,10 @@ function refreshPlace() { if (G.view === 'place') { const y = $('#view').scrollT
 function openInstall(pid) {
   const p = placeById(pid), free = placeFree(p), body = [];
   const stock = S.machines.filter(m => !m.place && fitsIn(p, m.tier));
-  const buyable = TIERS.map((tr, i) => i).filter(i => fitsIn(p, i) && tierUnlocked(i));
+  const buyable = TIERS.map((_, i) => i).filter(i => fitsIn(p, i) && tierUnlocked(i));
   if (stock.length) body.push(h('div', { class: 'h2' }, t('install_stock')), stock.map(m => h('button', { class: 'pick', onclick: () => {
     if (installMachine(m, pid)) { sfx('install'); machinesChanged(); toast(t('toast_installed', { host: m.host, place: placeName(p) })); }
-    Modal.closeAll(); refreshPlace(); } }, h('span', { class: 'up-ico' }, TIERS[m.tier].icon), h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier))))));
+    Modal.closeAll(); refreshPlace(); } }, machineHead(m, tierName(m.tier)))));
   const btns = [];
   if (buyable.length) body.push(h('div', { class: 'h2' }, t('install_buy')), buyable.map(i => {
     const b = h('button', { class: 'pick', onclick: () => { if (buyMachine(i, pid)) { Modal.closeAll(); refreshPlace(); } } }, h('span', { class: 'up-ico' }, TIERS[i].icon),
@@ -4572,7 +4582,7 @@ function openInstall(pid) {
     btns.push({ b, i }); return b;
   }));
   if (!stock.length && !buyable.length) body.push(h('p', { class: 'dim' }, t('install_none', { n: free })));
-  const rec = Modal.open({ title: '🔌 ' + t('install_title', { place: placeName(p) }), body, buttons: [{ label: t('close'), cls: 'cy' }] });
+  const rec = Modal.open({ title: '🔌 ' + t('install_title', { place: placeName(p) }), body, buttons: closeBtns() });
   rec.live = () => btns.forEach(({ b, i }) => { const c = tierCost(i); b.disabled = S.money < c; setText(b.lastChild, money(c)); });
   rec.live();
 }
@@ -4581,7 +4591,7 @@ function openInstall(pid) {
 function openMachine(id) {
   const m = S.machines.find(x => x.id === id); if (!m) return;
   const body = h('div');
-  const rec = Modal.open({ body, buttons: [{ label: t('close'), cls: 'cy' }] });
+  const rec = Modal.open({ body, buttons: closeBtns() });
   const build = () => {
     if (!S.machines.includes(m)) { Modal.close(rec); return; }
     const tr = TIERS[m.tier], live = [];
@@ -4685,7 +4695,7 @@ VIEWS.energy = () => {
   places.append(...pcs.map(x => x.box));
   G.live = () => {
     const b = G.bill; setText(est, money(b.total));
-    setText(when, t('en_in', { v: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) }));
+    setText(when, t('en_in', { v: untilBill() }));
     status.className = 'up-desc ' + (S.money < 0 ? 'red' : 'green');
     setText(status, S.money < 0 ? t('en_overdraft') : t('en_status_ok'));
     cats.replaceChildren(...BILLS.cats.map(k => h('div', { class: 'kv' }, h('span', null, h('i', { style: `display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:${BILLS.colors[k]}` }), t('cat_' + k)), h('b', null, money(b[k] || 0)))));
@@ -4719,8 +4729,7 @@ function secItemDesc(it) {
   return p.join(' · ');
 }
 function secCard(icon, name, desc, btn, extra) {
-  return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, icon),
-    h('div', { class: 'grow' }, h('div', { class: 'up-name' }, name), h('div', { class: 'up-desc' }, desc), extra || null), btn));
+  return h('div', { class: 'card' }, upRow(icon, name, [h('div', { class: 'up-desc' }, desc), extra || null], btn));
 }
 function secItemCards(grp, rows) {
   return SEC_ITEMS.filter(it => it.grp === grp).map(it => {
@@ -4737,7 +4746,6 @@ function secItemCards(grp, rows) {
 }
 function showSecTab() { const y = $('#view').scrollTop; showView('security'); $('#view').scrollTop = y; }
 function sparkBars(vals, max, col) {
-  const w = 100 / vals.length;
   return h('div', { style: 'display:flex; align-items:flex-end; gap:2px; height:44px' }, vals.map(v => h('i', { style: `flex:1; height:${max ? Math.max(2, v / max * 44) : 2}px; background:${col}; border-radius:2px; opacity:.85` })));
 }
 VIEWS.security = () => {
@@ -4754,7 +4762,7 @@ VIEWS.security = () => {
         [t('sec_rate'), String(apm)], [t('sec_blocked'), tot ? Math.round(st.blocked / tot * 100) + ' %' : '—'],
         [t('sec_rep'), Math.round(S.sec.rep) + ' / 100 (' + t('sec_rep_mul', { v: repMul().toFixed(2) }) + ')'], [t('sec_ti'), fmt(S.ti)],
         hasSec('zabbix') ? [t('sec_uptime'), G.uptime.length ? (G.uptime.reduce((a, b) => a + b, 0) / G.uptime.length * 100).toFixed(2) + ' %' : '—'] : null
-      ].filter(Boolean).map(([k, v]) => h('div', { class: 'kv' }, h('span', null, k), h('b', null, v))));
+      ].filter(Boolean).map(([k, v]) => kvRow(k, v)));
       vec.replaceChildren(...DEF_CATS.map(c => {
         const active = ATTACKS.some(A => A.cat === c && A.era <= curEra());
         const d = c === 'phys' ? S.places.reduce((a, x) => a + physDef(x), 0) / S.places.length : G.def[c].d;
@@ -4843,7 +4851,7 @@ VIEWS.vulnwatch = () => {
           c.status !== 'open' && cveMine(c) ? h('span', { class: 'chip mine' }, t('vw_mine')) : null);
     }) : [h('div', { class: 'card dim' }, t('vw_none'))]));
     const o = ours(), done = S.stats.cvePatched;
-    setText(priceLine, '💸 ' + t('vw_patch_price', { v: money(patchUnit()), n: fmt(S.patchN || 0), d: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) }));
+    setText(priceLine, '💸 ' + t('vw_patch_price', { v: money(patchUnit()), n: fmt(S.patchN || 0), d: untilBill() }));
     counters.replaceChildren(...[[t('vw_open_ours'), String(o.length)], [t('vw_exploited'), String(o.filter(c => cveState(c) === 'exploited').length)],
       [t('vw_avg'), done ? t('days_n', { n: (S.stats.patchDelaySum / done / TIME.daySec).toFixed(1) }) : '—']].map(([k, v]) => h('div', null, h('b', null, v), h('small', null, k))));
   };
@@ -4864,11 +4872,10 @@ VIEWS.vulnwatch = () => {
 function openCve(id) {
   const c = S.cves.find(x => x.id === id); if (!c) return;
   const body = h('div');
-  const rec = Modal.open({ cls: 'vw-modal', body, buttons: [{ label: t('close'), cls: 'cy' }] });
+  const rec = Modal.open({ cls: 'vw-modal', body, buttons: closeBtns() });
   const build = () => {
     const aff = cveAffected(c), known = cveKnown(c), fix = cveFixAvail(c), st = cveState(c);
     const cost = patchCostFor(c, aff), mc = mitigCost(c);
-    const row = (k, v) => h('div', { class: 'kv' }, h('span', null, k), h('b', null, v));
     const acts = [];
     if (c.status === 'open' && aff.length) {
       if (!known) acts.push(h('button', { class: 'btn sm cy', disabled: !!c.scanAt, onclick: () => { c.scanAt = S.gameTime + CVE.scanDays * TIME.daySec; build(); } }, c.scanAt ? t('cve_scanning') : '🔍 ' + t('cve_scan')));
@@ -4883,13 +4890,13 @@ function openCve(id) {
       h('div', { class: 'vw-id', style: 'font-size:17px' }, c.id), h('div', { style: 'margin:6px 0' }, sevBadge(c),
         c.status === 'open' && st === 'exploited' ? h('span', { class: 'chip kev' }, t('cve_state_exploited')) : null),
       h('h3', { style: 'margin:6px 0' }, cveTitle(c)), h('p', null, t('cve_desc_' + c.kind, { pkg: c.pkg })),
-      row(t('cve_state'), c.status !== 'open' ? (c.credit ? t('cve_credit') : c.status === 'na' ? t('cve_fix_avail') : t('cve_fixed')) : t('cve_state_' + st)),
-      row('CVSS', c.cvss.toFixed(1) + ' (' + t('sev_' + cveSev(c)) + ')'), row(t('cve_vector'), t('cve_vector_' + c.vec)),
-      row(t('cve_pkg'), c.pkg), row(t('cve_vuln'), '≤ ' + c.vulnVer), row(t('cve_fixver'), fix ? c.fixVer : t('cve_zeroday')),
-      row(t('cve_published'), gameDate(c.pub)), row(t('cve_patchmode'), PACKAGES[c.pkg].reboot && !(PACKAGES[c.pkg].kernel && hasRs('livepatch')) ? t('cve_reboot') : t('cve_noreboot')),
-      row(t('cve_affected'), c.status !== 'open' ? '0' : known ? String(aff.length) : t('cve_unknown')),
+      kvRow(t('cve_state'), c.status !== 'open' ? (c.credit ? t('cve_credit') : c.status === 'na' ? t('cve_fix_avail') : t('cve_fixed')) : t('cve_state_' + st)),
+      kvRow('CVSS', c.cvss.toFixed(1) + ' (' + t('sev_' + cveSev(c)) + ')'), kvRow(t('cve_vector'), t('cve_vector_' + c.vec)),
+      kvRow(t('cve_pkg'), c.pkg), kvRow(t('cve_vuln'), '≤ ' + c.vulnVer), kvRow(t('cve_fixver'), fix ? c.fixVer : t('cve_zeroday')),
+      kvRow(t('cve_published'), gameDate(c.pub)), kvRow(t('cve_patchmode'), PACKAGES[c.pkg].reboot && !(PACKAGES[c.pkg].kernel && hasRs('livepatch')) ? t('cve_reboot') : t('cve_noreboot')),
+      kvRow(t('cve_affected'), c.status !== 'open' ? '0' : known ? String(aff.length) : t('cve_unknown')),
       c.status === 'open' && aff.length && !fix ? h('p', { class: 'gold' }, t('cve_need_fix')) : null,
-      c.status === 'open' && aff.length && known && fix ? h('p', { class: 'up-desc' }, '💸 ' + t('cve_price_info', { n: fmt(S.patchN || 0), g: CVE.patchGrowth, d: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) })) : null,
+      c.status === 'open' && aff.length && known && fix ? h('p', { class: 'up-desc' }, '💸 ' + t('cve_price_info', { n: fmt(S.patchN || 0), g: CVE.patchGrowth, d: untilBill() })) : null,
       acts.length ? h('div', { class: 'btns' }, acts) : null,
       c.status === 'open' && aff.length && !c.mitig ? h('p', { class: 'up-desc', style: 'margin-top:10px' }, '🧯 ' + t('cve_mitig_help')) : null,
       c.mitig ? h('p', { class: 'up-desc green' }, '🧯 ' + t('cve_mitig_on')) : null].filter(Boolean));
@@ -4902,8 +4909,8 @@ function openCveMachines(c, after) {
   const one = patchCostFor(c, [aff[0]]);
   const rec = Modal.open({ title: c.id, body: aff.map(m => h('button', { class: 'pick', disabled: !cveFixAvail(c) || S.money < one,
     onclick: () => { if (patchMachines(c, [m])) { Modal.close(rec); after && after(); } } },
-    h('span', { class: 'up-ico' }, TIERS[m.tier].icon), h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, m.place ? placeName(placeById(m.place)) : t('m_in_stock'))),
-    h('b', { class: 'green' }, cveFixAvail(c) ? '🩹 ' + money(one) : '—'))), buttons: [{ label: t('close'), cls: 'cy' }] });
+    machineHead(m, m.place ? placeName(placeById(m.place)) : t('m_in_stock')),
+    h('b', { class: 'green' }, cveFixAvail(c) ? '🩹 ' + money(one) : '—'))), buttons: closeBtns() });
 }
 
 /* === UI: map fx (paquets d'attaque) === */
@@ -4956,9 +4963,9 @@ VIEWS.ops = () => {
     setText(debtInfo, p.lastCheck ? t('ops_last_check', { d: fmtDur((S.gameTime - p.lastCheck) / G.speed), v: debtWord(p.knownTech || 0) }) : t('ops_never_checked'));
   });
   const issues = (p.issues || []).map(is => {
-    const def = ISSUES.find(x => x.id === is.id), c = fixCost(p, def);
+    const def = ISSUES.find(x => x.id === is.id), c = fixCost(def);
     const pay = h('button', { class: 'btn sm', 'data-tut': 'fix', onclick: () => { if (fixIssue(p, is)) refreshOps(); } }, money(c));
-    rows.push(() => { pay.disabled = S.money < fixCost(p, def) || !!is.fixAt; setText(pay, money(fixCost(p, def))); });
+    rows.push(() => { pay.disabled = S.money < fixCost(def) || !!is.fixAt; setText(pay, money(fixCost(def))); });
     return h('div', { class: 'mup' }, h('span', { class: 'up-ico' }, '⚠️'), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('iss_' + is.id)), h('div', { class: 'up-desc' }, is.fixAt ? t('ops_sys_working') : t('ops_issue_w', { v: is.w }))),
       is.fixAt ? null : h('div', { class: 'btns', style: 'flex-direction:column; gap:4px' }, pay,
         staffOf('sysadmin').length ? h('button', { class: 'btn sm cy', onclick: () => { if (fixIssue(p, is, true)) refreshOps(); } }, '🧑‍💻 ' + t('ops_give_sys')) : null));
@@ -4988,7 +4995,7 @@ VIEWS.ops = () => {
   // --- maintenance ---
   add.push(h('div', { class: 'h2' }, '🔧 ' + t('ops_maint')),
     h('div', { class: 'card' }, h('div', { class: 'set-row' }, h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('ops_maint_contract')),
-      h('div', { class: 'up-desc' }, t('ops_maint_info', { v: money(maintCost(p)) }))), sw(!!p.maint, () => { p.maint = !p.maint; G.bill = billEstimate(); Save.soon(); refreshOps(); }, t('ops_maint_contract')))));
+      h('div', { class: 'up-desc' }, t('ops_maint_info', { v: money(maintCost(p)) }))), sw(!!p.maint, () => { p.maint = !p.maint; billChanged(); refreshOps(); }, t('ops_maint_contract')))));
   // --- sécurité physique ---
   const pl = physLvl(p), np = PHYS[pl + 1];
   const phBtn = np ? h('button', { class: 'btn sm', onclick: () => { if (upgradePhys(p)) refreshOps(); } }) : null;
@@ -5011,8 +5018,7 @@ VIEWS.ops = () => {
   G.live = () => rows.forEach(f => f());
   G.live();
   return h('div', null, availCard, placeChips(p, pl2 => { G.opsPlace = pl2.id; refreshOps(); }),
-    h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, placeType(p).icon), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, placeName(p)),
-      h('div', { class: 'up-desc' }, t('machines_n', { n }))))), add.flat().filter(Boolean));
+    h('div', { class: 'card' }, upRow(placeType(p).icon, placeName(p), h('div', { class: 'up-desc' }, t('machines_n', { n })))), add.flat().filter(Boolean));
 };
 
 /* =====================================================================
@@ -5022,13 +5028,12 @@ VIEWS.team = () => {
   const rows = [], tot = h('b', { class: 'gold' });
   rows.push(() => setText(tot, t('pl_month', { v: money(salaryTotal()) })));
   const cards = ROLES.map(r => {
-    const mine = staffOf(r.id), active = roleActive(r);
-    const hb = active ? h('button', { class: 'btn sm', onclick: () => { if (hire(r.id)) refreshKeep('team'); } }) : null;
-    if (hb) rows.push(() => { const c = hireCost(r), full = staffOf(r.id).length >= r.max; setText(hb, full ? t('maxed') : t('team_hire', { v: money(c) })); hb.disabled = full || S.money < c; });
-    return h('div', { class: 'card' + (active ? '' : ' dim') },
-      h('div', { class: 'up' }, h('div', { class: 'up-ico' }, r.icon), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('role_' + r.id), h('span', { class: 'lvl' }, mine.length + '/' + r.max)),
-        h('div', { class: 'up-desc' }, t('roled_' + r.id)), h('div', { class: 'up-desc' }, t('team_salary', { v: money(r.salary) })))),
-      h('div', { style: 'margin-top:8px' }, hb || h('span', { class: 'up-desc' }, '🔒 ' + t('en_later', { n: r.phase }))),
+    const mine = staffOf(r.id);
+    const hb = h('button', { class: 'btn sm', onclick: () => { if (hire(r.id)) refreshKeep('team'); } });
+    rows.push(() => { const c = hireCost(r), full = staffOf(r.id).length >= r.max; setText(hb, full ? t('maxed') : t('team_hire', { v: money(c) })); hb.disabled = full || S.money < c; });
+    return h('div', { class: 'card' },
+      upRow(r.icon, [t('role_' + r.id), h('span', { class: 'lvl' }, mine.length + '/' + r.max)], [h('div', { class: 'up-desc' }, t('roled_' + r.id)), h('div', { class: 'up-desc' }, t('team_salary', { v: money(r.salary) }))]),
+      h('div', { style: 'margin-top:8px' }, hb),
       mine.map(x => {
         const tc = trainCost(x);
         return h('div', { class: 'mup' }, h('span', null, '👤'), h('div', { class: 'grow' }, h('b', null, x.name), h('div', { class: 'up-desc' }, t('lvl_' + STAFF.levels[x.lvl].key) + ' · ' + t('pl_month', { v: money(staffSalary(x)) }))),
@@ -5036,8 +5041,8 @@ VIEWS.team = () => {
           h('button', { class: 'btn sm red', onclick: () => confirmBox(t('team_fire_q', { n: x.name }), () => { fire(x); refreshKeep('team'); }, true) }, '✕'));
       }));
   });
-  G.live = () => rows.forEach(f => f()); G.live();
-  return h('div', null, backBtn(), h('div', { class: 'card' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, '👥 ' + t('team_total', { n: S.staff.length })), tot),
+  liveRows(rows);
+  return h('div', null, backBtn(), h('div', { class: 'card' }, headRow('👥 ' + t('team_total', { n: S.staff.length }), tot),
     h('p', { class: 'up-desc' }, t('team_help'))), cards);
 };
 
@@ -5084,16 +5089,9 @@ function fmtMin(min) { return min < 60 ? Math.round(min) + ' min' : min < 1440 ?
 function refreshClients() { if (G.view === 'clients') { const y = $('#view').scrollTop; showView('clients'); $('#view').scrollTop = y; } }
 const clSig = () => S.clients.offers.length + ':' + S.clients.list.length + ':' + certCount() + ':' + dcPlaces().reduce((a, p) => a + CERTS.filter(c => certAuditing(c.id, p)).length, 0);
 function offerCard(o) {
-  const seg = segById(o.seg), sla = CLIENTS.sla[o.sla], bl = offerBlocks(o);
+  const seg = segById(o.seg), bl = offerBlocks(o);
   return h('div', { class: 'card', style: 'border-left:3px solid var(--cyan)' },
-    h('div', { class: 'up' }, h('div', { class: 'up-ico' }, seg.icon), h('div', { class: 'grow' },
-      h('div', { class: 'up-name' }, o.name, h('span', { class: 'lvl' }, t('seg_' + o.seg))),
-      h('div', { class: 'up-desc' }, [t('cl_vms', { n: o.vms }), slaTxt(o.sla), t('cl_months', { n: o.months })].join(' · ')),
-      h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(o.rev) })),
-      o.cert ? h('div', { class: 'up-desc' }, '📜 ' + t('cl_req_cert', { c: t('cert_' + o.cert) })) : null,
-      seg.ddos ? h('div', { class: 'up-desc' }, '⚠️ ' + t('cl_ddos')) : null,
-      h('div', { class: 'up-desc dim' }, '⏳ ' + t('cl_expires', { d: Math.max(1, Math.ceil((o.exp - S.gameTime) / TIME.daySec)) })),
-      bl.map(b => h('div', { class: 'up-desc red' }, '✗ ' + b)))),
+    upRow(seg.icon, [o.name, h('span', { class: 'lvl' }, t('seg_' + o.seg))], [h('div', { class: 'up-desc' }, [t('cl_vms', { n: o.vms }), slaTxt(o.sla), t('cl_months', { n: o.months })].join(' · ')), h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(o.rev) })), o.cert ? h('div', { class: 'up-desc' }, '📜 ' + t('cl_req_cert', { c: t('cert_' + o.cert) })) : null, seg.ddos ? h('div', { class: 'up-desc' }, '⚠️ ' + t('cl_ddos')) : null, h('div', { class: 'up-desc dim' }, '⏳ ' + t('cl_expires', { d: Math.max(1, Math.ceil((o.exp - S.gameTime) / TIME.daySec)) })), bl.map(b => h('div', { class: 'up-desc red' }, '✗ ' + b))]),
     h('div', { class: 'btns', style: 'margin-top:8px' },
       h('button', { class: 'btn sm', disabled: bl.length > 0, onclick: () => { if (acceptOffer(o.id)) refreshClients(); } }, '✍️ ' + t('cl_accept')),
       h('button', { class: 'btn sm cy', onclick: () => { declineOffer(o.id); refreshClients(); } }, t('cl_decline'))));
@@ -5107,12 +5105,7 @@ function contractCard(c, rows) {
     setText(satTxt, '😊 ' + Math.round(c.sat) + ' %');
   });
   return h('div', { class: 'card' },
-    h('div', { class: 'up' }, h('div', { class: 'up-ico' }, seg.icon), h('div', { class: 'grow' },
-      h('div', { class: 'up-name' }, c.name, satTxt),
-      h('div', { class: 'up-desc' }, [t('seg_' + c.seg), t('cl_vms', { n: c.vms }), slaTxt(c.sla)].join(' · ')),
-      h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(clientRev(c)) })), down,
-      !clientCertOk(c) ? h('div', { class: 'up-desc red' }, '✗ ' + t('cl_cert_missing', { c: t('cert_' + c.cert) })) : null,
-      h('div', { class: 'up-desc dim' }, t('cl_left', { n: Math.max(0, Math.ceil((c.end - S.gameTime) / MONTH_SEC)) }) + (c.viol ? ' · ' + t('cl_viol', { n: c.viol }) : '')))),
+    upRow(seg.icon, [c.name, satTxt], [h('div', { class: 'up-desc' }, [t('seg_' + c.seg), t('cl_vms', { n: c.vms }), slaTxt(c.sla)].join(' · ')), h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(clientRev(c)) })), down, !clientCertOk(c) ? h('div', { class: 'up-desc red' }, '✗ ' + t('cl_cert_missing', { c: t('cert_' + c.cert) })) : null, h('div', { class: 'up-desc dim' }, t('cl_left', { n: Math.max(0, Math.ceil((c.end - S.gameTime) / MONTH_SEC)) }) + (c.viol ? ' · ' + t('cl_viol', { n: c.viol }) : ''))]),
     h('div', { class: 'bar', style: 'visibility:visible' }, satBar),
     h('div', { class: 'btns', style: 'margin-top:8px' }, h('button', { class: 'btn sm red', onclick: () => confirmBox(t('cl_cancel_q', { n: c.name, v: money(cancelCost(c)) }), () => { if (cancelClient(c)) refreshClients(); }, true) }, t('cl_cancel'))));
 }
@@ -5134,10 +5127,7 @@ function certCard(c, rows, p) {
     card.classList.toggle('cert-ok', held);
     card.replaceChildren(...[
       held ? h('div', { class: 'cert-stamp' }, t('cert_stamp')) : null,
-      h('div', { class: 'up' }, h('div', { class: 'up-ico' }, c.icon), h('div', { class: 'grow' },
-        h('div', { class: 'up-name' }, t('cert_' + c.id)), h('div', { class: 'up-desc' }, t('certd_' + c.id)),
-        held ? h('div', { class: 'up-desc green' }, t('cert_held', { d: gameDate(st.next, true), v: money(c.cost * CERT.annual) })) : null,
-        held ? null : h('div', { style: 'margin-top:4px' }, reqs.map(r => h('div', { class: 'up-desc ' + (r.ok ? 'green' : 'red') }, (r.ok ? '✓ ' : '✗ ') + r.txt))))),
+      upRow(c.icon, t('cert_' + c.id), [h('div', { class: 'up-desc' }, t('certd_' + c.id)), held ? h('div', { class: 'up-desc green' }, t('cert_held', { d: gameDate(st.next, true), v: money(c.cost * CERT.annual) })) : null, held ? null : h('div', { style: 'margin-top:4px' }, reqs.map(r => h('div', { class: 'up-desc ' + (r.ok ? 'green' : 'red') }, (r.ok ? '✓ ' : '✗ ') + r.txt)))]),
       btn ? h('div', { style: 'margin-top:8px' }, btn) : null].filter(Boolean));
   };
   build();
@@ -5184,14 +5174,11 @@ VIEWS.clients = () => {
   } else {
     body = [h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('cert_help'))].concat(dcPlaces().map(p => {
       const held = CERTS.filter(c => hasCert(c.id, p)), aud = CERTS.filter(c => certAuditing(c.id, p));
-      return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, placeType(p).icon), h('div', { class: 'grow' },
-        h('div', { class: 'up-name' }, placeName(p)),
-        h('div', { class: 'up-desc' }, held.length ? held.map(c => h('span', { class: 'chip', style: 'color:var(--green); border-color:var(--green)' }, c.icon + ' ' + t('cert_' + c.id))) : t('cert_none')),
-        aud.length ? h('div', { class: 'up-desc gold' }, '⏳ ' + aud.map(c => t('cert_' + c.id) + ' ' + Math.floor(certProgress(c, p) * 100) + ' %').join(' · ')) : null)),
+      return h('div', { class: 'card' }, upRow(placeType(p).icon, placeName(p), [h('div', { class: 'up-desc' }, held.length ? held.map(c => h('span', { class: 'chip', style: 'color:var(--green); border-color:var(--green)' }, c.icon + ' ' + t('cert_' + c.id))) : t('cert_none')), aud.length ? h('div', { class: 'up-desc gold' }, '⏳ ' + aud.map(c => t('cert_' + c.id) + ' ' + Math.floor(certProgress(c, p) * 100) + ' %').join(' · ')) : null]),
         h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn sm cy', onclick: () => { G.opsPlace = p.id; showView('ops'); setTimeout(() => { const e = [...document.querySelectorAll('#view .h2')].find(x => x.textContent.includes('📜')); if (e) e.scrollIntoView({ block: 'start' }); }, 30); } }, '📜 ' + t('cert_manage'))));
     }));
   }
-  G.live = () => rows.forEach(f => f()); G.live();
+  liveRows(rows);
   return h('div', null, backBtn(), head, h('div', { style: 'margin:10px 0' }, tabs), body);
 };
 
@@ -5206,7 +5193,7 @@ function vmSection(m, live, rebuild) {
     setText(btn, full ? t('maxed') : '➕ ' + t('vm_buy', { v: money(c) })); btn.disabled = full || S.money < c;
     setText(info, t('vm_info', { f: Math.round((G.vmFree == null ? 1 : G.vmFree) * 100), v: fmt(PVE.vmFps) }));
   });
-  return h('div', { class: 'card', style: 'margin:10px 0' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, '🐧 ' + t('vm_title')), txt), bar, info, h('div', { style: 'margin-top:8px' }, btn));
+  return h('div', { class: 'card', style: 'margin:10px 0' }, headRow('🐧 ' + t('vm_title'), txt), bar, info, h('div', { style: 'margin-top:8px' }, btn));
 }
 
 /* =====================================================================
@@ -5237,7 +5224,7 @@ function openIncident() {
     if (info.pay) live.push(() => { b.disabled = S.money < incPayCost(inc); });
     return b;
   });
-  const rec = Modal.open({ cls: 'incident', title: I.icon + ' ' + t('inc_' + I.id + '_t'), body: [
+  const rec = Modal.open({ cls: 'incident', title: incTitle(I), body: [
     h('div', { class: 'up-desc' }, '📍 ' + placeName(p)), h('p', null, t('inc_' + I.id)),
     h('div', { class: 'row' }, h('span', { class: 'grow up-desc' }, t('inc_timer')), left), h('div', { class: 'bar', style: 'visibility:visible' }, timer),
     h('div', { class: 'inc-choices' }, btns)], buttons: [{ label: t('inc_later'), cls: 'cy', onClick: () => { G.incOpen = false; } }] });
@@ -5257,7 +5244,7 @@ function updateIncidentBar() {
   if (!inc || tutOn()) { if (bar) bar.remove(); return; }
   if (!bar) { bar = h('button', { id: 'incbar', onclick: () => openIncident() }); document.body.append(bar); G.incBarKey = null; }
   const I = incById(inc.type), p = placeById(inc.pl);
-  setText(bar, I.icon + ' ' + t('inc_' + I.id + '_t') + ' · ' + (p ? placeName(p) : '') + ' · ⏱ ' + fmtClock(Math.max(0, inc.end - S.gameTime) / G.speed) + ' — ' + t('inc_decide'));
+  setText(bar, incTitle(I) + ' · ' + (p ? placeName(p) : '') + ' · ⏱ ' + fmtClock(Math.max(0, inc.end - S.gameTime) / G.speed) + ' — ' + t('inc_decide'));
   if (G.incSeen !== inc.at && !Modal.count() && !$('.announce') && !G.silent) { G.incSeen = inc.at; openIncident(); }
 }
 
@@ -5273,7 +5260,7 @@ function openNewLink(p) {
           sync ? h('button', { class: 'btn sm', disabled: S.money < c, onclick: () => { if (addLink(p.id, q.id, 'sync')) { Modal.close(rec); refreshOps(); } } }, '⚡ ' + t('pra_sync')) : null,
           h('button', { class: 'btn sm cy', disabled: S.money < c, onclick: () => { if (addLink(p.id, q.id, 'async')) { Modal.close(rec); refreshOps(); } } }, '🐢 ' + t('pra_async'))),
         sync ? null : h('div', { class: 'up-desc dim' }, t('pra_too_far', { k: PRA.syncKm })));
-    }) : h('div', { class: 'card dim' }, t('pra_no_other'))], buttons: [{ label: t('close'), cls: 'cy' }] });
+    }) : h('div', { class: 'card dim' }, t('pra_no_other'))], buttons: closeBtns() });
 }
 function praSection(p, rows) {
   if (!isDc(p)) return [];
@@ -5322,7 +5309,7 @@ VIEWS.achievements = () => {
           h('div', { class: 'grow' }, h('b', null, hide ? '???' : t('ach_' + a.id + '_t')), h('div', { class: 'up-desc' }, hide ? t('ach_secret') : t('ach_' + a.id + '_d'))));
       }))];
   });
-  return h('div', null, backBtn(), h('div', { class: 'card' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, '🏆 ' + t('ach_total', { n, m: ACHIEVEMENTS.length })), h('b', { class: 'gold' }, '+' + Math.round(n * ACH.bonus * 100) + ' %')),
+  return h('div', null, backBtn(), h('div', { class: 'card' }, headRow('🏆 ' + t('ach_total', { n, m: ACHIEVEMENTS.length }), h('b', { class: 'gold' }, '+' + Math.round(n * ACH.bonus * 100) + ' %')),
     h('div', { class: 'bar', style: 'visibility:visible' }, h('i', { style: 'width:' + (n / ACHIEVEMENTS.length * 100) + '%' })), h('p', { class: 'up-desc' }, t('ach_help', { v: Math.round(ACH.bonus * 100) }))), cats);
 };
 
@@ -5343,7 +5330,7 @@ function openConsole() {
     out.textContent += '\nroot@rack:~# ' + v + '\n' + adminCmd(v); out.scrollTop = out.scrollHeight; Save.soon(); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
   Modal.open({ cls: 'admin', title: '⌨️ ' + t('adm_console'), body: [out, h('div', { class: 'row', style: 'gap:6px; margin-top:8px' }, inp, h('button', { class: 'btn sm', onclick: run }, '⏎'))],
-    buttons: [{ label: t('close'), cls: 'cy' }] });
+    buttons: closeBtns() });
   setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
 }
 // Konami : clavier (↑↑↓↓←→←→BA) ou balayages sur l'écran tactile (↑↑↓↓←→←→ puis 2 taps)
@@ -5431,7 +5418,7 @@ VIEWS.endgame = () => {
     h('div', { class: 'h2' }, t('end_reqs')),
     reqs.map(r => h('div', { class: 'card', style: 'border-left:3px solid ' + (r.ok ? 'var(--green)' : 'var(--red)') },
       h('div', { class: 'up-name' }, (r.ok ? '✅ ' : '⬜ ') + r.txt), r.sub ? h('div', { class: 'up-desc' }, r.sub) : null)),
-    done ? h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => showVictory(true) }, '🎬 ' + t('end_replay')))
+    done ? h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => showVictory() }, '🎬 ' + t('end_replay')))
       : h('button', { class: 'btn big-btn' + (ok ? ' ready' : ''), disabled: !ok, onclick: () => confirmBox(t('storm_q'), () => startStorm()) }, '🌪️ ' + t('storm_start')),
     legacyPts() ? h('p', { class: 'up-desc', style: 'margin-top:12px' }, '♻️ ' + t('ngp_have', { n: legacyPts(), p: Math.round(LEGACY.prod * legacyPts() * 100) })) : null);
 };
@@ -5454,12 +5441,15 @@ function startStorm(admin) {
   G.storm = { t0: performance.now(), shield: 100, blocked: 0, tapped: 0, hit: 0, auto: Math.min(STORM.autoMax, avgDef), el, layer, wrap, g, targets, phase, timer, shBar, shTxt, cnt, acc: 0, last: performance.now(), admin };
   sfx('alarm'); vib(FX.vibCrit); shake();
 }
-function geoSvgBare(key) {
-  const g = geoView(key), svg = sv('svg', { viewBox: `0 0 ${g.W} ${g.H}`, class: 'storm-svg' });
-  svg.append(sv('path', { d: g.land, stroke: '#1a3d2e', 'stroke-width': g.r, 'stroke-linecap': 'round', class: 'storm-land' }));
-  if (g.hl) svg.append(sv('path', { d: g.hl, stroke: '#1a3d2e', 'stroke-width': g.r, 'stroke-linecap': 'round', class: 'storm-land' }));
+// fond de carte en points : terres (land) et zones mises en avant (hl)
+function geoBase(g, attrs, land, hl, cls) {
+  const svg = sv('svg', Object.assign({ viewBox: `0 0 ${g.W} ${g.H}` }, attrs)), dot = { 'stroke-width': g.r, 'stroke-linecap': 'round' };
+  if (cls) dot.class = cls;
+  svg.append(sv('path', Object.assign({ d: g.land, stroke: land }, dot)));
+  if (g.hl) svg.append(sv('path', Object.assign({ d: g.hl, stroke: hl }, dot)));
   return svg;
 }
+const geoSvgBare = key => geoBase(geoView(key), { class: 'storm-svg' }, '#1a3d2e', '#1a3d2e', 'storm-land');
 function stormSpawn(st) {
   if (st.layer.childElementCount >= STORM.maxPackets) return;
   const R = st.wrap.getBoundingClientRect(), sx = R.width / st.g.W, sy = R.height / st.g.H;
@@ -5501,7 +5491,7 @@ function endStorm(st) {
   unlockAch('storm'); Save.now(); showVictory();
 }
 // cinématique de victoire, récapitulatif, crédits, puis : continuer ou Renaissance
-function showVictory(replay) {
+function showVictory() {
   const svg = geoSvgBare('world'); svg.classList.add('win-map');
   const co = S.company ? S.company.name : t('news_you'), stats = [
     ['st_play', fmtDur(S.playTime)], ['st_clicks', fmt(S.clicks)], ['win_blocked', fmt(S.stats.attacks.blocked)], ['win_storm', (S.storm.shield || 0) + ' %'],
@@ -5512,7 +5502,7 @@ function showVictory(replay) {
   const gain = legacyGain();
   const el = h('div', { id: 'victory' }, svg,
     h('div', { class: 'win-box' }, h('div', { class: 'win-t' }, '🏆 ' + t('win_title')), h('p', { class: 'win-msg' }, t('win_msg', { c: co })), skillLine,
-      h('div', { class: 'win-stats' }, stats.map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v)))), credits,
+      h('div', { class: 'win-stats' }, stats.map(([k, v]) => kvRow(t(k), v))), credits,
       h('div', { class: 'btns', style: 'flex-direction:column; margin-top:14px' },
         h('button', { class: 'btn', onclick: () => { el.remove(); G.fireworks = false; showView('map'); } }, '♾️ ' + t('win_continue')),
         h('button', { class: 'btn gold', onclick: () => confirmBox(t('ngp_q', { n: gain, p: Math.round(LEGACY.prod * (legacyPts() + gain) * 100) }), () => { el.remove(); G.fireworks = false; newGamePlus(); }, true) },
@@ -5530,21 +5520,18 @@ function skillNode(k, rows) {
   const btn = own ? null : h('button', { class: 'btn sm', onclick: () => confirmBox(t('sk_confirm', { s: t('sk_' + k.id), n: k.cost }), () => { if (learnSkill(k.id)) refreshKeep('skills'); }) });
   if (btn) rows.push(() => { setText(btn, open ? t('sk_learn', { n: k.cost }) : '🔒 ' + t('sk_cost', { n: k.cost })); btn.disabled = !open || S.skills.pts < k.cost; btn.classList.toggle('ready', !btn.disabled); });
   return h('div', { class: 'card sk-node' + (own ? ' own' : open ? ' open' : ' locked') },
-    h('div', { class: 'up' }, h('div', { class: 'up-ico' }, k.icon), h('div', { class: 'grow' },
-      h('div', { class: 'up-name' }, t('sk_' + k.id), own ? h('span', { class: 'lvl green' }, '✓') : null),
-      h('div', { class: 'up-desc' }, t('skd_' + k.id)),
-      !own && !open ? h('div', { class: 'up-desc dim' }, k.br === 'final' ? t('sk_need_final', { n: SKILLS.finalNeed }) : t('sk_need', { s: t('sk_' + skillPrev(k).id) })) : null)),
+    upRow(k.icon, [t('sk_' + k.id), own ? h('span', { class: 'lvl green' }, '✓') : null], [h('div', { class: 'up-desc' }, t('skd_' + k.id)), !own && !open ? h('div', { class: 'up-desc dim' }, k.br === 'final' ? t('sk_need_final', { n: SKILLS.finalNeed }) : t('sk_need', { s: t('sk_' + skillPrev(k).id) })) : null]),
     btn ? h('div', { style: 'margin-top:8px' }, btn) : null);
 }
 VIEWS.skills = () => {
   const rows = [], pts = h('b', { class: 'gold' });
   rows.push(() => setText(pts, t('sk_pts', { n: S.skills.pts })));
   const out = h('div', null, backBtn(),
-    h('div', { class: 'card' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, '🌳 ' + t('view_skills')), pts), h('p', { class: 'up-desc' }, t('sk_help', { n: SKILLS.perWin }))),
+    h('div', { class: 'card' }, headRow('🌳 ' + t('view_skills'), pts), h('p', { class: 'up-desc' }, t('sk_help', { n: SKILLS.perWin }))),
     SKILL_BRANCHES.map(br => [h('div', { class: 'h2' }, t('skb_' + br) + ' · ' + skillsOfBranch(br).filter(k => hasSkill(k.id)).length + '/' + skillsOfBranch(br).length),
       h('div', { class: 'sk-branch' }, skillsOfBranch(br).map(k => skillNode(k, rows)))]),
     h('div', { class: 'h2' }, '⭐ ' + t('skb_final')), skillNode(skillById('rootworld'), rows));
-  G.live = () => rows.forEach(f => f()); G.live();
+  liveRows(rows);
   return out;
 };
 
@@ -5615,10 +5602,10 @@ function tutGoDay(d) {
 function startTutorial() {
   Modal.closeAll();
   S.tut = { active: true, step: 0, c0: S.clicks };
-  S.flags.welcomed = true; Save.soon();
+  Save.soon();
   if (G.view !== 'map') showView('map');
 }
-function startTutorialResume() { S.flags.welcomed = true; if (S.tut.step === 0) S.tut.c0 = S.clicks; }
+function startTutorialResume() { if (S.tut.step === 0) S.tut.c0 = S.clicks; }
 function endTutorial() { S.tut.active = false; G.tutAsk = false; for (const k of ['shop', 'security', 'ops', 'energy', 'place']) S.flags.tips[k] = true; Save.soon(); const o = $('#tut'); if (o) o.remove(); G.tutKey = null; G.tutTarget = null; toast(t('tut_time_on')); }
 function tutNext() {
   const prev = TUTORIAL[S.tut.step];
@@ -5695,18 +5682,11 @@ function tutBlocks(target) {
   if (tutBlocks(e.target)) { e.preventDefault(); e.stopPropagation(); if (ev === 'click') { const b = $('.tut-bubble'); if (b) { b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); } } }
 }, true));
 
-/* === UI: placeholders & more === */
-function soonView(id) {
-  const d = SOON[id];
-  return () => h('div', null, MORE_VIEWS.some(v => v.id === id) ? backBtn() : null,
-    h('div', { class: 'card soon' }, h('div', { class: 'big' }, d.icon), h('h3', { class: 'green' }, t('soon_title')),
-      h('p', null, t(d.key)), h('p', { class: 'dim' }, t('soon_phase', { n: d.phase }))));
-}
-for (const id in SOON) VIEWS[id] = soonView(id);
+/* === UI: plus === */
 function backBtn() { return h('button', { class: 'back', onclick: () => showView('more') }, '← ' + t('tab_more')); }
 VIEWS.more = () => h('div', null, S.company ? h('div', { class: 'card co-banner' }, companyLogo(34), h('b', { style: 'color:' + S.company.color }, S.company.name),
   h('span', { class: 'up-desc grow', style: 'text-align:right' }, S.clients.list.length ? '🤝 ' + S.clients.list.length : '')) : null, h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', 'data-tut': 'tile_' + v.id, onclick: () => { sfx('blip'); G.placeBack = 'more'; showView(v.id); } },
-  h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.phase > PHASE || (v.id === 'clients' && !clientsOn()) ? h('small', { class: 'dim' }, '🔒') : null,
+  h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.id === 'clients' && !clientsOn() ? h('small', { class: 'dim' }, '🔒') : null,
   null))));
 VIEWS.stats = () => {
   const box = h('div', { class: 'card' });
@@ -5717,7 +5697,7 @@ VIEWS.stats = () => {
     ['st_ach', achCount() + ' / ' + ACHIEVEMENTS.length], ['st_golden', fmt(S.stats.golden || 0)],
     ['st_incidents', (S.stats.incidents || 0) + ' (' + (S.stats.incAuto || 0) + ')'], ['st_failovers', (S.stats.failovers || 0) + ' / ' + (S.stats.drills || 0)],
     ['st_certs', CERTS.map(c => [c, dcPlaces().filter(p => hasCert(c.id, p)).length]).filter(x => x[1]).map(x => t('cert_' + x[0].id) + (x[1] > 1 ? ' ×' + x[1] : '')).join(', ') || '—']
-  ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
+  ].map(([k, v]) => kvRow(t(k), v)));
   G.live();
   return h('div', null, backBtn(), h('div', { class: 'h2' }, '📊 ' + t('view_stats')), box);
 };
@@ -5809,9 +5789,9 @@ function openAdmin() {
     ['int_click', money(clickValue())], ['int_crit', Math.round(critChance() * 100) + ' %'], ['int_critmult', '×' + critMult()],
     ['int_combo', comboMaxSteps()], ['int_speed', '×' + G.speed], ['int_platform', t(Native.isNative ? 'plat_native' : 'plat_web')],
     ['int_storage', t(Save.ok ? 'yes' : 'no')], ['int_crypto', t((await sha256native('')) ? 'yes' : 'no')]
-  ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, String(v)))),
+  ].map(([k, v]) => kvRow(t(k), String(v))),
     h('div', { class: 'up-desc', style: 'margin-top:8px' }, t('adm_probas')),
-    ...(() => { const m = installedMachines()[0]; return m ? ATTACKS.filter(A => A.era <= curEra()).map(A => h('div', { class: 'kv' }, h('span', null, t('atk_' + A.id)), h('b', null, Math.round(successChance(A, m) * 100) + ' %'))) : [h('div', { class: 'dim' }, '—')]; })());
+    ...(() => { const m = installedMachines()[0]; return m ? ATTACKS.filter(A => A.era <= curEra()).map(A => kvRow(t('atk_' + A.id), Math.round(successChance(A, m) * 100) + ' %')) : [h('div', { class: 'dim' }, '—')]; })());
   fillInternals();
   const balance = h('div');
   const fillBalance = () => {
@@ -5823,7 +5803,7 @@ function openAdmin() {
       ['bal_tier', S.unlock.tier + 1 < TIERS.length ? tierName(S.unlock.tier + 1) + ' · ' + t('locked_evolve', { p: tierName(S.unlock.tier) }) : '—'],
       ['bal_bill', t('pl_month', { v: money(G.bill.total) })], ['bal_net', t('per_sec', { v: money(rate) })],
       ['bal_next', next ? t('place_' + next.k) + ' · ' + (rate > 0 ? fmtDur((next.c - S.money) / rate) : '∞') : '—']
-    ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
+    ].map(([k, v]) => kvRow(t(k), v)));
   };
   fillBalance();
   const cheat = (label, fn) => h('button', { class: 'btn sm gold', onclick: () => { fn(); sfx('buy'); fillInternals(); } }, label);
@@ -5841,7 +5821,7 @@ function openAdmin() {
       h('select', { class: 'txt', id: 'adm-atk' }, ATTACKS.map(A => h('option', { value: A.id }, t('atk_' + A.id)))),
       h('button', { class: 'btn sm red', onclick: () => { const A = ATTACKS.find(x => x.id === $('#adm-atk').value); if (!resolveAttack(A, 'success')) toast(t('sec_no_machine')); } }, '🚨 ' + t('adm_attack')),
       h('button', { class: 'btn sm cy', onclick: () => { const c = publishCve(); toast(c.id); } }, '🐞 ' + t('adm_cve')),
-      h('select', { class: 'txt', id: 'adm-inc' }, INCIDENTS.map(I => h('option', { value: I.id }, I.icon + ' ' + t('inc_' + I.id + '_t')))),
+      h('select', { class: 'txt', id: 'adm-inc' }, INCIDENTS.map(I => h('option', { value: I.id }, incTitle(I)))),
       h('button', { class: 'btn sm red', onclick: () => { S.incident = null; const i = newIncident($('#adm-inc').value); Modal.closeAll(); G.incOpen = false; if (!i) toast(t('sec_no_machine')); } }, '🔥 ' + t('adm_incident')),
       h('button', { class: 'btn sm cy', onclick: () => { const L = LEGENDS[Math.floor(Math.random() * LEGENDS.length)]; S.legends[L.id] = true; const c = publishCve({ pkg: L.pkg, kind: L.kind, cvss: L.cvss, legend: L.id }); Modal.closeAll(); legendAlert(c); } }, '☠️ ' + t('adm_cve_legend'))),
     h('div', { class: 'h2' }, t('adm_speed')), speedBox,
@@ -5862,8 +5842,8 @@ function openAdmin() {
       h('button', { class: 'btn sm cy', onclick: () => { Modal.closeAll(); startTutorial(); } }, '🎓 ' + t('adm_tuto')),
       h('button', { class: 'btn sm gold', onclick: () => { Modal.closeAll(); spawnGolden(true); } }, '✨ ' + t('adm_golden')),
       h('button', { class: 'btn sm red', onclick: () => { Modal.closeAll(); startStorm(true); } }, '🌪️ ' + t('adm_end')),
-      h('button', { class: 'btn sm gold', onclick: () => { Modal.closeAll(); showVictory(true); } }, '🎬 ' + t('adm_victory')))
-  ], buttons: [{ label: t('close'), cls: 'cy' }] });
+      h('button', { class: 'btn sm gold', onclick: () => { Modal.closeAll(); showVictory(); } }, '🎬 ' + t('adm_victory')))
+  ], buttons: closeBtns() });
   let at = 0; admRec.live = () => { if (++at % 10 === 0) fillBalance(); };
 }
 function startRecording() {
@@ -5895,6 +5875,12 @@ async function finishRecording() {
 /* =====================================================================
    === SYSTEM: selftest ===
    ===================================================================== */
+// Bac à sable des auto-tests : partie neuve et silencieuse, la vraie partie est remise ensuite
+function sandbox(money, fn) {
+  const saved = S, rnd = Math.random, nl = G.noLocks;
+  G.silent = true; S = defaultState(); S.tut.active = false; S.money = money; computeDefense();
+  try { return fn(); } finally { S = saved; Math.random = rnd; G.noLocks = nl; G.silent = false; G.buff = null; computeDefense(); computeProd(); G.bill = billEstimate(); }
+}
 async function runSelfTest() {
   const out = [], nl0 = G.noLocks; G.noLocks = true;   // les bacs à sable achètent n'importe quel palier ; test_unlock remet les verrous
   const test = async (key, fn) => { let ok = false, info = ''; try { const r = await fn(); ok = r === true || (r && r.ok); info = r && r.info || ''; } catch (e) { info = String(e && e.message || e); } out.push({ key, ok, info }); };
@@ -5905,7 +5891,7 @@ async function runSelfTest() {
     // rendu « à blanc » de toutes les vues dans les deux langues pour détecter les clés utilisées mais absentes
     const saveLang = S.settings.lang, saveView = G.view, saveLive = G.live;
     for (const L of ['fr', 'en']) { S.settings.lang = L; for (const id in VIEWS) { G.view = id; try { VIEWS[id](); G.live && G.live(); } catch (e) { miss.push('render:' + id); } }
-      ['offline_title', 'offline_desc', 'remind_title', 'remind_desc', 'welcome_title', 'welcome_desc', 'welcome_go'].forEach(k => t(k)); }
+      ['offline_title', 'offline_desc', 'remind_title', 'remind_desc'].forEach(k => t(k)); }
     S.settings.lang = saveLang; G.view = saveView; G.live = saveLive; showView(saveView);
     const all = miss.concat(empty, [...I18N_MISSING]);
     return { ok: all.length === 0, info: all.length ? all.slice(0, 6).join(', ') : fr.length + ' clés' };
@@ -5940,8 +5926,7 @@ async function runSelfTest() {
     for (const tr of TIERS) for (let n = 0; n < 60; n++) if (!(tr.base * Math.pow(MACHINE.costGrowth, n + 1) > tr.base * Math.pow(MACHINE.costGrowth, n))) return { ok: false, info: tr.id };
     for (let i = 1; i < TIERS.length; i++) if (!(TIERS[i].base > TIERS[i - 1].base && TIERS[i].size >= TIERS[i - 1].size)) return { ok: false, info: 'tiers ' + i };
     // scénario complet dans un état bac à sable
-    const saved = S, savedProd = G.prod; G.silent = true; S = defaultState(); S.money = 1e9;
-    try {
+    return sandbox(1e9, () => {
       const m = buyMachine(0);
       if (!m || m.place !== 'home') return { ok: false, info: 'achat' };
       let guard = 0; while (!allMaxed(m) && guard++ < 50) MACHINE_UPS.forEach(u => buyMachineUp(m, u.id));
@@ -5955,7 +5940,7 @@ async function runSelfTest() {
       const before = S.money, v = sellMachine(m);
       if (!(v > 0 && S.money === before + v)) return { ok: false, info: 'vente' };
       return { ok: true, info: S.machines.length + ' machines' };
-    } finally { S = saved; G.silent = false; computeProd(); }
+    });
   });
   await test('test_offline', () => {
     const P = 123, c = churnRate(), a = arpu(), T = 3600;
@@ -5966,8 +5951,7 @@ async function runSelfTest() {
     return { ok: errF < 0.01 && errM < 0.01, info: 'écart ' + (Math.max(errF, errM) * 100).toFixed(2) + ' %' };
   });
   await test('test_bills', () => {
-    const saved = S; G.silent = true; S = defaultState(); S.money = 1e7;
-    try {
+    return sandbox(1e7, () => {
       const m = buyMachine(0); computeProd();
       const exp = 5 * PLACE.hoursPerMonth / 1000 * PLACE_TYPES.home.kwh;
       if (Math.abs(placeCosts(S.places[0]).elec - exp) > 1e-6) return { ok: false, info: 'élec' };
@@ -5981,7 +5965,7 @@ async function runSelfTest() {
       S.money = 10; if (!restorePlace(room) || room.off) return { ok: false, info: 'rallumage' };
       S.money = 1e9; const loc = buyPlace('local', 'nantes'); if (!loc || placeCap(loc) !== 0 || !buyRack(loc) || placeCap(loc) !== PLACE_TYPES.local.rackSlots) return { ok: false, info: 'baies' };
       return { ok: true, info: money(billEstimate().total) };
-    } finally { S = saved; G.silent = false; computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_geo', () => {
     for (const r of REGIONS) {
@@ -5993,8 +5977,7 @@ async function runSelfTest() {
     return { ok: true, info: REGIONS.length + ' régions' };
   });
   await test('test_security', () => {
-    const saved = S, savedDef = G.def; G.silent = true; S = defaultState(); S.money = 1e9; computeDefense();
-    try {
+    return sandbox(1e9, () => {
       const A = ATTACKS.find(a => a.id === 'sshbrute');
       if (resolveAttack(A)) return { ok: false, info: 'attaque sans machine' };
       const m = buyMachine(0); computeProd();
@@ -6015,15 +5998,14 @@ async function runSelfTest() {
       buySec('debsecan');
       if (!patchMachines(c, cveAffected(c)) || c.status !== 'patched') return { ok: false, info: 'patch' };
       return { ok: true, info: Math.round(p0 * 100) + ' % → ' + Math.round(p1 * 100) + ' %' };
-    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_ops', () => {
-    const saved = S; G.silent = true; S = defaultState(); S.money = 1e9; computeDefense();
-    try {
+    return sandbox(1e9, () => {
       const m = buyMachine(0), home = S.places[0];
       const sa = hire('sysadmin'); if (!sa || salaryTotal() !== ROLES[0].salary || billEstimate().salary !== salaryTotal()) return { ok: false, info: 'embauche' };
       if (!train(sa) || sa.lvl !== 1) return { ok: false, info: 'formation' };
-      const ne = hire('neteng'); buyFirewall(0);
+      hire('neteng'); buyFirewall(0);
       if (!(G.def.net.d > FIREWALL.levels[0].def.net)) return { ok: false, info: 'ingé réseau' };
       home.tech = 60; const f = finishCheckup(home); if (!f.length || !home.issues.length) return { ok: false, info: 'check-up' };
       const t0 = home.tech; if (!fixIssue(home, home.issues[0]) || !(home.tech < t0)) return { ok: false, info: 'réparation' };
@@ -6036,11 +6018,10 @@ async function runSelfTest() {
       const u0 = patchUnit(); patchMachines(c, cveAffected(c)); if (!(S.patchN === n0 + 1 && patchUnit() > u0)) return { ok: false, info: 'prix patch' };
       S.monthIndex = 0; S.gameTime = MONTH_SEC + 1; G.monthBatch = []; checkMonth(); if (S.patchN !== 0) return { ok: false, info: 'remise à zéro' };
       return { ok: true, info: S.staff.length + ' employés' };
-    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_clients', () => {
-    const saved = S; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e13; computeDefense();
-    try {
+    return sandbox(1e13, () => {
       const dc = buyPlace('microdc', 'lyon'); if (!dc || hasCompany()) return { ok: false, info: 'micro-DC' };
       if (!foundCompany('  Root & Co  ', '#22e6ff') || S.company.name !== 'Root & Co' || companyInitials(S.company.name) !== 'RC' || companySlug() !== 'root-co') return { ok: false, info: 'entreprise' };
       const n1 = buyMachine(6, dc.id); if (!n1 || n1.vms !== PVE.vmStart || !(machineFps(n1) > 0)) return { ok: false, info: 'nœud' };
@@ -6068,11 +6049,11 @@ async function runSelfTest() {
       const n2 = buyMachine(6, dc2.id); if (freeVms('iso27001') !== freeVms(null) - n2.vms) return { ok: false, info: 'placement certifié' };
       loseCert('iso27001', dc, 'breach'); if (hasCert('iso27001', dc)) return { ok: false, info: 'perte' };
       return { ok: true, info: money(clientsIncomeSec() * MONTH_SEC) + '/mois' };
-    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_incidents', () => {
-    const saved = S, rnd0 = Math.random; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e13; S.monthIndex = 0; computeDefense();
-    try {
+    return sandbox(1e13, () => {
+      S.monthIndex = 0;
       const a = buyPlace('microdc', 'paris'), b = buyPlace('microdc', 'lille'), far = buyPlace('microdc', 'madrid'); foundCompany('T', '#39ff88');
       for (let k = 0; k < 4; k++) { buyMachine(5, a.id); buyMachine(5, b.id); }
       // courant : absorbé par le groupe électrogène
@@ -6095,11 +6076,10 @@ async function runSelfTest() {
       Math.random = () => 0.9; const inc3 = newIncident('heat', b.id); S.gameTime = inc3.end + 1; incidentsDay();
       if (S.incident || !machinesIn(b.id).some(isDown)) return { ok: false, info: 'minuteur' };
       return { ok: true, info: S.stats.incidents + ' incidents' };
-    } finally { Math.random = rnd0; S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_ach', () => {
-    const saved = S; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e6; computeDefense();
-    try {
+    return sandbox(1e6, () => {
       const ids = new Set(ACHIEVEMENTS.map(a => a.id)); if (ids.size !== ACHIEVEMENTS.length) return { ok: false, info: 'doublon' };
       for (const a of ACHIEVEMENTS) if (!I18N.fr['ach_' + a.id + '_t'] || !I18N.en['ach_' + a.id + '_d']) return { ok: false, info: 'texte ' + a.id };
       S.clicks = 1; checkAchievements(); if (!S.ach.hello || !(globalFpsMul() > 1)) return { ok: false, info: 'hello' };
@@ -6111,11 +6091,11 @@ async function runSelfTest() {
       adminCmd('sudo make me a sandwich'); adminCmd('apt moo'); if (!S.ach.sandwich || !S.ach.moo) return { ok: false, info: 'console' };
       const g0 = S.stats.golden || 0; goldReward(); if ((S.stats.golden || 0) !== g0 + 1) return { ok: false, info: 'paquet doré' };
       return { ok: true, info: ACHIEVEMENTS.length + ' succès' };
-    } finally { S = saved; G.silent = false; G.buff = null; computeDefense(); computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_unlock', () => {
-    const saved = S, nl = G.noLocks; G.silent = true; G.noLocks = false; S = defaultState(); S.tut.active = false; S.money = 1e12; computeDefense();
-    try {
+    return sandbox(1e12, () => {
+      G.noLocks = false;
       if (!buyMachine(0) || buyMachine(1)) return { ok: false, info: 'palier 2 verrouillé' };
       if (buyUpgrade('alias') || !buyUpgrade('kb') || !buyUpgrade('alias')) return { ok: false, info: 'améliorations dans l\'ordre' };
       if (buySec('zabbix') || !buySec('fail2ban') || !buySec('zabbix')) return { ok: false, info: 'sécurité dans l\'ordre' };
@@ -6123,11 +6103,10 @@ async function runSelfTest() {
       const m = S.machines[0]; for (const u of MACHINE_UPS) while (mupLvl(m, u.id) < u.max) buyMachineUp(m, u.id);
       if (!evolveMachine(m) || !tierUnlocked(1) || tierUnlocked(2) || !buyMachine(1)) return { ok: false, info: 'évolution → palier débloqué' };
       return { ok: true, info: 'ok' };
-    } finally { S = saved; G.silent = false; G.noLocks = nl; computeDefense(); computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_endgame', () => {
-    const saved = S; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e30; computeDefense();
-    try {
+    return sandbox(1e30, () => {
       if (endgameReady()) return { ok: false, info: 'prêt trop tôt' };
       const H = ['paris', 'ashburn', 'tokyo', 'lagos', 'sydney'].map(r => buyPlace('hyper', r));
       if (H.some(x => !x)) return { ok: false, info: 'campus' };
@@ -6141,11 +6120,10 @@ async function runSelfTest() {
       const L = legacyGain(); if (!(L >= LEGACY.base)) return { ok: false, info: 'héritage' };
       S.ngp.points = 10; if (!(globalFpsMul() >= 1 + LEGACY.prod * 10 - 1e-9)) return { ok: false, info: 'bonus héritage' };
       return { ok: true, info: L + ' pts' };
-    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_skills', () => {
-    const saved = S; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e6; computeDefense();
-    try {
+    return sandbox(1e6, () => {
       if (learnSkill('angel')) return { ok: false, info: 'sans points' };
       S.skills.pts = 30; const c0 = clickValue();
       if (learnSkill('fibre') || !learnSkill('angel') || !learnSkill('fibre') || !(clickValue() >= c0 * 2 - 1e-9)) return { ok: false, info: 'ordre / clics' };
@@ -6155,7 +6133,7 @@ async function runSelfTest() {
       if (!branchDone('eco') || !branchDone('sec') || !hasSec('fail2ban') || !skillOpen(skillById('rootworld'))) return { ok: false, info: 'branches' };
       S.skills.pts += 5; const g0 = globalFpsMul(); if (!learnSkill('rootworld') || !(globalFpsMul() >= g0 * 2 - 1e-9)) return { ok: false, info: 'finale' };
       return { ok: true, info: Object.keys(S.skills.own).length + ' compétences' };
-    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+    });
   });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
@@ -6170,13 +6148,6 @@ function renderTests(box, res) {
     h('div', { class: 'test-line ' + (fails ? 'red' : 'green') }, h('b', null, fails ? t('test_fail', { n: fails }) : t('test_all_ok'))));
 }
 
-/* =====================================================================
-   === UI: welcome ===
-   ===================================================================== */
-function showWelcome() {
-  Modal.open({ title: '🖥️ ' + t('welcome_title'), body: h('p', null, t('welcome_desc')),
-    buttons: [{ label: '▶ ' + t('welcome_go'), onClick: () => { S.flags.welcomed = true; Save.soon(); showView('map'); } }] });
-}
 
 /* =====================================================================
    === BOOT ===

@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 1.1.1 — Nettoyage et optimisation
+- Code nettoyé sans changer le jeu : écrans provisoires des phases de développement, écran d'accueil jamais affiché, textes et styles inutilisés retirés.
+- Code répété regroupé en fonctions communes (paiements, cartes d'achat, lignes de stats, cartes du monde, auto-tests).
+- Jeu environ 2× plus léger pour le processeur sur une grosse partie : boucle de jeu 3× plus rapide, compteurs du haut mis à jour 10 fois par seconde au lieu de 60.
+
 ## 1.1.0 — Arbre de compétences
 - Nouvel écran Plus → Compétences : 4 branches (Économie, Sécurité, Infra et ops, Clients) + « Root du monde ».
 - 5 points de compétence par victoire contre La Grande Tempête (une fois par partie), conservés pour toujours. Choix définitifs.
