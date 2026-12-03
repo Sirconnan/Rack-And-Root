@@ -1,0 +1,98 @@
+# Compile l'APK Android de Rack & Root, sans aucune commande de ton côté.
+# Déclencheurs : push sur main, tag v* (=> Release GitHub), ou bouton « Run workflow ».
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Secrets optionnels (Settings > Secrets and variables > Actions). Vides = ignorés.
+  DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+  RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+  RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+  RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+  RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Vérifier les fichiers du jeu
+        run: |
+          test -f package.json || { echo "::error::package.json manquant à la racine du dépôt"; exit 1; }
+          test -f capacitor.config.json || { echo "::error::capacitor.config.json manquant"; exit 1; }
+          node scripts/prepare-web.mjs
+
+      - name: Installer les dépendances (versions épinglées)
+        run: npm install --no-audit --no-fund
+
+      - name: Générer le projet Android
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+          chmod +x android/gradlew
+
+      - name: Générer les icônes et le splash
+        continue-on-error: true   # en cas d'échec : icônes par défaut, l'APK reste compilé
+        run: npm run assets
+
+      - name: Synchroniser et appliquer les réglages (portrait, version, signature)
+        run: |
+          npx cap sync android
+          node scripts/patch-android.mjs
+
+      - name: Compiler l'APK debug
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Compiler l'APK release signé (si secrets fournis)
+        if: env.RELEASE_KEYSTORE_BASE64 != ''
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Renommer les APK
+        run: |
+          V=$(node -p "require('./package.json').version")
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/rack-and-root-$V-debug.apk"
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "out/rack-and-root-$V-release.apk"
+          fi
+          ls -lh out
+
+      - name: Publier l'APK (artefact téléchargeable)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rack-and-root-apk
+          path: out/*.apk
+          retention-days: 30
+
+      - name: Publier dans une Release GitHub (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk

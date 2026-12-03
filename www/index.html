@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050807">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>Rack &amp; Root</title>
+<!--
+=====================================================================
+ RACK & ROOT — idle game cybersécurité (Debian / Proxmox)
+ Fichier unique : HTML + CSS + JS. Aucune dépendance externe.
+=====================================================================
+ DECISIONS (phase 1)
+ - D1  Le gros bouton « terminal » vit dans l'onglet Carte, sous la carte :
+       c'est l'écran d'accueil, accessible au pouce.
+ - D2  $/s affiché = moyenne glissante sur 5 s de TOUT ce qui est gagné
+       (clics + passif) : le joueur voit l'effet de ses taps en direct.
+ - D3  Combo : chaque tap à moins de 450 ms du précédent ajoute un palier
+       (+2 % par palier, 25 paliers de base) ; le combo redescend vite
+       quand on arrête de taper.
+ - D4  Avant les machines (phase 2), le clic a ses propres améliorations
+       (clavier mécanique, alias bash, tmux…) pour que la phase 1 soit jouable.
+ - D5  Calendrier en jeu : mois de 30 jours, année de 12 mois, départ
+       au 1er janvier 2027 (année utilisée plus tard pour les CVE).
+ - D6  Les réglages (langue, volume…) et le hash de la combinaison admin
+       sont stockés DANS la sauvegarde : un export/import les transporte.
+       « Réinitialiser » efface la partie mais garde ces réglages.
+ - D7  Volume à 0 = son coupé (pas d'interrupteur séparé, pour garder un
+       écran Paramètres simple).
+ - D8  Jetons de la combinaison : un changement de notation ou de langue
+       n'émet un jeton que si la valeur change vraiment (taper sur l'option
+       déjà active ne fait rien). Le curseur de volume émet au relâchement.
+ - D9  Séquence personnalisée : on stocke son hash ET sa longueur (8 à 16),
+       et on compare les N derniers jetons.
+ - D10 La vitesse admin (×1…×100) n'est pas sauvegardée : retour à ×1 au
+       rechargement, pour éviter de rester bloqué en accéléré.
+ - D11 Bouton retour Android : ferme la fenêtre ouverte, sinon revient à
+       « Plus » depuis une sous-page, sinon à la Carte, sinon met l'app
+       en arrière-plan (sans la tuer).
+ - D12 Les lignes de « terminal » décoratives (commandes shell) ne sont pas
+       traduites : ce sont des commandes, identiques dans les deux langues.
+ - D13 Hors APK, rappel d'export toutes les heures de jeu, et alerte dès le
+       lancement si le stockage local est indisponible.
+=====================================================================
+-->
+<style>
+/* === UI: theme === */
+:root{
+  --bg:#050807; --bg2:#08100d; --panel:#0b1612; --panel2:#0f1f19; --line:#17402f;
+  --text:#c9ffe1; --dim:#6f9e86; --green:#39ff88; --cyan:#22e6ff; --mag:#ff3df0;
+  --gold:#ffd447; --red:#ff4d5e; --orange:#ffa53d; --glow:0 0 12px;
+  --mono: ui-monospace, "SF Mono", "Roboto Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --r:12px; --nav-h:62px;
+  /* env() + variables injectées par Capacitor (edge-to-edge Android 15+) si présentes */
+  --sat:max(env(safe-area-inset-top,0px), var(--safe-area-inset-top,0px)); --sab:max(env(safe-area-inset-bottom,0px), var(--safe-area-inset-bottom,0px));
+  --sal:max(env(safe-area-inset-left,0px), var(--safe-area-inset-left,0px)); --sar:max(env(safe-area-inset-right,0px), var(--safe-area-inset-right,0px));
+}
+body.hc{ --bg:#000; --bg2:#000; --panel:#000; --panel2:#0a0a0a; --line:#8affc0; --text:#fff; --dim:#cfe; --green:#6bffa3; --cyan:#7af3ff; --glow:0 0 0; }
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; height:100%; background:var(--bg); color:var(--text); font-family:var(--mono); font-size:15px;
+  overscroll-behavior:none; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+button{font:inherit; color:inherit; background:none; border:0; cursor:pointer; touch-action:manipulation}
+input,textarea{font:inherit}
+textarea{-webkit-user-select:text; user-select:text}
+#app{position:fixed; inset:0; display:flex; flex-direction:column; overflow:hidden;
+  background:radial-gradient(120% 60% at 50% 0%, #0b2018 0%, var(--bg) 60%)}
+body.hc #app{background:#000}
+#app::after{content:""; position:absolute; inset:0; pointer-events:none; opacity:.06;
+  background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px)}
+body.hc #app::after{display:none}
+#app.shake{animation:shake .3s}
+@keyframes shake{20%{transform:translate(-4px,2px)}40%{transform:translate(4px,-2px)}60%{transform:translate(-3px,-1px)}80%{transform:translate(2px,1px)}}
+
+/* === UI: hud === */
+#hud{flex:none; padding:calc(var(--sat) + 6px) calc(var(--sar) + 10px) 6px calc(var(--sal) + 10px);
+  background:linear-gradient(#050807ee,#050807cc); border-bottom:1px solid var(--line); z-index:5}
+.hud-row{display:flex; gap:8px; align-items:center; justify-content:space-between}
+.hud-res{display:flex; align-items:baseline; gap:6px; min-width:0}
+.hud-res b{font-size:20px; color:var(--green); text-shadow:var(--glow) #39ff8855; white-space:nowrap}
+.hud-res.f b{color:var(--cyan); text-shadow:var(--glow) #22e6ff55; font-size:17px}
+.hud-res small{color:var(--dim); font-size:12px; white-space:nowrap}
+.hud-sub{margin-top:4px; font-size:11.5px; color:var(--dim)}
+.hud-sub span{white-space:nowrap}
+.threat{padding:1px 7px; border-radius:20px; border:1px solid var(--line); color:var(--green)}
+
+/* === UI: views === */
+#view{flex:1; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;
+  padding:10px calc(var(--sar) + 10px) 16px calc(var(--sal) + 10px)}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:12px; margin-bottom:10px}
+.h2{font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--cyan); margin:14px 2px 8px}
+.dim{color:var(--dim)} .gold{color:var(--gold)} .red{color:var(--red)} .green{color:var(--green)} .cyan{color:var(--cyan)}
+.row{display:flex; align-items:center; gap:10px}
+.grow{flex:1; min-width:0}
+.btn{min-height:44px; padding:8px 14px; border-radius:10px; border:1px solid var(--green); color:var(--green);
+  background:#39ff8810; font-weight:700; transition:transform .08s, background .15s}
+.btn:active{transform:scale(.96); background:#39ff8830}
+.btn.cy{border-color:var(--cyan); color:var(--cyan); background:#22e6ff10}
+.btn.red{border-color:var(--red); color:var(--red); background:#ff4d5e10}
+.btn.gold{border-color:var(--gold); color:var(--gold); background:#ffd44710}
+.btn[disabled]{opacity:.38; filter:grayscale(.6)}
+.btn.sm{min-height:44px; padding:6px 10px; font-size:13px}
+.btns{display:flex; flex-wrap:wrap; gap:8px}
+.bar{height:5px; border-radius:4px; background:#ffffff10; overflow:hidden; margin-top:8px}
+.bar>i{display:block; height:100%; width:0; background:linear-gradient(90deg,var(--green),var(--cyan)); transition:width .2s}
+.back{display:flex; align-items:center; gap:8px; min-height:44px; color:var(--cyan); font-weight:700; margin-bottom:6px}
+
+/* === UI: map === */
+.map-wrap{position:relative; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:#04100b}
+.map-wrap svg{display:block; width:100%; height:auto}
+.map-label{position:absolute; left:8px; top:6px; font-size:11px; color:var(--dim); letter-spacing:.1em; text-transform:uppercase}
+.pin{cursor:pointer}
+.pin .pulse{transform-origin:center; transform-box:fill-box; animation:pulse 2s infinite}
+@keyframes pulse{0%{transform:scale(.6); opacity:.9}100%{transform:scale(2.4); opacity:0}}
+
+/* === UI: tap terminal === */
+.tap-zone{display:flex; flex-direction:column; align-items:center; padding:14px 0 4px}
+.tap{position:relative; width:min(78vw,290px); aspect-ratio:1.25; border-radius:18px; touch-action:none;
+  background:linear-gradient(160deg,#16261f,#070d0a); border:2px solid #1f5a42;
+  box-shadow:0 0 0 4px #0a1712, 0 10px 30px #0008, var(--glow) #39ff8833; padding:12px; text-align:left;
+  transition:transform .06s}
+.tap.down{transform:scale(.955)}
+.tap-screen{height:100%; border-radius:10px; background:#020604; border:1px solid #143b2b; padding:10px;
+  display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; position:relative}
+.tap-cmd{font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tap-cmd b{color:var(--green)}
+.tap-big{align-self:center; font-size:64px; font-weight:800; color:var(--green); text-shadow:0 0 18px #39ff88aa; line-height:1}
+.tap-foot{display:flex; justify-content:space-between; font-size:12px; color:var(--cyan)}
+.cursor{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.tap-leds{position:absolute; right:16px; bottom:-1px; display:flex; gap:5px}
+.tap-leds i{width:7px; height:7px; border-radius:50%; background:#0f3; box-shadow:0 0 6px #0f3; opacity:.3}
+.tap-leds i.on{opacity:1}
+.tap.critflash .tap-screen{animation:critflash .35s}
+@keyframes critflash{0%{background:#ffd44755}100%{background:#020604}}
+.combo{width:min(78vw,290px); margin-top:12px}
+.combo-txt{display:flex; justify-content:space-between; font-size:12px; color:var(--dim)}
+.combo-txt b{color:var(--mag)}
+.combo .bar>i{background:linear-gradient(90deg,var(--cyan),var(--mag)); transition:width .1s}
+.tap-info{display:flex; gap:14px; margin-top:10px; font-size:12px; color:var(--dim)}
+
+/* === UI: fx === */
+#fx{position:fixed; inset:0; pointer-events:none; z-index:40; overflow:hidden}
+.float{position:absolute; transform:translate(-50%,-50%); font-weight:800; font-size:18px; color:var(--green);
+  text-shadow:0 0 8px #000, 0 0 10px #39ff8888; white-space:nowrap; animation:floatUp .9s ease-out forwards}
+.float.crit{font-size:26px; color:var(--gold); text-shadow:0 0 8px #000,0 0 16px #ffd447; animation-duration:1.2s}
+@keyframes floatUp{0%{opacity:0; transform:translate(-50%,-30%) scale(.7)}15%{opacity:1; transform:translate(-50%,-60%) scale(1.1)}
+  100%{opacity:0; transform:translate(calc(-50% + var(--dx,0px)),-210%) scale(1)}}
+.pt{position:absolute; width:6px; height:6px; border-radius:2px; animation:pt .65s ease-out forwards}
+@keyframes pt{to{transform:translate(var(--tx),var(--ty)) rotate(200deg) scale(.1); opacity:0}}
+
+/* === UI: shop === */
+.up{display:flex; gap:10px; align-items:center}
+.up-ico{font-size:26px; width:44px; height:44px; display:grid; place-items:center; border-radius:10px; background:var(--panel2); flex:none}
+.up-name{font-weight:700}
+.up-desc{font-size:12px; color:var(--dim)}
+.up .btn{min-width:96px}
+.lvl{font-size:11px; color:var(--cyan); margin-left:6px}
+.soon{text-align:center; padding:26px 14px}
+.soon .big{font-size:42px}
+.more-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px}
+.tile{min-height:84px; border-radius:var(--r); border:1px solid var(--line); background:var(--panel);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; font-weight:700}
+.tile .ic{font-size:26px}
+.tile:active{background:var(--panel2)}
+
+/* === UI: settings === */
+.logo-box{display:flex; flex-direction:column; align-items:center; padding:8px 0 4px; touch-action:none}
+.logo-box svg{width:96px; height:96px}
+.logo-name{font-size:20px; font-weight:800; color:var(--green); letter-spacing:.08em; margin-top:4px}
+.set-row{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:52px; border-bottom:1px solid #ffffff0d}
+.set-row:last-child{border-bottom:0}
+.set-row.col{flex-direction:column; align-items:stretch; padding:8px 0}
+.set-row.col .seg button{flex:1}
+.seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden}
+.seg button{min-height:44px; min-width:58px; padding:0 12px; color:var(--dim)}
+.seg button.on{background:var(--green); color:#02110a; font-weight:800}
+.sw{width:58px; height:34px; border-radius:20px; background:#ffffff18; position:relative; flex:none; border:1px solid var(--line)}
+.sw::after{content:""; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:var(--dim); transition:left .15s, background .15s}
+.sw.on{background:#39ff8840}
+.sw.on::after{left:27px; background:var(--green)}
+.vol{display:flex; align-items:center; gap:10px; width:100%}
+input[type=range]{flex:1; height:44px; accent-color:var(--green); background:transparent}
+.vol b{width:34px; text-align:right; color:var(--green)}
+.ver{display:block; margin:18px auto 4px; min-height:44px; padding:0 20px; color:var(--dim); font-size:12px}
+.slot{display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #ffffff0d}
+.slot:last-child{border-bottom:0}
+.warn{border-color:var(--orange); color:var(--orange); font-size:13px}
+
+/* === UI: nav === */
+#nav{flex:none; display:flex; height:calc(var(--nav-h) + var(--sab)); padding:0 var(--sar) var(--sab) var(--sal);
+  background:#050807f2; border-top:1px solid var(--line); z-index:5}
+#nav button{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:11px; color:var(--dim); position:relative}
+#nav button .ic{font-size:21px; filter:grayscale(.7); transition:transform .15s}
+#nav button.on{color:var(--green)}
+#nav button.on .ic{filter:none; transform:translateY(-2px)}
+#nav button.on::before{content:""; position:absolute; top:0; left:25%; right:25%; height:2px; background:var(--green); box-shadow:0 0 8px var(--green)}
+
+/* === UI: toasts & modals === */
+#toasts{position:fixed; left:0; right:0; top:calc(var(--sat) + 70px); z-index:60; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; padding:0 12px}
+.toast{background:#0b1612f2; border:1px solid var(--green); color:var(--text); padding:9px 14px; border-radius:10px; font-size:13px;
+  box-shadow:0 6px 20px #000a, var(--glow) #39ff8844; animation:tin .25s ease-out; max-width:100%}
+.toast.out{animation:tout .3s forwards}
+@keyframes tin{from{transform:translateY(-14px); opacity:0}}
+@keyframes tout{to{transform:translateY(-14px); opacity:0}}
+.modal-bg{position:fixed; inset:0; z-index:70; background:#000b; display:flex; align-items:flex-end; justify-content:center; animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.modal{width:100%; max-width:520px; max-height:88vh; overflow:auto; background:var(--bg2); border:1px solid var(--line); border-bottom:0;
+  border-radius:16px 16px 0 0; padding:16px calc(var(--sar) + 16px) calc(var(--sab) + 16px) calc(var(--sal) + 16px); animation:up .22s ease-out}
+@media (min-width:560px){ .modal-bg{align-items:center} .modal{border-radius:16px; border-bottom:1px solid var(--line)} }
+@keyframes up{from{transform:translateY(40px); opacity:0}}
+.modal h3{margin:0 0 10px; color:var(--green); font-size:17px}
+.modal p{margin:0 0 12px; line-height:1.45; color:var(--text)}
+.modal textarea{width:100%; min-height:110px; background:#000; color:var(--green); border:1px solid var(--line); border-radius:8px; padding:8px; font-size:11px; word-break:break-all}
+.modal .btns{margin-top:12px}
+.modal.admin{border-color:var(--mag)}
+.modal.admin h3{color:var(--mag)}
+.test-line{font-size:13px; padding:3px 0}
+.kv{display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid #ffffff0d; font-size:13px}
+.kv b{color:var(--cyan); text-align:right}
+#rootshell{position:fixed; inset:0; z-index:90; background:#000; color:var(--green); padding:calc(var(--sat) + 40px) 20px; font-size:14px; white-space:pre-wrap}
+#recbar{position:fixed; left:10px; right:10px; bottom:calc(var(--nav-h) + var(--sab) + 10px); z-index:65; background:#1a0716f0; border:1px solid var(--mag);
+  border-radius:12px; padding:10px; display:flex; align-items:center; gap:8px; font-size:12px}
+#recbar .dot{width:10px; height:10px; border-radius:50%; background:var(--red); animation:blink 1s steps(1) infinite; flex:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud"></header>
+  <main id="view"></main>
+  <nav id="nav"></nav>
+</div>
+<div id="fx"></div>
+<div id="toasts"></div>
+<div id="modals"></div>
+<noscript>JavaScript est nécessaire / JavaScript is required.</noscript>
+<script>
+'use strict';
+/* =====================================================================
+   === DATA: meta ===
+   ===================================================================== */
+const APP_VERSION = '0.1.0';
+const SAVE_VERSION = 1;
+const GAME_ID = 'rack-and-root';
+const PHASE = 1;
+
+/* === DATA: time === */
+const TIME = {
+  tickMs: 100,          // 10 ticks/s
+  daySec: 20,           // 1 jour en jeu = 20 s réelles
+  monthDays: 30,        // 1 mois = 30 jours = 10 min
+  yearMonths: 12,
+  startYear: 2027,
+  offlineCapH: 8,       // plafond de progression hors ligne
+  offlineMinSec: 60,    // en dessous : pas d'écran « pendant ton absence »
+  maxTickDt: 1.0        // au-delà, le tick est traité comme du hors-ligne
+};
+const MONTH_SEC = TIME.daySec * TIME.monthDays;
+
+/* === DATA: click === */
+const CLICK = {
+  base: 1,              // $ par clic de base
+  critChance: 0.03,
+  critMult: 10,
+  comboWindowMs: 450,   // tap suivant dans ce délai = +1 palier
+  comboStep: 0.02,      // +2 % par palier
+  comboMax: 25,         // paliers max de base
+  comboGraceMs: 600,    // délai avant que le combo redescende
+  comboDropPerSec: 40,  // paliers perdus par seconde ensuite
+  rateWindowS: 5        // fenêtre de la moyenne $/s
+};
+
+/* === DATA: upgrades (clic) === */
+// eff: clickAdd | clickMul | critChance | comboMax | critMult — max:0 = illimité
+const CLICK_UPGRADES = [
+  { id:'kb',      icon:'⌨️', base:15,    growth:1.15, max:0, eff:'clickAdd',   val:1 },
+  { id:'alias',   icon:'🐚', base:150,   growth:1,    max:1, eff:'clickMul',   val:2 },
+  { id:'tmux',    icon:'🪟', base:800,   growth:3,    max:5, eff:'critChance', val:0.02 },
+  { id:'macro',   icon:'🎛️', base:2000,  growth:4,    max:4, eff:'comboMax',   val:25 },
+  { id:'nvim',    icon:'📝', base:5000,  growth:1.18, max:0, eff:'clickAdd',   val:12 },
+  { id:'awk',     icon:'💥', base:25000, growth:5,    max:3, eff:'critMult',   val:5 },
+  { id:'ed25519', icon:'🔑', base:40000, growth:1,    max:1, eff:'clickMul',   val:3 }
+];
+
+/* === DATA: save === */
+const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
+
+/* === DATA: admin === */
+// Seul le hash de la combinaison est présent ici (jamais la séquence en clair).
+const ADMIN_SEQ_SHA256 = "e71093efff52a7bf9de3576f7feda9365017b5822be35e4926f128e4c50f69a9";
+const ADMIN = { seqLen:16, windowMs:60000, bufferMax:16, holdMs:3000, recMin:8, recMax:16,
+  speeds:[1,10,100], cheatMoney:[1e3,1e6,1e9], cheatFollowers:1e3, cheatTI:100 };
+
+/* === DATA: fx === */
+const FX = { floatMax:36, particles:6, critParticles:22, shakeMs:300, vibTap:6, vibCrit:35, vibBuy:15, counterLerp:12 };
+
+/* === DATA: audio === */
+// notes : f = fréquence, f2 = glissando, d = durée (s), at = décalage (s), w = forme d'onde, g = gain
+const SFX = {
+  click: [{f:620, f2:880, d:.035, w:'square', g:.06}],
+  crit:  [{f:660, d:.06, w:'square', g:.08}, {f:990, d:.06, at:.06, w:'square', g:.08}, {f:1320, d:.12, at:.12, w:'triangle', g:.1}],
+  buy:   [{f:520, d:.06, w:'triangle', g:.12}, {f:780, d:.1, at:.06, w:'triangle', g:.12}],
+  error: [{f:180, f2:120, d:.15, w:'sawtooth', g:.06}],
+  toast: [{f:880, d:.05, w:'sine', g:.08}],
+  root:  [{f:220, d:.08, w:'square', g:.07}, {f:330, d:.08, at:.09, w:'square', g:.07}, {f:440, d:.08, at:.18, w:'square', g:.07}, {f:880, d:.25, at:.27, w:'triangle', g:.1}],
+  blip:  [{f:1000, d:.03, w:'sine', g:.08}]
+};
+
+/* === DATA: terminal flavor === */
+const TERM_CMDS = ['./deploy.sh','apt update','systemctl restart nginx','git push origin main','journalctl -fu sshd',
+  'nft list ruleset','htop','rsync -a /srv backup:','certbot renew','zfs snapshot tank@now','curl -I localhost',
+  'ss -tulpn','dig +short debian.org','tail -f /var/log/syslog','uptime'];
+
+/* === DATA: views === */
+const TABS = [
+  {id:'map', icon:'🗺️', key:'tab_map'}, {id:'shop', icon:'🛒', key:'tab_shop'},
+  {id:'security', icon:'🛡️', key:'tab_sec'}, {id:'ops', icon:'🧰', key:'tab_ops'}, {id:'more', icon:'☰', key:'tab_more'}
+];
+const MORE_VIEWS = [
+  {id:'place', icon:'🏠', key:'view_place', phase:2}, {id:'vulnwatch', icon:'🐞', key:'view_vuln', phase:4},
+  {id:'energy', icon:'⚡', key:'view_energy', phase:3}, {id:'clients', icon:'🤝', key:'view_clients', phase:6},
+  {id:'team', icon:'👥', key:'view_team', phase:5}, {id:'achievements', icon:'🏆', key:'view_ach', phase:8},
+  {id:'stats', icon:'📊', key:'view_stats'}, {id:'settings', icon:'⚙️', key:'view_settings'}
+];
+const SOON = { security:{icon:'🛡️', phase:4, key:'teaser_sec'}, ops:{icon:'🧰', phase:5, key:'teaser_ops'},
+  place:{icon:'🏠', phase:2, key:'teaser_place'}, vulnwatch:{icon:'🐞', phase:4, key:'teaser_vuln'},
+  energy:{icon:'⚡', phase:3, key:'teaser_energy'}, clients:{icon:'🤝', phase:6, key:'teaser_clients'},
+  team:{icon:'👥', phase:5, key:'teaser_team'}, achievements:{icon:'🏆', phase:8, key:'teaser_ach'} };
+
+/* =====================================================================
+   === DATA: i18n ===
+   ===================================================================== */
+const I18N = {
+fr: {
+  money:'{v} $', per_sec:'{v}/s', followers:'Followers', ti:'Threat Intel',
+  hud_bill:'🧾 facture {v}', hud_threat:'Menace', threat_low:'faible',
+  months:'janv.,févr.,mars,avr.,mai,juin,juil.,août,sept.,oct.,nov.,déc.', date_fmt:'{d} {m} {y}',
+  dur_hms:'{h} h {m} min', dur_ms:'{m} min {s} s', dur_s:'{s} s',
+  tab_map:'Carte', tab_shop:'Boutique', tab_sec:'Sécurité', tab_ops:'Ops', tab_more:'Plus',
+  view_place:'Lieu', view_vuln:'VulnWatch', view_energy:'Consommations', view_clients:'Clients', view_team:'Équipe',
+  view_ach:'Succès', view_stats:'Statistiques', view_settings:'Paramètres', back:'Retour',
+  soon_title:'Module en cours de déploiement', soon_phase:'Disponible à la phase {n} du développement.',
+  teaser_sec:'Firewalls, supervision, durcissement Debian, journal des attaques et arbre de recherche.',
+  teaser_ops:'Sauvegardes 3-2-1, check-ups, incidents et plan de reprise d\'activité.',
+  teaser_place:'La grille de slots de chaque lieu, pour installer et faire évoluer tes machines.',
+  teaser_vuln:'Le site de bulletins de sécurité : CVE à corriger avant qu\'elles soient exploitées.',
+  teaser_energy:'Électricité, eau, loyer, internet : le détail des factures mensuelles.',
+  teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
+  teaser_team:'Sysadmins, analystes SOC, pentesters… et la sécurité physique.',
+  teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
+  map_level_0:'Quartier', map_home:'Maison', map_pin_hint:'Tes machines arrivent à la phase 2.',
+  tap_hint:'Tape le terminal pour gagner des $', per_click:'{v} / clic', crit_chance:'critique {v} %',
+  combo:'COMBO', crit_word:'CRITIQUE', new_month:'📅 Nouveau mois : {m}',
+  shop_click:'Clic', shop_machines:'Machines', shop_monet:'Monétisation', shop_places:'Lieux',
+  up_kb:'Clavier mécanique', up_alias:'Alias bash', up_tmux:'tmux', up_macro:'Macros clavier', up_nvim:'Neovim',
+  up_awk:'One-liner awk', up_ed25519:'Clé SSH ed25519',
+  eff_clickAdd:'+{v} $ par clic', eff_clickMul:'clics ×{v}', eff_critChance:'+{v} % de chance de critique',
+  eff_comboMax:'+{v} paliers de combo', eff_critMult:'+{v} au multiplicateur critique',
+  level:'niv. {v}', maxed:'MAX', missing:'encore {v}', toast_bought:'✅ {name} installé',
+  set_lang:'Langue', set_volume:'Volume', set_vib:'Vibrations', set_notation:'Notation des nombres',
+  not_short:'Courte', not_sci:'Scientifique', set_contrast:'Contraste élevé', set_awake:'Garder l\'écran allumé',
+  set_save:'Sauvegarde', set_display:'Affichage', set_sound:'Son et vibrations', set_misc:'Divers',
+  slot:'Emplacement {n}', slot_active:'actif', slot_empty:'vide', slot_load:'Charger', slot_new:'Nouvelle partie',
+  export:'Exporter', import:'Importer', reset:'Réinitialiser', set_intro:'Revoir l\'intro', version:'Version {v}',
+  storage_ko:'⚠️ La sauvegarde automatique ne fonctionne pas ici. Exporte ta partie régulièrement, ou installe l\'APK.',
+  saved_ago:'Dernière sauvegarde : il y a {v}', never:'jamais',
+  export_title:'Exporter la sauvegarde', export_desc:'Copie ce code ou garde le fichier .json en lieu sûr (Nextcloud, mail…). Il permet aussi de passer du navigateur à l\'APK.',
+  copy:'Copier', copied:'📋 Copié !', copy_fail:'Copie impossible : sélectionne le texte à la main.', download:'Télécharger .json', share:'Partager',
+  import_title:'Importer une sauvegarde', import_desc:'Colle le code exporté, ou choisis un fichier .json.', import_file:'Choisir un fichier',
+  import_ok:'✅ Sauvegarde importée', import_bad:'❌ Sauvegarde invalide ou corrompue.', import_confirm:'Remplacer la partie de cet emplacement par celle importée ?',
+  reset_q1:'Effacer la partie de cet emplacement ? Tes réglages sont conservés.', reset_q2:'Vraiment sûr ? C\'est définitif (exporte avant si besoin).', reset_done:'🧹 Partie réinitialisée',
+  cancel:'Annuler', confirm:'Confirmer', ok:'OK', close:'Fermer', later:'Plus tard',
+  remind_title:'💾 Pense à ta sauvegarde', remind_desc:'Dans le navigateur, la sauvegarde automatique peut disparaître si le fichier est rouvert autrement. Un export de temps en temps, et tu ne perds rien.',
+  welcome_title:'Bienvenue dans Rack & Root', welcome_desc:'Tu démarres avec un terminal et une box fibre. Tape le terminal pour gagner tes premiers $, améliore ton setup, puis construis un empire d\'hébergement Debian… sans te faire pirater.',
+  welcome_go:'Lancer le shell', offline_title:'Pendant ton absence…', offline_desc:'Tu étais absent {t}. Ton infra a produit :',
+  slot_loaded:'📂 Emplacement {n} chargé',
+  st_clicks:'Clics', st_crits:'Critiques', st_combo:'Meilleur combo', st_total:'Total gagné', st_play:'Temps de jeu',
+  st_date:'Date en jeu', st_money:'Argent actuel',
+  adm_title:'root@rack:~# panneau admin', adm_selftest:'Lancer l\'auto-test', adm_cheats:'Triche', adm_speed:'Vitesse du jeu',
+  adm_month:'Avancer d\'un mois', adm_internal:'Stats internes', adm_seq:'Combinaison secrète',
+  adm_rec:'Enregistrer une nouvelle séquence', adm_seq_default:'Restaurer la séquence par défaut', adm_seq_restored:'Séquence par défaut restaurée',
+  adm_lock:'Reverrouiller', adm_locked:'🔒 Panneau reverrouillé', adm_more:'Les autres commandes (attaques, incidents, succès, fin…) arrivent à la phase 8.',
+  adm_seq_custom:'Séquence personnalisée active ({n} actions).', adm_seq_def:'Séquence par défaut active.',
+  rec_step1:'Fais ta séquence dans les Paramètres (8 à 16 actions, moins de 60 s), puis « Terminer ».',
+  rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
+  rec_mismatch:'Les deux séquences diffèrent. Recommence.', rec_badlen:'Il faut entre {a} et {b} actions en moins de 60 s.',
+  rec_finish:'Terminer', rec_count:'{n} actions',
+  test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
+  test_fmt:'Formatage des nombres', test_migrate:'Migration de sauvegarde', test_hash:'Constante de la combinaison', test_storage:'Stockage local',
+  test_all_ok:'✅ Tous les tests passent', test_fail:'❌ {n} test(s) en échec',
+  int_click:'Valeur du clic', int_crit:'Chance critique', int_critmult:'Multiplicateur critique', int_combo:'Combo max (paliers)',
+  int_platform:'Plateforme', int_storage:'Stockage local', int_crypto:'crypto.subtle', int_speed:'Vitesse',
+  yes:'oui', no:'non', plat_native:'APK (Capacitor)', plat_web:'Navigateur'
+},
+en: {
+  money:'${v}', per_sec:'{v}/s', followers:'Followers', ti:'Threat Intel',
+  hud_bill:'🧾 bill {v}', hud_threat:'Threat', threat_low:'low',
+  months:'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec', date_fmt:'{m} {d}, {y}',
+  dur_hms:'{h} h {m} min', dur_ms:'{m} min {s} s', dur_s:'{s} s',
+  tab_map:'Map', tab_shop:'Shop', tab_sec:'Security', tab_ops:'Ops', tab_more:'More',
+  view_place:'Site', view_vuln:'VulnWatch', view_energy:'Utilities', view_clients:'Clients', view_team:'Team',
+  view_ach:'Achievements', view_stats:'Statistics', view_settings:'Settings', back:'Back',
+  soon_title:'Module being deployed', soon_phase:'Available in development phase {n}.',
+  teaser_sec:'Firewalls, monitoring, Debian hardening, attack log and research tree.',
+  teaser_ops:'3-2-1 backups, health checks, incidents and disaster recovery.',
+  teaser_place:'The slot grid of each site, to install and evolve your machines.',
+  teaser_vuln:'The security bulletin site: CVEs to patch before they get exploited.',
+  teaser_energy:'Power, water, rent, internet: your monthly bills in detail.',
+  teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
+  teaser_team:'Sysadmins, SOC analysts, pentesters… and physical security.',
+  teaser_ach:'About sixty achievements, a few of them secret.',
+  map_level_0:'Neighborhood', map_home:'Home', map_pin_hint:'Your machines arrive in phase 2.',
+  tap_hint:'Tap the terminal to earn $', per_click:'{v} / tap', crit_chance:'crit {v}%',
+  combo:'COMBO', crit_word:'CRITICAL', new_month:'📅 New month: {m}',
+  shop_click:'Tapping', shop_machines:'Machines', shop_monet:'Monetization', shop_places:'Sites',
+  up_kb:'Mechanical keyboard', up_alias:'Bash aliases', up_tmux:'tmux', up_macro:'Keyboard macros', up_nvim:'Neovim',
+  up_awk:'awk one-liner', up_ed25519:'ed25519 SSH key',
+  eff_clickAdd:'+${v} per tap', eff_clickMul:'taps ×{v}', eff_critChance:'+{v}% crit chance',
+  eff_comboMax:'+{v} combo steps', eff_critMult:'+{v} crit multiplier',
+  level:'lv. {v}', maxed:'MAX', missing:'{v} to go', toast_bought:'✅ {name} installed',
+  set_lang:'Language', set_volume:'Volume', set_vib:'Vibrations', set_notation:'Number notation',
+  not_short:'Short', not_sci:'Scientific', set_contrast:'High contrast', set_awake:'Keep screen on',
+  set_save:'Save', set_display:'Display', set_sound:'Sound & haptics', set_misc:'Misc',
+  slot:'Slot {n}', slot_active:'active', slot_empty:'empty', slot_load:'Load', slot_new:'New game',
+  export:'Export', import:'Import', reset:'Reset', set_intro:'Replay intro', version:'Version {v}',
+  storage_ko:'⚠️ Autosave does not work here. Export your game regularly, or install the APK.',
+  saved_ago:'Last save: {v} ago', never:'never',
+  export_title:'Export save', export_desc:'Copy this code or keep the .json file somewhere safe (Nextcloud, email…). It also moves your game between the browser and the APK.',
+  copy:'Copy', copied:'📋 Copied!', copy_fail:'Copy failed: select the text manually.', download:'Download .json', share:'Share',
+  import_title:'Import a save', import_desc:'Paste the exported code, or pick a .json file.', import_file:'Choose a file',
+  import_ok:'✅ Save imported', import_bad:'❌ Invalid or corrupted save.', import_confirm:'Replace the game in this slot with the imported one?',
+  reset_q1:'Erase the game in this slot? Your settings are kept.', reset_q2:'Really sure? This cannot be undone (export first if needed).', reset_done:'🧹 Game reset',
+  cancel:'Cancel', confirm:'Confirm', ok:'OK', close:'Close', later:'Later',
+  remind_title:'💾 Mind your save', remind_desc:'In the browser, autosave may vanish if the file is opened another way. Export once in a while and you lose nothing.',
+  welcome_title:'Welcome to Rack & Root', welcome_desc:'You start with a terminal and a fiber box. Tap the terminal to earn your first $, upgrade your setup, then build a Debian hosting empire… without getting hacked.',
+  welcome_go:'Open the shell', offline_title:'While you were away…', offline_desc:'You were away for {t}. Your infra produced:',
+  slot_loaded:'📂 Slot {n} loaded',
+  st_clicks:'Taps', st_crits:'Crits', st_combo:'Best combo', st_total:'Total earned', st_play:'Play time',
+  st_date:'In-game date', st_money:'Current money',
+  adm_title:'root@rack:~# admin panel', adm_selftest:'Run self-test', adm_cheats:'Cheats', adm_speed:'Game speed',
+  adm_month:'Skip one month', adm_internal:'Internal stats', adm_seq:'Secret combination',
+  adm_rec:'Record a new sequence', adm_seq_default:'Restore default sequence', adm_seq_restored:'Default sequence restored',
+  adm_lock:'Lock again', adm_locked:'🔒 Panel locked again', adm_more:'More commands (attacks, incidents, achievements, ending…) arrive in phase 8.',
+  adm_seq_custom:'Custom sequence active ({n} actions).', adm_seq_def:'Default sequence active.',
+  rec_step1:'Perform your sequence in Settings (8 to 16 actions, under 60 s), then tap “Finish”.',
+  rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
+  rec_mismatch:'The two sequences differ. Start over.', rec_badlen:'You need {a} to {b} actions within 60 s.',
+  rec_finish:'Finish', rec_count:'{n} actions',
+  test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
+  test_fmt:'Number formatting', test_migrate:'Save migration', test_hash:'Combination constant', test_storage:'Local storage',
+  test_all_ok:'✅ All tests pass', test_fail:'❌ {n} test(s) failing',
+  int_click:'Tap value', int_crit:'Crit chance', int_critmult:'Crit multiplier', int_combo:'Max combo (steps)',
+  int_platform:'Platform', int_storage:'Local storage', int_crypto:'crypto.subtle', int_speed:'Speed',
+  yes:'yes', no:'no', plat_native:'APK (Capacitor)', plat_web:'Browser'
+}};
+
+/* =====================================================================
+   === CORE: utils ===
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+const deepClone = o => JSON.parse(JSON.stringify(o));
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+function setText(el, s) { if (el && el.textContent !== s) el.textContent = s; }
+// cyrb53 : checksum rapide (détection de corruption, pas anti-triche)
+function checksum(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+function b64enc(s) { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(bin); }
+function b64dec(s) { const bin = atob(s.replace(/\s+/g, '')); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); }
+
+/* === CORE: number formatting === */
+const SUFFIXES = ['', 'K', 'M', 'B', 'T'];
+function fmt(n, notation) {
+  notation = notation || (S && S.settings.notation) || 'short';
+  if (!isFinite(n)) return '∞';
+  const neg = n < 0; n = Math.abs(n);
+  let out;
+  if (n < 1000) out = n < 10 && n % 1 ? n.toFixed(1).replace(/\.0$/, '') : String(Math.floor(n));
+  else if (notation === 'sci') out = n.toExponential(2).replace('e+', 'e');
+  else {
+    const g = Math.floor(Math.log10(n) / 3);
+    const v = n / Math.pow(10, g * 3);
+    let suf;
+    if (g < SUFFIXES.length) suf = SUFFIXES[g];
+    else { const i = g - SUFFIXES.length; suf = String.fromCharCode(97 + Math.floor(i / 26) % 26) + String.fromCharCode(97 + i % 26); }
+    out = (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v).toString()) + suf;
+  }
+  return (neg ? '-' : '') + out;
+}
+const money = n => t('money', { v: fmt(n) });
+function fmtDur(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60;
+  if (hh) return t('dur_hms', { h: hh, m: String(mm).padStart(2, '0') });
+  if (mm) return t('dur_ms', { m: mm, s: String(ss).padStart(2, '0') });
+  return t('dur_s', { s: ss });
+}
+const fmtClock = sec => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+
+/* === CORE: i18n === */
+const I18N_MISSING = new Set();
+function lang() { return (S && S.settings.lang) || detectLang(); }
+function detectLang() { try { return (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en'; } catch (e) { return 'fr'; } }
+function t(key, p) {
+  const L = lang();
+  let s = I18N[L] && I18N[L][key];
+  if (s == null) { I18N_MISSING.add(L + ':' + key); s = (I18N.fr[key] != null ? I18N.fr[key] : key); }
+  return p ? s.replace(/\{(\w+)\}/g, (m, k) => (p[k] != null ? p[k] : m)) : s;
+}
+
+/* =====================================================================
+   === CORE: state ===
+   ===================================================================== */
+function defaultState() {
+  return {
+    money: 0, followers: 0, ti: 0,
+    totalMoney: 0, clicks: 0, crits: 0, bestCombo: 0,
+    gameTime: 0, playTime: 0, monthIndex: 0,
+    upgrades: {},
+    settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
+    admin: { unlocked: false, seqHash: null, seqLen: 0 },
+    flags: { welcomed: false },
+    lastExportPlay: 0, lastSeen: Date.now(), created: Date.now(), savedAt: 0
+  };
+}
+let S = defaultState();
+// État volatile (non sauvegardé)
+const G = { speed: 1, combo: 0, lastClickAt: 0, hist: new Float64Array(CLICK.rateWindowS * 1000 / TIME.tickMs), histIdx: 0,
+  disp: { money: 0, followers: 0 }, autosaveIn: SAVE.autosaveSec, running: false, timer: null, lastTick: 0,
+  view: 'map', live: null, lastLive: 0, cmdIdx: 0, tokens: [], rec: null, recBuf: null };
+
+/* === CORE: economy === */
+const lvl = id => S.upgrades[id] || 0;
+function upCost(u, n) { return Math.ceil(u.base * Math.pow(u.growth, n)); }
+function effSum(eff) { let s = 0; for (const u of CLICK_UPGRADES) if (u.eff === eff) s += u.val * lvl(u.id); return s; }
+function effMul(eff) { let m = 1; for (const u of CLICK_UPGRADES) if (u.eff === eff) m *= Math.pow(u.val, lvl(u.id)); return m; }
+function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul'); }
+function critChance() { return clamp(CLICK.critChance + effSum('critChance'), 0, 1); }
+function critMult() { return CLICK.critMult + effSum('critMult'); }
+function comboMaxSteps() { return CLICK.comboMax + effSum('comboMax'); }
+function comboMult() { return 1 + Math.floor(G.combo) * CLICK.comboStep; }
+function incomePerSec() { return 0; /* phase 2 : followers → $ */ }
+function followersPerSec() { return 0; /* phase 2 : machines */ }
+function offlineCapSec() { return TIME.offlineCapH * 3600; }
+function earn(v) { S.money += v; S.totalMoney += v; G.hist[G.histIdx] += v; }
+function moneyRate() { let s = 0; for (const v of G.hist) s += v; return s / CLICK.rateWindowS; }
+function canBuy(u) { return !(u.max && lvl(u.id) >= u.max) && S.money >= upCost(u, lvl(u.id)); }
+function buyUpgrade(id) {
+  const u = CLICK_UPGRADES.find(x => x.id === id);
+  if (!u || !canBuy(u)) { sfx('error'); return false; }
+  S.money -= upCost(u, lvl(u.id));
+  S.upgrades[id] = lvl(id) + 1;
+  sfx('buy'); vib(FX.vibBuy);
+  toast(t('toast_bought', { name: t('up_' + id) }));
+  Save.soon();
+  return true;
+}
+
+/* =====================================================================
+   === SYSTEM: platform (Capacitor / web) ===
+   ===================================================================== */
+const Native = (() => {
+  const C = window.Capacitor;
+  let isNative = false;
+  try { isNative = !!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform()); } catch (e) {}
+  const plugin = name => {
+    if (!isNative) return null;
+    try { return (C.Plugins && C.Plugins[name]) || (C.registerPlugin ? C.registerPlugin(name) : null); } catch (e) { return null; }
+  };
+  const call = async (name, method, arg) => {
+    const p = plugin(name);
+    if (!p || typeof p[method] !== 'function') return undefined;
+    try { return await p[method](arg); } catch (e) { return undefined; }
+  };
+  return { isNative, plugin, call };
+})();
+function vib(ms) {
+  if (!S.settings.vib) return;
+  if (Native.isNative) Native.call('Haptics', 'impact', { style: ms >= FX.vibCrit ? 'MEDIUM' : 'LIGHT' });
+  else try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {}
+}
+let wakeLock = null;
+async function applyKeepAwake() {
+  const on = S.settings.keepAwake;
+  if (Native.isNative && Native.plugin('KeepAwake')) { await Native.call('KeepAwake', on ? 'keepAwake' : 'allowSleep'); return; }
+  try {
+    if (on && navigator.wakeLock && !wakeLock && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { wakeLock = null; }
+}
+function nativeSetup() {
+  if (!Native.isNative) return;
+  Native.call('StatusBar', 'setBackgroundColor', { color: '#050807' });
+  Native.call('StatusBar', 'setStyle', { style: 'DARK' });
+  const app = Native.plugin('App');
+  try {
+    if (app && app.addListener) {
+      app.addListener('backButton', () => {
+        if (Modal.closeTop()) return;
+        if (MORE_VIEWS.some(v => v.id === G.view)) { showView('more'); return; }
+        if (G.view !== 'map') { showView('map'); return; }
+        Save.now();
+        if (typeof app.minimizeApp === 'function') app.minimizeApp(); else app.exitApp();
+      });
+      app.addListener('pause', () => Save.now());
+    }
+  } catch (e) {}
+}
+
+/* === SYSTEM: audio === */
+const Snd = (() => {
+  let ctx = null, master = null;
+  function ensure() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination); } catch (e) { ctx = null; }
+    return ctx;
+  }
+  function play(name) {
+    const vol = S.settings.volume / 100;
+    if (vol <= 0 || !SFX[name]) return;
+    const c = ensure(); if (!c) return;
+    master.gain.value = vol;
+    const t0 = c.currentTime + 0.005;
+    for (const n of SFX[name]) {
+      const o = c.createOscillator(), g = c.createGain(), st = t0 + (n.at || 0);
+      o.type = n.w || 'square'; o.frequency.setValueAtTime(n.f, st);
+      if (n.f2) o.frequency.exponentialRampToValueAtTime(n.f2, st + n.d);
+      g.gain.setValueAtTime(n.g, st); g.gain.exponentialRampToValueAtTime(0.0001, st + n.d);
+      o.connect(g); g.connect(master); o.start(st); o.stop(st + n.d + 0.02);
+    }
+  }
+  return { play, ensure };
+})();
+const sfx = name => { try { Snd.play(name); } catch (e) {} };
+
+/* =====================================================================
+   === SYSTEM: save ===
+   ===================================================================== */
+// Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
+const MIGRATIONS = {
+  0: d => { d.settings = d.settings || {}; return d; }
+};
+const Save = (() => {
+  const store = (() => {
+    try { const k = SAVE.prefix + '__test'; localStorage.setItem(k, '1'); const ok = localStorage.getItem(k) === '1'; localStorage.removeItem(k); return ok; }
+    catch (e) { return false; }
+  })();
+  const get = k => { try { return localStorage.getItem(SAVE.prefix + k); } catch (e) { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(SAVE.prefix + k, v); return true; } catch (e) { return false; } };
+  const del = k => { try { localStorage.removeItem(SAVE.prefix + k); } catch (e) {} };
+  let slot = parseInt(get('slot'), 10); if (!(slot >= 0 && slot < SAVE.slots)) slot = 0;
+  let soonT = null;
+
+  function wrap(data) {
+    const json = JSON.stringify(data);
+    return { game: GAME_ID, version: SAVE_VERSION, app: APP_VERSION, ts: Date.now(), sum: checksum(json), data: JSON.parse(json) };
+  }
+  function unwrap(w) {
+    if (!isObj(w) || w.game !== GAME_ID || !isObj(w.data) || typeof w.version !== 'number') throw new Error('format');
+    if (w.version > SAVE_VERSION) throw new Error('future');
+    if (checksum(JSON.stringify(w.data)) !== w.sum) throw new Error('checksum');
+    let d = w.data, v = w.version;
+    while (v < SAVE_VERSION) { if (!MIGRATIONS[v]) throw new Error('migration'); d = MIGRATIONS[v](d); v++; }
+    return mergeDefaults(defaultState(), d);
+  }
+  function mergeDefaults(def, src) {
+    if (!isObj(src)) return def;
+    for (const k in src) {
+      if (isObj(def[k]) && isObj(src[k])) def[k] = mergeDefaults(def[k], src[k]);
+      else if (src[k] !== undefined) def[k] = src[k];
+    }
+    return def;
+  }
+  function readSlot(n) {
+    for (const key of ['slot' + n, 'slot' + n + '.bak']) {
+      const raw = get(key); if (!raw) continue;
+      try { return unwrap(JSON.parse(raw)); } catch (e) { /* on tente la sauvegarde de secours */ }
+    }
+    return null;
+  }
+  function now() {
+    S.lastSeen = Date.now(); S.savedAt = Date.now();
+    if (!store) return false;
+    const prev = get('slot' + slot);
+    if (prev) set('slot' + slot + '.bak', prev);
+    return set('slot' + slot, JSON.stringify(wrap(S)));
+  }
+  function soon() { clearTimeout(soonT); soonT = setTimeout(now, 400); }
+  function load() { S = readSlot(slot) || defaultState(); return S; }
+  function switchTo(n) { now(); slot = n; set('slot', String(n)); load(); }
+  function slotInfo(n) { if (n === slot) return S; return readSlot(n); }
+  function exportString() { return b64enc(JSON.stringify(wrap(S))); }
+  function parseImport(txt) {
+    txt = (txt || '').trim(); if (!txt) throw new Error('empty');
+    const json = txt[0] === '{' ? txt : b64dec(txt);
+    return unwrap(JSON.parse(json));
+  }
+  function resetSlot() { const keep = { settings: S.settings, admin: S.admin }; S = defaultState(); Object.assign(S, deepClone(keep)); S.flags.welcomed = true; now(); }
+  return { ok: store, get slot() { return slot; }, now, soon, load, switchTo, slotInfo, exportString, parseImport, wrap, unwrap, mergeDefaults, resetSlot, del };
+})();
+
+/* === SYSTEM: export / import === */
+async function shareOrDownload(json) {
+  const name = 'rack-and-root-save-' + new Date().toISOString().slice(0, 10) + '.json';
+  if (Native.isNative && Native.plugin('Filesystem') && Native.plugin('Share')) {
+    const r = await Native.call('Filesystem', 'writeFile', { path: name, data: json, directory: 'CACHE', encoding: 'utf8' });
+    if (r && r.uri) { await Native.call('Share', 'share', { title: 'Rack & Root', url: r.uri, dialogTitle: t('export_title') }); return; }
+  }
+  try {
+    const a = h('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: name });
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  } catch (e) { toast(t('copy_fail')); }
+}
+async function copyText(txt, ta) {
+  try { await navigator.clipboard.writeText(txt); toast(t('copied')); return; } catch (e) {}
+  try { ta.focus(); ta.select(); if (document.execCommand('copy')) { toast(t('copied')); return; } } catch (e) {}
+  toast(t('copy_fail'));
+}
+function openExport() {
+  const code = Save.exportString();
+  const ta = h('textarea', { readonly: true }, code);
+  S.lastExportPlay = S.playTime; Save.soon();
+  Modal.open({ title: t('export_title'), body: [h('p', null, t('export_desc')), ta], buttons: [
+    { label: t('copy'), cls: 'cy', keep: true, onClick: () => copyText(code, ta) },
+    { label: Native.isNative ? t('share') : t('download'), keep: true, onClick: () => shareOrDownload(JSON.stringify(Save.wrap(S), null, 1)) },
+    { label: t('close'), cls: 'sm' }
+  ] });
+}
+function openImport() {
+  const ta = h('textarea', { placeholder: '…' });
+  const file = h('input', { type: 'file', accept: '.json,application/json,text/plain', style: 'display:none' });
+  file.addEventListener('change', () => { const f = file.files && file.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { ta.value = rd.result; }; rd.readAsText(f); });
+  Modal.open({ title: t('import_title'), body: [h('p', null, t('import_desc')), ta, file], buttons: [
+    { label: t('import_file'), cls: 'cy', keep: true, onClick: () => file.click() },
+    { label: t('import'), keep: true, onClick: () => {
+      let st; try { st = Save.parseImport(ta.value); } catch (e) { sfx('error'); toast(t('import_bad')); return; }
+      confirmBox(t('import_confirm'), () => { S = st; S.lastSeen = Date.now(); Save.now(); Modal.closeAll(); applySettings(); renderAll(); toast(t('import_ok')); });
+    } },
+    { label: t('cancel'), cls: 'sm' }
+  ] });
+}
+
+/* =====================================================================
+   === SYSTEM: sha256 ===
+   ===================================================================== */
+const SHA_K = [], SHA_H = [];
+(() => { let n = 2, c = 0; const frac = x => ((x - Math.floor(x)) * 0x100000000) | 0;
+  while (c < 64) { let p = true; for (let f = 2; f * f <= n; f++) if (n % f === 0) { p = false; break; }
+    if (p) { if (c < 8) SHA_H[c] = frac(Math.pow(n, 1 / 2)); SHA_K[c] = frac(Math.pow(n, 1 / 3)); c++; } n++; } })();
+function sha256js(msg) {
+  const bytes = new TextEncoder().encode(msg), l = bytes.length, total = ((l + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(total); buf.set(bytes); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 4, (l * 8) >>> 0); dv.setUint32(total - 8, Math.floor(l * 8 / 0x100000000));
+  const H = SHA_H.slice(), W = new Int32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getInt32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = W[i - 15], b = W[i - 2];
+      W[i] = (W[i - 16] + (rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3)) + W[i - 7] + (rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10))) | 0;
+    }
+    let [a, b, c, d, e, f, g, k] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (k + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + W[i]) | 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      k = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + k) | 0;
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+async function sha256native(str) {
+  if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) return null;
+  try { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(d), x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return null; }
+}
+async function sha256(str) { return (await sha256native(str)) || sha256js(str); }
+
+/* =====================================================================
+   === SYSTEM: admin sequence ===
+   ===================================================================== */
+// Chaque action des Paramètres émet un jeton. Aucun retour visuel ni sonore pendant la saisie.
+function adminToken(tok) {
+  const now = Date.now();
+  G.tokens.push({ tok, at: now });
+  if (G.tokens.length > ADMIN.bufferMax) G.tokens.splice(0, G.tokens.length - ADMIN.bufferMax);
+  if (G.rec) { G.rec.cur.push({ tok, at: now }); renderRecBar(); return; }
+  if (S.admin.unlocked && tok === 'logo:hold') { openAdmin(); return; }
+  const len = S.admin.seqHash ? S.admin.seqLen : ADMIN.seqLen;
+  const target = S.admin.seqHash || ADMIN_SEQ_SHA256;
+  if (G.tokens.length < len) return;
+  const last = G.tokens.slice(-len);
+  if (last[last.length - 1].at - last[0].at > ADMIN.windowMs) return;
+  const str = last.map(x => x.tok).join('|');
+  sha256(str).then(hx => { if (hx === target) { G.tokens = []; unlockAdmin(); } });
+}
+function unlockAdmin() {
+  S.admin.unlocked = true; Save.now();
+  vib(FX.vibCrit); sfx('root');
+  const lines = ['$ sudo -i', '[sudo] password for admin: ********', 'Linux rack 6.12.0-amd64 #1 SMP Debian x86_64', 'root@rack:~# ./admin-panel'];
+  const el = h('div', { id: 'rootshell' }); document.body.append(el);
+  lines.forEach((l, i) => setTimeout(() => { el.textContent += l + '\n'; }, 180 * i));
+  setTimeout(() => { el.remove(); openAdmin(); }, 180 * lines.length + 450);
+}
+
+/* =====================================================================
+   === SYSTEM: game loop ===
+   ===================================================================== */
+function tick(dtReal) {
+  const dt = dtReal * G.speed;
+  G.histIdx = (G.histIdx + 1) % G.hist.length; G.hist[G.histIdx] = 0;
+  S.playTime += dtReal;
+  S.gameTime += dt;
+  const inc = incomePerSec() * dt; if (inc) earn(inc);
+  const fol = followersPerSec() * dt; if (fol) S.followers += fol;
+  checkMonth();
+  if (performance.now() - G.lastClickAt > CLICK.comboGraceMs && G.combo > 0) G.combo = Math.max(0, G.combo - CLICK.comboDropPerSec * dtReal);
+  G.autosaveIn -= dtReal;
+  if (G.autosaveIn <= 0) { G.autosaveIn = SAVE.autosaveSec; Save.now(); }
+  if (!Native.isNative && S.playTime - S.lastExportPlay >= SAVE.exportReminderSec && !Modal.count()) {
+    S.lastExportPlay = S.playTime; exportReminder();
+  }
+}
+function checkMonth() {
+  const m = Math.floor(S.gameTime / MONTH_SEC);
+  while (S.monthIndex < m) { S.monthIndex++; onNewMonth(); }
+}
+function onNewMonth() { /* phase 3 : factures */ toast(t('new_month', { m: gameDate(S.monthIndex * MONTH_SEC, true) })); }
+function applyOffline(sec) {
+  if (sec <= 0) return;
+  const s = Math.min(sec, offlineCapSec());
+  const m0 = S.money, f0 = S.followers;
+  S.gameTime += s;
+  const inc = incomePerSec() * s, fol = followersPerSec() * s;
+  if (inc) { S.money += inc; S.totalMoney += inc; }
+  if (fol) S.followers += fol;
+  checkMonth();
+  if (sec >= TIME.offlineMinSec && (S.money > m0 || S.followers > f0)) {
+    Modal.open({ title: t('offline_title'), body: [h('p', null, t('offline_desc', { t: fmtDur(s) })),
+      h('div', { class: 'kv' }, '💵', h('b', null, '+' + money(S.money - m0))),
+      h('div', { class: 'kv' }, '👥 ' + t('followers'), h('b', null, '+' + fmt(S.followers - f0)))], buttons: [{ label: t('ok') }] });
+  }
+}
+function startLoop() {
+  if (G.running) return;
+  G.running = true; G.lastTick = performance.now();
+  const away = (Date.now() - S.lastSeen) / 1000;
+  if (away > TIME.maxTickDt) applyOffline(away);
+  S.lastSeen = Date.now();
+  G.timer = setInterval(() => {
+    const now = performance.now(); let dt = (now - G.lastTick) / 1000; G.lastTick = now;
+    if (dt > TIME.maxTickDt) { applyOffline(dt); dt = TIME.tickMs / 1000; }
+    tick(dt);
+  }, TIME.tickMs);
+}
+function stopLoop() { if (!G.running) return; G.running = false; clearInterval(G.timer); Save.now(); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopLoop(); else { startLoop(); applyKeepAwake(); }
+});
+window.addEventListener('pagehide', () => Save.now());
+
+/* =====================================================================
+   === UI: helpers (toast, modal, fx) ===
+   ===================================================================== */
+function toast(msg) {
+  const box = $('#toasts'); if (!box) return;
+  while (box.childElementCount > 2) box.firstChild.remove();
+  const e = h('div', { class: 'toast' }, msg); box.append(e);
+  setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 320); }, 2600);
+}
+const Modal = (() => {
+  const stack = [];
+  function open({ title, body, buttons, cls, locked }) {
+    const root = $('#modals');
+    const m = h('div', { class: 'modal ' + (cls || '') });
+    if (title) m.append(h('h3', null, title));
+    m.append(...[].concat(body || []));
+    if (buttons && buttons.length) m.append(h('div', { class: 'btns' }, buttons.map(b => h('button', { class: 'btn ' + (b.cls || ''),
+      onclick: () => { if (!b.keep) close(rec); b.onClick && b.onClick(); } }, b.label))));
+    const bg = h('div', { class: 'modal-bg' }, m);
+    bg.addEventListener('click', e => { if (e.target === bg && !locked) close(rec); });
+    const rec = { bg, locked }; stack.push(rec); root.append(bg);
+    return rec;
+  }
+  function close(rec) { const i = stack.indexOf(rec); if (i < 0) return; stack.splice(i, 1); rec.bg.remove(); }
+  function closeTop() { const r = stack[stack.length - 1]; if (!r) return false; if (r.locked) return true; close(r); return true; }
+  function closeAll() { while (stack.length) close(stack[stack.length - 1]); }
+  return { open, close, closeTop, closeAll, count: () => stack.length };
+})();
+function confirmBox(msg, yes, danger) {
+  Modal.open({ body: h('p', null, msg), buttons: [{ label: t('confirm'), cls: danger ? 'red' : '', onClick: yes }, { label: t('cancel'), cls: 'cy' }] });
+}
+function floatText(x, y, text, cls) {
+  const fx = $('#fx'); while (fx.childElementCount > FX.floatMax) fx.firstChild.remove();
+  const e = h('div', { class: 'float ' + (cls || ''), style: `left:${x}px;top:${y}px;--dx:${(Math.random() * 60 - 30) | 0}px` }, text);
+  e.addEventListener('animationend', () => e.remove()); fx.append(e);
+}
+function particles(x, y, n, colors) {
+  const fx = $('#fx');
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 70;
+    const p = h('i', { class: 'pt', style: `left:${x}px;top:${y}px;background:${colors[i % colors.length]};--tx:${Math.cos(a) * d | 0}px;--ty:${Math.sin(a) * d | 0}px` });
+    p.addEventListener('animationend', () => p.remove()); fx.append(p);
+  }
+}
+function shake() { const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); setTimeout(() => a.classList.remove('shake'), FX.shakeMs); }
+function exportReminder() {
+  Modal.open({ title: t('remind_title'), body: h('p', null, t('remind_desc')), buttons: [{ label: t('export'), onClick: openExport }, { label: t('later'), cls: 'cy' }] });
+}
+
+/* =====================================================================
+   === UI: hud ===
+   ===================================================================== */
+function gameDate(sec, monthOnly) {
+  const day = Math.floor(sec / TIME.daySec), months = t('months').split(',');
+  const mi = Math.floor(day / TIME.monthDays), y = TIME.startYear + Math.floor(mi / TIME.yearMonths);
+  const m = months[mi % TIME.yearMonths];
+  return monthOnly ? m + ' ' + y : t('date_fmt', { d: day % TIME.monthDays + 1, m, y });
+}
+function renderHud() {
+  $('#hud').replaceChildren(
+    h('div', { class: 'hud-row' },
+      h('div', { class: 'hud-res' }, h('b', { id: 'h-money' }), h('small', { id: 'h-mrate' })),
+      h('div', { class: 'hud-res f' }, h('span', null, '👥'), h('b', { id: 'h-fol' }), h('small', { id: 'h-frate' }))),
+    h('div', { class: 'hud-row hud-sub' },
+      h('span', { id: 'h-date' }), h('span', { id: 'h-bill' }),
+      h('span', { class: 'threat', id: 'h-threat' })));
+}
+function updateHud(dt) {
+  const k = Math.min(1, dt * FX.counterLerp);
+  for (const key of ['money', 'followers']) {
+    const target = S[key]; let d = G.disp[key];
+    d += (target - d) * k; if (Math.abs(target - d) < Math.max(0.5, Math.abs(target) * 1e-4)) d = target;
+    G.disp[key] = d;
+  }
+  setText($('#h-money'), money(G.disp.money));
+  setText($('#h-mrate'), '+' + t('per_sec', { v: fmt(moneyRate() + incomePerSec()) }));
+  setText($('#h-fol'), fmt(G.disp.followers));
+  setText($('#h-frate'), '+' + t('per_sec', { v: fmt(followersPerSec()) }));
+  setText($('#h-date'), '📅 ' + gameDate(S.gameTime));
+  setText($('#h-bill'), t('hud_bill', { v: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) }));
+  setText($('#h-threat'), '🛡 ' + t('hud_threat') + ' : ' + t('threat_low'));
+}
+
+/* =====================================================================
+   === UI: nav ===
+   ===================================================================== */
+function renderNav() {
+  const parent = MORE_VIEWS.some(v => v.id === G.view) ? 'more' : G.view;
+  $('#nav').replaceChildren(...TABS.map(tb => h('button', { class: tb.id === parent ? 'on' : '', 'aria-label': t(tb.key),
+    onclick: () => { sfx('blip'); showView(tb.id); } }, h('span', { class: 'ic' }, tb.icon), h('span', null, t(tb.key)))));
+}
+function showView(id) {
+  G.view = id; G.live = null;
+  const v = $('#view'); v.replaceChildren(VIEWS[id] ? VIEWS[id]() : VIEWS.map()); v.scrollTop = 0;
+  renderNav();
+}
+function renderAll() { document.documentElement.lang = lang(); renderHud(); showView(G.view); }
+
+/* =====================================================================
+   === UI: map / tap ===
+   ===================================================================== */
+function mapSvg() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = (tag, a, ...k) => { const e = document.createElementNS(NS, tag); for (const n in a) e.setAttribute(n, a[n]); e.append(...k); return e; };
+  const svg = s('svg', { viewBox: '0 0 360 170', role: 'img' });
+  const g = s('g', {});
+  for (let x = 0; x <= 360; x += 60) g.append(s('rect', { x: x - 5, y: 0, width: 10, height: 170, fill: '#0b1f17' }));
+  for (let y = 25; y <= 170; y += 60) g.append(s('rect', { x: 0, y: y - 5, width: 360, height: 10, fill: '#0b1f17' }));
+  for (let x = 0; x < 360; x += 60) for (let y = -35; y < 170; y += 60) {
+    const seed = (x * 7 + y * 13) % 5;
+    for (let i = 0; i < 2 + seed % 2; i++) g.append(s('rect', { x: x + 10 + i * 15, y: y + 40 + (i % 2) * 8, width: 11, height: 9 + seed, rx: 1.5, fill: '#10291f', stroke: '#17402f', 'stroke-width': .6 }));
+  }
+  svg.append(g);
+  const pin = s('g', { class: 'pin', transform: 'translate(180 88)' },
+    s('circle', { class: 'pulse', r: 14, fill: 'none', stroke: '#39ff88', 'stroke-width': 2 }),
+    s('circle', { r: 13, fill: '#0b1612', stroke: '#39ff88', 'stroke-width': 2 }),
+    s('text', { 'text-anchor': 'middle', y: 5, 'font-size': 14 }, '🏠'),
+    s('text', { 'text-anchor': 'middle', y: 30, 'font-size': 10, fill: '#c9ffe1', 'font-family': 'monospace' }, t('map_home')));
+  pin.addEventListener('click', () => { sfx('blip'); toast(t('map_pin_hint')); });
+  svg.append(pin);
+  return svg;
+}
+function onTap(e) {
+  e.preventDefault();
+  Snd.ensure();
+  const btn = e.currentTarget, now = performance.now();
+  if (now - G.lastClickAt <= CLICK.comboWindowMs) G.combo = Math.min(Math.floor(G.combo) + 1, comboMaxSteps());
+  G.lastClickAt = now;
+  S.bestCombo = Math.max(S.bestCombo, Math.floor(G.combo));
+  const crit = Math.random() < critChance();
+  const v = clickValue() * comboMult() * (crit ? critMult() : 1);
+  earn(v); S.clicks++;
+  const x = e.clientX || (btn.getBoundingClientRect().left + btn.offsetWidth / 2), y = e.clientY || btn.getBoundingClientRect().top;
+  if (crit) {
+    S.crits++;
+    floatText(x, y - 10, t('crit_word') + ' +' + money(v), 'crit');
+    particles(x, y, FX.critParticles, ['#ffd447', '#ff3df0', '#22e6ff']);
+    shake(); sfx('crit'); vib(FX.vibCrit);
+    btn.classList.remove('critflash'); void btn.offsetWidth; btn.classList.add('critflash');
+  } else {
+    floatText(x, y - 10, '+' + money(v));
+    particles(x, y, FX.particles, ['#39ff88', '#22e6ff']);
+    sfx('click'); vib(FX.vibTap);
+  }
+  btn.classList.add('down'); setTimeout(() => btn.classList.remove('down'), 70);
+  G.cmdIdx = (G.cmdIdx + 1) % TERM_CMDS.length;
+  setText($('#tap-cmd-txt', btn), TERM_CMDS[G.cmdIdx]);
+  const leds = btn.querySelectorAll('.tap-leds i'); leds.forEach((l, i) => l.classList.toggle('on', Math.random() < .5 || i === S.clicks % 3));
+}
+const VIEWS = {};
+VIEWS.map = () => {
+  const tap = h('button', { class: 'tap', 'aria-label': t('tap_hint'), onpointerdown: onTap, oncontextmenu: e => e.preventDefault() },
+    h('div', { class: 'tap-screen' },
+      h('div', { class: 'tap-cmd' }, h('b', null, 'root@homelab'), ':~$ ', h('span', { id: 'tap-cmd-txt' }, TERM_CMDS[G.cmdIdx])),
+      h('div', { class: 'tap-big' }, '$', h('span', { class: 'cursor' }, '_')),
+      h('div', { class: 'tap-foot' }, h('span', { id: 'tap-val' }), h('span', { id: 'tap-crit' }))),
+    h('div', { class: 'tap-leds' }, h('i'), h('i'), h('i')));
+  const comboBar = h('i'), comboTxt = h('b');
+  const el = h('div', null,
+    h('div', { class: 'map-wrap' }, mapSvg(), h('div', { class: 'map-label' }, '◉ ' + t('map_level_0'))),
+    h('div', { class: 'tap-zone' }, tap,
+      h('div', { class: 'combo' }, h('div', { class: 'combo-txt' }, h('span', null, t('combo')), comboTxt), h('div', { class: 'bar' }, comboBar)),
+      h('div', { class: 'tap-info dim' }, t('tap_hint'))));
+  G.live = () => {
+    setText($('#tap-val'), t('per_click', { v: money(clickValue() * comboMult()) }));
+    setText($('#tap-crit'), t('crit_chance', { v: Math.round(critChance() * 100) }));
+    comboBar.style.width = (Math.floor(G.combo) / comboMaxSteps() * 100) + '%';
+    setText(comboTxt, '×' + comboMult().toFixed(2));
+  };
+  return el;
+};
+
+/* =====================================================================
+   === UI: shop ===
+   ===================================================================== */
+function effText(u) { return t('eff_' + u.eff, { v: u.eff === 'critChance' ? Math.round(u.val * 100) : fmt(u.val) }); }
+VIEWS.shop = () => {
+  const rows = [];
+  const list = CLICK_UPGRADES.map(u => {
+    const btn = h('button', { class: 'btn sm', onclick: () => { if (buyUpgrade(u.id)) showView('shop'); } });
+    const bar = h('i'), miss = h('div', { class: 'up-desc' }), lv = h('span', { class: 'lvl' });
+    rows.push({ u, btn, bar, miss, lv });
+    return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, u.icon),
+      h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('up_' + u.id), lv), h('div', { class: 'up-desc' }, effText(u)), miss),
+      btn), h('div', { class: 'bar' }, bar));
+  });
+  const soon = (key, phase) => h('div', { class: 'card soon dim' }, h('div', null, '🔒 ' + t(key)), h('div', null, t('soon_phase', { n: phase })));
+  G.live = () => {
+    for (const r of rows) {
+      const L = lvl(r.u.id), maxed = r.u.max && L >= r.u.max, c = upCost(r.u, L);
+      setText(r.lv, r.u.max === 1 ? '' : t('level', { v: L }));
+      setText(r.btn, maxed ? t('maxed') : money(c)); r.btn.disabled = maxed || S.money < c;
+      r.bar.style.width = (maxed ? 100 : clamp(S.money / c * 100, 0, 100)) + '%';
+      setText(r.miss, maxed || S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+    }
+  };
+  return h('div', null, h('div', { class: 'h2' }, '⌨️ ' + t('shop_click')), list,
+    h('div', { class: 'h2' }, '🖥️ ' + t('shop_machines')), soon('shop_machines', 2),
+    h('div', { class: 'h2' }, '📈 ' + t('shop_monet')), soon('shop_monet', 2),
+    h('div', { class: 'h2' }, '🏢 ' + t('shop_places')), soon('shop_places', 3));
+};
+
+/* === UI: placeholders & more === */
+function soonView(id) {
+  const d = SOON[id];
+  return () => h('div', null, MORE_VIEWS.some(v => v.id === id) ? backBtn() : null,
+    h('div', { class: 'card soon' }, h('div', { class: 'big' }, d.icon), h('h3', { class: 'green' }, t('soon_title')),
+      h('p', null, t(d.key)), h('p', { class: 'dim' }, t('soon_phase', { n: d.phase }))));
+}
+for (const id in SOON) VIEWS[id] = soonView(id);
+function backBtn() { return h('button', { class: 'back', onclick: () => showView('more') }, '← ' + t('tab_more')); }
+VIEWS.more = () => h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', onclick: () => { sfx('blip'); showView(v.id); } },
+  h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.phase ? h('small', { class: 'dim' }, '🔒') : null)));
+VIEWS.stats = () => {
+  const box = h('div', { class: 'card' });
+  G.live = () => box.replaceChildren(...[
+    ['st_money', money(S.money)], ['st_total', money(S.totalMoney)], ['st_clicks', fmt(S.clicks)], ['st_crits', fmt(S.crits)],
+    ['st_combo', '×' + (1 + S.bestCombo * CLICK.comboStep).toFixed(2)], ['st_play', fmtDur(S.playTime)], ['st_date', gameDate(S.gameTime)]
+  ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
+  G.live();
+  return h('div', null, backBtn(), h('div', { class: 'h2' }, '📊 ' + t('view_stats')), box);
+};
+
+/* =====================================================================
+   === UI: settings ===
+   ===================================================================== */
+function logoSvg() {
+  const w = h('div');
+  w.innerHTML = '<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="6" y="6" width="84" height="84" rx="18" fill="#08140f" stroke="#39ff88" stroke-width="3"/>' +
+    '<rect x="20" y="22" width="56" height="12" rx="3" fill="#0f2a1f" stroke="#22e6ff" stroke-width="1.5"/><rect x="20" y="40" width="56" height="12" rx="3" fill="#0f2a1f" stroke="#22e6ff" stroke-width="1.5"/>' +
+    '<circle cx="68" cy="28" r="2.5" fill="#39ff88"/><circle cx="68" cy="46" r="2.5" fill="#ffd447"/>' +
+    '<text x="48" y="80" text-anchor="middle" font-family="monospace" font-weight="800" font-size="20" fill="#39ff88">#_</text></svg>';
+  return w.firstChild;
+}
+function applySettings() {
+  document.body.classList.toggle('hc', !!S.settings.contrast);
+  document.documentElement.lang = lang();
+  applyKeepAwake();
+}
+function seg(options, current, onPick) {
+  return h('div', { class: 'seg' }, options.map(([val, label]) => h('button', { class: val === current ? 'on' : '', onclick: () => onPick(val) }, label)));
+}
+function sw(on, onToggle, label) { return h('button', { class: 'sw' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': label, onclick: onToggle }); }
+VIEWS.settings = () => {
+  const st = S.settings;
+  const rerender = () => { const y = $('#view').scrollTop; showView('settings'); $('#view').scrollTop = y; };
+  // logo : appui long 3 s
+  const logo = h('div', { class: 'logo-box', oncontextmenu: e => e.preventDefault() }, logoSvg(), h('div', { class: 'logo-name' }, 'RACK & ROOT'));
+  let holdT = null;
+  const endHold = () => { clearTimeout(holdT); holdT = null; };
+  logo.addEventListener('pointerdown', () => { endHold(); holdT = setTimeout(() => { holdT = null; adminToken('logo:hold'); }, ADMIN.holdMs); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => logo.addEventListener(ev, endHold));
+  // volume
+  const volVal = h('b', null, String(st.volume));
+  const range = h('input', { type: 'range', min: 0, max: 100, step: 1, value: st.volume, 'aria-label': t('set_volume') });
+  range.addEventListener('input', () => { st.volume = +range.value; setText(volVal, String(st.volume)); });
+  range.addEventListener('change', () => { st.volume = +range.value; Save.soon(); adminToken('vol:' + st.volume); sfx('blip'); });
+  const x = fn => () => { adminToken('x'); fn(); };
+  const saveAgo = h('div', { class: 'dim', style: 'font-size:12px; margin-top:6px' });
+  G.live = () => setText(saveAgo, t('saved_ago', { v: S.savedAt ? fmtDur((Date.now() - S.savedAt) / 1000) : t('never') }));
+  const slots = [];
+  for (let n = 0; n < SAVE.slots; n++) {
+    const info = Save.slotInfo(n), active = n === Save.slot;
+    slots.push(h('div', { class: 'slot' }, h('div', { class: 'grow' }, h('b', null, t('slot', { n: n + 1 })),
+      h('div', { class: 'dim', style: 'font-size:12px' }, active ? t('slot_active') + ' · ' + money(S.money) + ' · ' + fmtDur(S.playTime)
+        : info ? money(info.money) + ' · ' + fmtDur(info.playTime) : t('slot_empty'))),
+      active ? null : h('button', { class: 'btn sm cy', onclick: x(() => { Save.switchTo(n); applySettings(); G.view = 'settings'; renderAll(); toast(t('slot_loaded', { n: n + 1 })); }) },
+        info ? t('slot_load') : t('slot_new'))));
+  }
+  return h('div', null, backBtn(), logo,
+    Save.ok ? null : h('div', { class: 'card warn' }, t('storage_ko')),
+    h('div', { class: 'h2' }, t('set_display')),
+    h('div', { class: 'card' },
+      h('div', { class: 'set-row' }, h('span', null, '🌐 ' + t('set_lang')), seg([['fr', 'FR'], ['en', 'EN']], lang(), v => {
+        if (v === lang()) return; st.lang = v; Save.soon(); adminToken('lang'); applySettings(); renderAll(); })),
+      h('div', { class: 'set-row col' }, h('span', null, '🔢 ' + t('set_notation')), seg([['short', t('not_short')], ['sci', t('not_sci')]], st.notation, v => {
+        if (v === st.notation) return; st.notation = v; Save.soon(); adminToken('fmt:' + v); rerender(); })),
+      h('div', { class: 'set-row' }, h('span', null, '🌞 ' + t('set_contrast')), sw(st.contrast, x(() => { st.contrast = !st.contrast; Save.soon(); applySettings(); rerender(); }), t('set_contrast'))),
+      h('div', { class: 'set-row' }, h('span', null, '💡 ' + t('set_awake')), sw(st.keepAwake, x(() => { st.keepAwake = !st.keepAwake; Save.soon(); applySettings(); rerender(); }), t('set_awake')))),
+    h('div', { class: 'h2' }, t('set_sound')),
+    h('div', { class: 'card' },
+      h('div', { class: 'set-row' }, h('div', { class: 'vol' }, h('span', null, '🔊'), range, volVal)),
+      h('div', { class: 'set-row' }, h('span', null, '📳 ' + t('set_vib')), sw(st.vib, () => { st.vib = !st.vib; Save.soon(); adminToken('vib'); if (st.vib) vib(FX.vibBuy); rerender(); }, t('set_vib')))),
+    h('div', { class: 'h2' }, t('set_save')),
+    h('div', { class: 'card' }, slots,
+      h('div', { class: 'btns', style: 'margin-top:10px' },
+        h('button', { class: 'btn cy', onclick: x(openExport) }, '⬆ ' + t('export')),
+        h('button', { class: 'btn cy', onclick: x(openImport) }, '⬇ ' + t('import')),
+        h('button', { class: 'btn red', onclick: x(() => confirmBox(t('reset_q1'), () => confirmBox(t('reset_q2'), () => {
+          Save.resetSlot(); G.disp.money = 0; G.disp.followers = 0; renderAll(); toast(t('reset_done')); }, true), true)) }, '🗑 ' + t('reset'))),
+      saveAgo),
+    h('div', { class: 'h2' }, t('set_misc')),
+    h('div', { class: 'card' }, h('button', { class: 'btn sm', onclick: x(showWelcome) }, '🎓 ' + t('set_intro'))),
+    h('button', { class: 'ver', onclick: () => adminToken('ver') }, t('version', { v: APP_VERSION }) + ' · ' + (Native.isNative ? 'APK' : 'web')));
+};
+
+/* =====================================================================
+   === UI: admin ===
+   ===================================================================== */
+function openAdmin() {
+  if (!S.admin.unlocked) return;
+  Modal.closeAll();
+  const results = h('div');
+  const internals = h('div');
+  const fillInternals = async () => internals.replaceChildren(...[
+    ['int_click', money(clickValue())], ['int_crit', Math.round(critChance() * 100) + ' %'], ['int_critmult', '×' + critMult()],
+    ['int_combo', comboMaxSteps()], ['int_speed', '×' + G.speed], ['int_platform', t(Native.isNative ? 'plat_native' : 'plat_web')],
+    ['int_storage', t(Save.ok ? 'yes' : 'no')], ['int_crypto', t((await sha256native('')) ? 'yes' : 'no')]
+  ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, String(v)))));
+  fillInternals();
+  const cheat = (label, fn) => h('button', { class: 'btn sm gold', onclick: () => { fn(); sfx('buy'); fillInternals(); } }, label);
+  const speedSeg = () => seg(ADMIN.speeds.map(s => [s, '×' + s]), G.speed, v => { G.speed = v; speedBox.replaceChildren(speedSeg()); fillInternals(); });
+  const speedBox = h('div', null, speedSeg());
+  Modal.open({ cls: 'admin', title: t('adm_title'), body: [
+    h('button', { class: 'btn', style: 'width:100%', onclick: async () => renderTests(results, await runSelfTest()) }, '🧪 ' + t('adm_selftest')), results,
+    h('div', { class: 'h2' }, t('adm_cheats')),
+    h('div', { class: 'btns' }, ADMIN.cheatMoney.map(v => cheat('+' + money(v), () => earn(v))),
+      cheat('+' + fmt(ADMIN.cheatFollowers) + ' 👥', () => { S.followers += ADMIN.cheatFollowers; }),
+      cheat('+' + ADMIN.cheatTI + ' TI', () => { S.ti += ADMIN.cheatTI; }),
+      cheat('⏭ ' + t('adm_month'), () => { S.gameTime += MONTH_SEC; checkMonth(); })),
+    h('div', { class: 'h2' }, t('adm_speed')), speedBox,
+    h('div', { class: 'h2' }, t('adm_internal')), internals,
+    h('div', { class: 'h2' }, t('adm_seq')),
+    h('p', { class: 'dim' }, S.admin.seqHash ? t('adm_seq_custom', { n: S.admin.seqLen }) : t('adm_seq_def')),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn sm cy', onclick: startRecording }, '⏺ ' + t('adm_rec')),
+      S.admin.seqHash ? h('button', { class: 'btn sm cy', onclick: () => { S.admin.seqHash = null; S.admin.seqLen = 0; Save.now(); toast(t('adm_seq_restored')); Modal.closeAll(); } }, t('adm_seq_default')) : null,
+      h('button', { class: 'btn sm red', onclick: () => { S.admin.unlocked = false; Save.now(); Modal.closeAll(); toast(t('adm_locked')); } }, '🔒 ' + t('adm_lock'))),
+    h('p', { class: 'dim', style: 'margin-top:12px; font-size:12px' }, t('adm_more'))
+  ], buttons: [{ label: t('close'), cls: 'cy' }] });
+}
+function startRecording() {
+  Modal.closeAll();
+  G.rec = { stage: 1, first: null, cur: [] };
+  if (G.view !== 'settings') showView('settings');
+  renderRecBar();
+}
+function renderRecBar() {
+  let bar = $('#recbar');
+  if (!G.rec) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = h('div', { id: 'recbar' }); document.body.append(bar); }
+  bar.replaceChildren(h('span', { class: 'dot' }), h('div', { class: 'grow' }, h('div', null, t(G.rec.stage === 1 ? 'rec_step1' : 'rec_step2')),
+    h('b', { class: 'cyan' }, t('rec_count', { n: G.rec.cur.length }))),
+    h('button', { class: 'btn sm', onclick: finishRecording }, t('rec_finish')),
+    h('button', { class: 'btn sm red', onclick: () => { G.rec = null; renderRecBar(); } }, '✕'));
+}
+async function finishRecording() {
+  const r = G.rec, seq = r.cur;
+  const okLen = seq.length >= ADMIN.recMin && seq.length <= ADMIN.recMax && seq[seq.length - 1].at - seq[0].at <= ADMIN.windowMs;
+  if (!okLen) { sfx('error'); toast(t('rec_badlen', { a: ADMIN.recMin, b: ADMIN.recMax })); r.cur = []; renderRecBar(); return; }
+  const str = seq.map(x => x.tok).join('|');
+  if (r.stage === 1) { r.first = str; r.stage = 2; r.cur = []; renderRecBar(); return; }
+  if (str !== r.first) { sfx('error'); toast(t('rec_mismatch')); G.rec = { stage: 1, first: null, cur: [] }; renderRecBar(); return; }
+  S.admin.seqHash = await sha256(str); S.admin.seqLen = seq.length; Save.now();
+  G.rec = null; G.tokens = []; renderRecBar(); sfx('root'); toast(t('rec_done'));
+}
+
+/* =====================================================================
+   === SYSTEM: selftest ===
+   ===================================================================== */
+async function runSelfTest() {
+  const out = [];
+  const test = async (key, fn) => { let ok = false, info = ''; try { const r = await fn(); ok = r === true || (r && r.ok); info = r && r.info || ''; } catch (e) { info = String(e && e.message || e); } out.push({ key, ok, info }); };
+  await test('test_i18n', () => {
+    const fr = Object.keys(I18N.fr), en = Object.keys(I18N.en);
+    const miss = fr.filter(k => !(k in I18N.en)).map(k => 'en:' + k).concat(en.filter(k => !(k in I18N.fr)).map(k => 'fr:' + k));
+    const empty = fr.filter(k => !I18N.fr[k] || !I18N.en[k]);
+    // rendu « à blanc » de toutes les vues dans les deux langues pour détecter les clés utilisées mais absentes
+    const saveLang = S.settings.lang, saveView = G.view, saveLive = G.live;
+    for (const L of ['fr', 'en']) { S.settings.lang = L; for (const id in VIEWS) { G.view = id; try { VIEWS[id](); G.live && G.live(); } catch (e) { miss.push('render:' + id); } }
+      ['offline_title', 'offline_desc', 'remind_title', 'remind_desc', 'welcome_title', 'welcome_desc', 'welcome_go'].forEach(k => t(k)); }
+    S.settings.lang = saveLang; G.view = saveView; G.live = saveLive; showView(saveView);
+    const all = miss.concat(empty, [...I18N_MISSING]);
+    return { ok: all.length === 0, info: all.length ? all.slice(0, 6).join(', ') : fr.length + ' clés' };
+  });
+  await test('test_save', () => {
+    const str = Save.exportString(), back = Save.parseImport(str);
+    const a = JSON.stringify(S), b = JSON.stringify(back);
+    const json = JSON.stringify(Save.wrap(S)); const back2 = Save.parseImport(json);
+    return { ok: a === b && JSON.stringify(back2) === a, info: (str.length / 1024).toFixed(1) + ' Ko' };
+  });
+  await test('test_migrate', () => {
+    const old = { money: 42, upgrades: { kb: 3 } };
+    const w = { game: GAME_ID, version: 0, data: old, sum: checksum(JSON.stringify(old)) };
+    const st = Save.unwrap(w);
+    let corrupted = false; try { Save.unwrap(Object.assign({}, w, { sum: 'bad' })); } catch (e) { corrupted = true; }
+    return st.money === 42 && st.upgrades.kb === 3 && st.settings.volume === defaultState().settings.volume && corrupted;
+  });
+  await test('test_cost', () => {
+    for (const u of CLICK_UPGRADES) { const n = u.max || 60; for (let i = 0; i + 1 < n; i++) if (!(upCost(u, i + 1) > upCost(u, i))) return { ok: false, info: u.id + '@' + i }; }
+    return true;
+  });
+  await test('test_sha', async () => {
+    const ref = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+    const js = sha256js('abc'), nat = await sha256native('abc'), big = 'x'.repeat(1000);
+    const ok = js === ref && (nat === null || nat === ref) && (nat === null || (await sha256native(big)) === sha256js(big));
+    return { ok, info: nat === null ? 'JS seul' : 'JS + natif' };
+  });
+  await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
+  await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
+    fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5');
+  await test('test_storage', () => ({ ok: Save.ok, info: Save.ok ? '' : 'localStorage KO → export' }));
+  return out;
+}
+function renderTests(box, res) {
+  const fails = res.filter(r => !r.ok).length;
+  box.replaceChildren(...res.map(r => h('div', { class: 'test-line' }, (r.ok ? '✅ ' : '❌ ') + t(r.key), r.info ? h('span', { class: 'dim' }, ' — ' + r.info) : null)),
+    h('div', { class: 'test-line ' + (fails ? 'red' : 'green') }, h('b', null, fails ? t('test_fail', { n: fails }) : t('test_all_ok'))));
+}
+
+/* =====================================================================
+   === UI: welcome ===
+   ===================================================================== */
+function showWelcome() {
+  Modal.open({ title: '🖥️ ' + t('welcome_title'), body: h('p', null, t('welcome_desc')),
+    buttons: [{ label: '▶ ' + t('welcome_go'), onClick: () => { S.flags.welcomed = true; Save.soon(); showView('map'); } }] });
+}
+
+/* =====================================================================
+   === BOOT ===
+   ===================================================================== */
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  updateHud(dt);
+  if (G.live && now - G.lastLive > 100) { G.lastLive = now; try { G.live(); } catch (e) { G.live = null; } }
+  requestAnimationFrame(frame);
+}
+function boot() {
+  Save.load();
+  if (!S.settings.lang) S.settings.lang = detectLang();
+  G.disp.money = S.money; G.disp.followers = S.followers;
+  applySettings();
+  renderAll();
+  nativeSetup();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') Modal.closeTop(); });
+  startLoop();
+  requestAnimationFrame(frame);
+  if (!S.flags.welcomed) showWelcome();
+  if (!Save.ok) setTimeout(() => toast(t('storage_ko')), 800);
+}
+boot();
+</script>
+</body>
+</html>

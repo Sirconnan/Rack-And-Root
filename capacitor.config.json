@@ -1,0 +1,17 @@
+{
+  "appId": "fr.mmariet.rackandroot",
+  "appName": "Rack & Root",
+  "webDir": "www",
+  "backgroundColor": "#050807",
+  "android": {
+    "backgroundColor": "#050807",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "backgroundColor": "#050807",
+      "style": "DARK",
+      "overlaysWebView": false
+    }
+  }
+}

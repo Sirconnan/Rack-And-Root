@@ -1,0 +1,12 @@
+# Rack & Root — projet Android (Capacitor 8)
+
+Idle game cybersécurité (Debian / Proxmox). Le jeu entier est `www/index.html` : un seul fichier, aussi jouable dans un navigateur.
+
+- **Jouer sans installer** : `docs/JOUER_DANS_LE_NAVIGATEUR.md`
+- **APK sans commande (GitHub Actions)** : `docs/BUILD_APK_SANS_COMMANDE.md` ← méthode principale
+- **APK sur PC Linux** : `docs/BUILD_APK_EN_LOCAL.md`
+- **Mettre à jour le jeu** : `docs/METTRE_A_JOUR.md`
+
+Le dossier `android/` n'est pas versionné : le workflow `.github/workflows/build-apk.yml` le génère, applique portrait, version et signature (`scripts/patch-android.mjs`), et produit l'APK.
+`keystore/debug.keystore.b64` est une clé **debug** stable : elle permet d'installer chaque nouvelle version par-dessus l'ancienne. Ne la supprime pas.
+App ID : `fr.mmariet.rackandroot` (ne pas changer, sinon la sauvegarde ne suit pas).
