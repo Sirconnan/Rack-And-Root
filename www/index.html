@@ -35,7 +35,7 @@
  - D8  Jetons de la combinaison : un changement de notation ou de langue
        n'émet un jeton que si la valeur change vraiment (taper sur l'option
        déjà active ne fait rien). Le curseur de volume émet au relâchement.
- - D9  Séquence personnalisée : on stocke son hash ET sa longueur (8 à 16),
+ - D9  Séquence personnalisée : on stocke son hash ET sa longueur (4 à 16),
        et on compare les N derniers jetons.
  - D10 La vitesse admin (×1…×100) n'est pas sauvegardée : retour à ×1 au
        rechargement, pour éviter de rester bloqué en accéléré.
@@ -108,8 +108,48 @@
        facture tombe au bon moment.
  - D32 Salaires, maintenance (phase 5), audits (phase 6), onduleurs et groupe
        électrogène (phase 7) apparaissent déjà, verrouillés, dans Consommations.
- - D22 La « saveur Debian » (dist-upgrade) arrive avec la sécurité en phase 4 ;
-       les machines affichent pour l'instant Debian 12 « bookworm ».
+ CORRECTIFS (retour joueur après la phase 3)
+ - Le texte « null » qui s'affichait sous la carte est supprimé.
+ - Barres d'achat : elles montrent la progression tant qu'on ne peut PAS payer,
+   puis disparaissent et le bouton s'illumine (avant, une barre pleine donnait
+   l'impression que l'objet, par ex. la salle louée, était déjà possédé).
+ - Combinaison admin simplifiée (5 gestes, en moins de 60 s, rien d'autre
+   entre deux gestes). Toujours stockée uniquement sous forme de hash.
+ DECISIONS (phase 4)
+ - D33 Ère des attaques = plus gros lieu possédé : maison → ère 1, salle → 2,
+       local / micro-DC → 3, Tier III / campus → 4. Aucune attaque tant qu'aucune
+       machine n'est installée. Pas d'attaque pendant l'absence (hors ligne).
+ - D34 Chaque attaque vise une machine (de préférence une machine touchée par
+       une CVE exploitée). Réussite = chance de base selon la gravité
+       × (1 − défense du vecteur) × facteur CVE. Partielle = arrêt court.
+       Réussie = perte de $, de followers et de réputation + arrêt de la machine ;
+       ransomware = tout le lieu chiffré 3 jours (les sauvegardes, phase 5,
+       réduiront ces dégâts).
+ - D35 Défenses : produit des réductions (1 − Π(1 − d)), plafonné à 97 %.
+       Pare-feu : 4 emplacements à 5 niveaux. Supervision = détection
+       (réduit dégâts et durées d'arrêt). Le SOC 24/7 a un abonnement mensuel
+       (nouveau poste « Sécurité » des factures).
+ - D36 Réputation 0–100 (départ 50) : multiplie le revenu par follower de ×0,8 à
+       ×1,2 ; baisse à chaque attaque réussie, remonte de 0,5 par jour.
+ - D37 Threat Intel : gagnée à chaque attaque bloquée, dépensée dans l'arbre de
+       recherche (13 nœuds, prérequis affichés).
+ - D38 CVE : une tous les ~5 jours en jeu, 85 % sur nos paquets. Cycle :
+       publiée → PoC (2–5 j) → exploitée (2–6 j de plus). 6 % de 0-day (pas de
+       correctif pendant 3–8 j, mitigation seulement). Sans debsecan, il faut
+       lancer une analyse (1 jour) avant de savoir quelles machines sont
+       touchées et de pouvoir patcher. Les machines achetées après le correctif
+       sont déjà à jour. Patch = coût de prestataire + redémarrage si nécessaire
+       (pas pour le noyau avec Livepatch) + 5 % de régression sans pré-prod.
+       « Planifier » = patch la nuit suivante avec arrêt divisé par 2.
+ - D39 IDs CVE fictifs (CVE-<année en jeu>-<5 chiffres>). CVE légendaires
+       parodiques (Heartbleed-like, regreSSHion-like, Dirty-COW-like,
+       Log4Shell-like) : une fois chacune, avec alerte plein écran.
+ - D40 VulnWatch : marque 100 % fictive, look « site de bulletins » (bleu
+       nuit), sans reprendre de vrai site.
+ - D41 Rééquilibrage vérifié au bot avec attaques et achats de sécurité :
+       salle ~40 min, local ~1 h 50, micro-DC ~2 h 20 (joueur parfait, 1 tap/s).
+ - D22 La « saveur Debian » (dist-upgrade) est dans Sécurité → Défenses :
+       bookworm → trixie → forky → duke, chaque version renforce tous les vecteurs.
 =====================================================================
 -->
 <style>
@@ -152,6 +192,9 @@ body.hc #app::after{display:none}
 .hud-sub{margin-top:4px; font-size:11.5px; color:var(--dim); flex-wrap:wrap; row-gap:2px}
 .hud-sub span{white-space:nowrap}
 .threat{padding:1px 7px; border-radius:20px; border:1px solid var(--line); color:var(--green)}
+.thr0{color:var(--green)!important} .thr1{color:var(--gold)!important} .thr2{color:var(--orange)!important} .thr3{color:var(--red)!important; animation:thrpulse 1.2s ease-in-out infinite}
+@keyframes thrpulse{50%{opacity:.55}}
+.threat.thr1{border-color:var(--gold)} .threat.thr2{border-color:var(--orange)} .threat.thr3{border-color:var(--red)}
 
 /* === UI: views === */
 #view{flex:1; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;
@@ -168,6 +211,7 @@ body.hc #app::after{display:none}
 .btn.red{border-color:var(--red); color:var(--red); background:#ff4d5e10}
 .btn.gold{border-color:var(--gold); color:var(--gold); background:#ffd44710}
 .btn[disabled]{opacity:.38; filter:grayscale(.6)}
+.btn.ready{background:#39ff8826; box-shadow:0 0 12px #39ff8855}
 .btn.sm{min-height:44px; padding:6px 10px; font-size:13px}
 .btns{display:flex; flex-wrap:wrap; gap:8px}
 .bar{height:5px; border-radius:4px; background:#ffffff10; overflow:hidden; margin-top:8px}
@@ -322,6 +366,39 @@ input.txt{width:100%; min-height:44px; background:#000; color:var(--green); bord
 canvas.chart{width:100%; height:160px; display:block}
 .mach.moving{opacity:.55; border-style:dashed}
 
+/* === UI: security / vulnwatch === */
+.vecrow{display:flex; align-items:center; gap:8px; padding:4px 0; font-size:12px}
+.vecrow .vecname{width:92px; flex:none}
+.vecrow b{width:40px; text-align:right; color:var(--cyan)}
+.logrow{display:flex; gap:8px; align-items:flex-start; padding:6px 0; border-bottom:1px solid #ffffff0d; font-size:13px}
+.logrow small{display:block; color:var(--dim); font-size:11px}
+.logrow.success b{color:var(--red)} .logrow.partial b{color:var(--orange)}
+select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green); border:1px solid var(--line); border-radius:8px; padding:0 8px; font-size:14px; max-width:100%}
+.badge{position:absolute; top:8px; right:calc(50% - 18px); width:9px; height:9px; border-radius:50%; background:var(--red); box-shadow:0 0 8px var(--red)}
+.tile{position:relative}
+.vw-banner{background:linear-gradient(90deg,#14202a,#0b1220); border:1px solid #2a4a66; border-radius:12px; padding:12px; margin-bottom:8px}
+.vw-logo{font-size:22px; color:#cfe8ff; letter-spacing:.04em} .vw-logo span{color:#ff6b6b} .vw-logo b{color:#6ec1ff}
+.vw-tag{font-size:11px; color:#8aa4bd; margin-top:2px}
+.vw-rss{display:flex; align-items:center; gap:8px; border:1px solid #2a4a66; border-radius:8px; overflow:hidden; margin-bottom:8px; background:#060b10}
+.vw-rss-l{background:#ff8c1a; color:#000; font-weight:800; font-size:11px; padding:4px 6px}
+.vw-rss-w{overflow:hidden; white-space:nowrap; flex:1}
+.vw-rss-t{display:inline-block; padding-left:100%; animation:rss 45s linear infinite; font-size:12px; color:#8fc7ff}
+@keyframes rss{to{transform:translateX(-100%)}}
+.vw-counters{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px}
+.vw-counters div{background:#0b1220; border:1px solid #2a4a66; border-radius:10px; padding:8px; text-align:center}
+.vw-counters b{display:block; font-size:20px; color:#6ec1ff} .vw-counters small{font-size:10px; color:#8aa4bd}
+.vw-row{display:block; width:100%; text-align:left; background:#0b1220; border:1px solid #1e3550; border-radius:10px; padding:10px; margin-bottom:6px}
+.vw-id{font-weight:800; color:#cfe8ff} .vw-title{font-size:13px; margin:4px 0}
+.vw-meta{display:flex; flex-wrap:wrap; gap:2px}
+.sev{font-size:11px; padding:2px 8px; border-radius:20px; font-weight:800; margin-left:auto}
+.sev-low{background:#1f6f43; color:#d9ffe9} .sev-medium{background:#b8860b; color:#fff7d6} .sev-high{background:#d2691e; color:#fff} .sev-critical{background:#c0152f; color:#fff}
+.chip.kev{color:#fff; background:#c0152f; border-color:#c0152f} .chip.warnc{color:var(--orange); border-color:var(--orange)}
+.chip.mine{color:#6ec1ff; border-color:#6ec1ff} .chip.ok{color:var(--green); border-color:var(--green)}
+.modal.vw-modal{border-color:#2a4a66} .modal.alert{border-color:var(--red); text-align:center} .modal.alert h3{color:var(--red)}
+.mach.down{border-style:dashed; filter:saturate(.4)}
+.mapfx{animation:fade .8s reverse forwards} .boom{transform-box:fill-box; transform-origin:center; animation:boom .8s ease-out forwards}
+@keyframes boom{to{transform:scale(3.5); opacity:0}}
+
 /* === UI: nav === */
 #nav{flex:none; display:flex; height:calc(var(--nav-h) + var(--sab)); padding:0 var(--sar) var(--sab) var(--sal);
   background:#050807f2; border-top:1px solid var(--line); z-index:5}
@@ -374,10 +451,10 @@ canvas.chart{width:100%; height:160px; display:block}
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.3.0';
-const SAVE_VERSION = 3;
+const APP_VERSION = '0.4.0';
+const SAVE_VERSION = 4;
 const GAME_ID = 'rack-and-root';
-const PHASE = 3;
+const PHASE = 4;
 
 /* === DATA: time === */
 const TIME = {
@@ -506,8 +583,8 @@ const PLACE = { costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:72
 // déménagement : coût = base du palier × costFactor + perSlot × taille ; arrêt = jours en jeu
 const MOVE = { costFactor:0.05, perSlot:100, downtimeDays:1 };
 /* === DATA: bills === */
-const BILLS = { history:12, overdraftMonths:1, cats:['elec','water','rent','net','ins'],
-  colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d' } };
+const BILLS = { history:12, overdraftMonths:1, cats:['elec','water','rent','net','ins','secu'],
+  colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d', secu:'#b388ff' } };
 const MAP = { levels:5, clusterPx:18 };
 
 /* === DATA: economy === */
@@ -539,13 +616,145 @@ const UPGRADES = [
 ];
 for (const u of UPGRADES) u.cat = u.cat || 'click';
 
+/* === DATA: security — attaques === */
+// era = ère d'apparition · cat = vecteur (défenses associées) · rate = attaques par minute de jeu (avant taille) · sev = gravité 1–5
+const ATTACKS = [
+  { id:'portscan',    era:1, cat:'net',     rate:1.2,  sev:1 },
+  { id:'sshbrute',    era:1, cat:'ssh',     rate:0.9,  sev:2 },
+  { id:'spambot',     era:1, cat:'web',     rate:0.6,  sev:1 },
+  { id:'ddos',        era:2, cat:'ddos',    rate:0.5,  sev:3 },
+  { id:'sqli',        era:2, cat:'web',     rate:0.45, sev:3 },
+  { id:'xss',         era:2, cat:'web',     rate:0.45, sev:2 },
+  { id:'credstuff',   era:2, cat:'auth',    rate:0.4,  sev:3 },
+  { id:'ransomware',  era:3, cat:'malware', rate:0.18, sev:5, ransom:true },
+  { id:'phishing',    era:3, cat:'human',   rate:0.3,  sev:4 },
+  { id:'c2',          era:3, cat:'malware', rate:0.2,  sev:4 },
+  { id:'cryptominer', era:3, cat:'malware', rate:0.25, sev:2 },
+  { id:'zeroday',     era:4, cat:'zeroday', rate:0.06, sev:5 },
+  { id:'supplychain', era:4, cat:'supply',  rate:0.05, sev:5 },
+  { id:'apt',         era:4, cat:'apt',     rate:0.05, sev:5 },
+  { id:'megaddos',    era:4, cat:'ddos',    rate:0.1,  sev:5 }
+];
+const DEF_CATS = ['net','ssh','web','ddos','auth','malware','human','zeroday','supply','apt'];
+const SECURITY = {
+  sizeLog: 0.5, followersLog: 0.25,          // f(taille) = 1 + sizeLog·log10(1+machines) + followersLog·log10(1+followers/1000)
+  success: [0, 0.25, 0.3, 0.35, 0.4, 0.5],   // chance de réussite sans défense, par gravité
+  partial: 0.8,                              // chance de partielle = réussite × partial
+  maxDefense: 0.97, detectMax: 0.7,
+  downDays: [0, 0, 0.5, 1, 2, 3], partialDays: 0.25, ransomDays: 3,
+  moneySec: 5, moneyCap: 0.3, followersPct: 0.01, repLoss: 0.4, ransomMul: 3,
+  tiPerSev: 0.5, maxPerTick: 20,
+  eraByPlace: { home:1, room:2, local:3, microdc:3, tier3:4, hyper:4 },
+  repStart: 50, repRegenPerDay: 0.5, repArpu: [0.8, 1.2],
+  logMax: 80, mapFxMax: 3, rateWindowS: 60, uptimeWindowS: 300, dashBuckets: 18, dashBucketS: 10,
+  threat: [0.12, 0.27, 0.38]                 // seuils de menace (chance moyenne de réussite pondérée)
+};
+// Pare-feu : 4 emplacements, chacun améliorable par niveaux ; coût × slotGrowth^emplacement
+const FIREWALL = { slots:4, slotGrowth:1.5, levels:[
+  { id:'nft',  cost:500,   def:{ net:.25, ssh:.15, ddos:.05 } },
+  { id:'opn',  cost:6000,  def:{ net:.35, ssh:.25, ddos:.1, web:.05 } },
+  { id:'ha',   cost:8e4,   def:{ net:.45, ssh:.3, ddos:.2, web:.1 } },
+  { id:'ngfw', cost:1e6,   def:{ net:.55, ssh:.4, ddos:.25, web:.25, malware:.1, apt:.05 } },
+  { id:'edge', cost:1.5e7, def:{ net:.6, ssh:.45, ddos:.5, web:.3, malware:.15, apt:.1 } } ] };
+// grp : mon (supervision) | hard (durcissement) · def = baisse de réussite par vecteur · detect = détection · monthly = abonnement
+const SEC_ITEMS = [
+  { id:'fail2ban',   grp:'mon',  cost:200,    def:{ ssh:.4, auth:.2 } },
+  { id:'zabbix',     grp:'mon',  cost:2500,   detect:.1, ui:'uptime' },
+  { id:'promgraf',   grp:'mon',  cost:12000,  detect:.1, ui:'dash', req:'zabbix' },
+  { id:'crowdsec',   grp:'mon',  cost:20000,  def:{ net:.15, ssh:.2, web:.15, auth:.15 } },
+  { id:'suricata',   grp:'mon',  cost:40000,  def:{ net:.2, web:.15, malware:.15 }, detect:.05 },
+  { id:'wazuh',      grp:'mon',  cost:9e5,    def:{ malware:.25, apt:.15, human:.1, auth:.1 }, detect:.15, req:'promgraf' },
+  { id:'soc',        grp:'mon',  cost:8e6,    def:{ net:.1, ssh:.1, web:.1, ddos:.1, auth:.1, malware:.15, human:.1, zeroday:.1, supply:.1, apt:.2 }, detect:.3, monthly:3e5, req:'wazuh' },
+  { id:'noroot',     grp:'hard', cost:150,    def:{ ssh:.2 } },
+  { id:'sshkeys',    grp:'hard', cost:300,    def:{ ssh:.35 } },
+  { id:'unattended', grp:'hard', cost:1500,   def:{ malware:.05 }, autopatch:'low' },
+  { id:'debsecan',   grp:'hard', cost:2000,   scanner:true },
+  { id:'apparmor',   grp:'hard', cost:5000,   def:{ malware:.2, zeroday:.1 } },
+  { id:'auditd',     grp:'hard', cost:20000,  def:{ apt:.1 }, detect:.05 },
+  { id:'mfa',        grp:'hard', cost:50000,  def:{ auth:.4, human:.2 } },
+  { id:'cis',        grp:'hard', cost:60000,  def:{ net:.05, ssh:.1, web:.05, auth:.05, malware:.05 } },
+  { id:'waf',        grp:'hard', cost:120000, def:{ web:.45 }, webMitig:true },
+  { id:'vlan',       grp:'hard', cost:250000, def:{ malware:.15, apt:.15 } },
+  { id:'awareness',  grp:'hard', cost:300000, def:{ human:.45 } },
+  { id:'vault',      grp:'hard', cost:400000, def:{ auth:.2, supply:.1 } }
+];
+// dist-upgrade : version de Debian de tout le parc (all = défense ajoutée à chaque vecteur)
+const DEBIAN = [
+  { v:12, code:'bookworm', cost:0,   all:0 },
+  { v:13, code:'trixie',   cost:5000, all:.04 },
+  { v:14, code:'forky',    cost:5e5,  all:.08 },
+  { v:15, code:'duke',     cost:5e7,  all:.12 } ];
+// Arbre de recherche payé en Threat Intel (req = prérequis)
+const RESEARCH = [
+  { id:'tifeed',     cost:20,  tiMul:1.5 },
+  { id:'geoblock',   cost:40,  def:{ net:.1 } },
+  { id:'ratelimit',  cost:40,  def:{ ddos:.15 } },
+  { id:'honeypot',   cost:60,  req:'tifeed', tiAdd:1 },
+  { id:'hardkernel', cost:80,  def:{ malware:.1, zeroday:.1 } },
+  { id:'preprod',    cost:100, noRegression:true },
+  { id:'livepatch',  cost:150, req:'hardkernel', livepatch:true },
+  { id:'sandbox',    cost:150, req:'hardkernel', def:{ malware:.15 } },
+  { id:'anycast',    cost:200, req:'ratelimit', def:{ ddos:.25 } },
+  { id:'ansible',    cost:250, req:'preprod', autopatch:'all' },
+  { id:'redteam',    cost:400, req:'sandbox', def:{ zeroday:.25, apt:.1 }, discover:1 },
+  { id:'zerotrust',  cost:500, req:'geoblock', def:{ auth:.2, apt:.15 } },
+  { id:'bugbounty',  cost:800, req:'redteam', discover:2 } ];
+
+/* === DATA: CVE === */
+const CVE = {
+  meanDays: 5,                 // une nouvelle CVE tous les ~5 jours en jeu
+  mineShare: 0.85,             // part des CVE qui touchent un paquet de notre parc
+  pocDays: [2, 5], exploitDays: [2, 6], zeroDayChance: 0.06, zeroFixDays: [3, 8],
+  risk: { pub: 0.3, poc: 1, exploited: 2.5 }, mitigMul: 0.4, exploitTargetBoost: 3,
+  patchCostPct: 0.01, patchCostMin: 20, mitigCostPct: 0.05, mitigCostMin: 100,
+  rebootDays: 0.25, regression: 0.05, regressionDays: 1, scanDays: 1,
+  autoLowDays: 1, autoAllDays: 2, maxKept: 60, discoverPerDay: 0.08, rssCount: 8,
+  legendChancePerDay: 0.06, legendPocDays: 0.5, legendExploitDays: 2 };
+// cat = vecteur aggravé par une CVE non corrigée · reboot = patch avec redémarrage · ver = modèle de version ({d} = Debian, {n} = révision)
+const PACKAGES = {
+  'linux':          { cat:'malware', reboot:true, kernel:true, ver:'6.1.0-{n}' },
+  'openssh-server': { cat:'ssh',     ver:'1:9.2p1-2+deb{d}u{n}' },
+  'openssl':        { cat:'net',     reboot:true, ver:'3.0.15-1~deb{d}u{n}' },
+  'nginx':          { cat:'web',     ver:'1.22.1-9+deb{d}u{n}' },
+  'apache2':        { cat:'web',     ver:'2.4.62-1~deb{d}u{n}' },
+  'bind9':          { cat:'ddos',    ver:'1:9.18.28-1~deb{d}u{n}' },
+  'postfix':        { cat:'human',   ver:'3.7.11-0+deb{d}u{n}' },
+  'sudo':           { cat:'malware', ver:'1.9.13p3-1+deb{d}u{n}' },
+  'glibc':          { cat:'malware', reboot:true, ver:'2.36-9+deb{d}u{n}' },
+  'php8.2':         { cat:'web',     ver:'8.2.26-1~deb{d}u{n}' },
+  'liblog-java':    { cat:'web',     ver:'2.19.0-{n}+deb{d}u1' },
+  'nic-firmware':   { cat:'apt',     reboot:true, ver:'20230210-5+deb{d}u{n}' },
+  'bmc-firmware':   { cat:'supply',  reboot:true, ver:'2.86-{n}' },
+  'qemu':           { cat:'apt',     reboot:true, ver:'1:7.2+dfsg-7+deb{d}u{n}' },
+  'proxmox-ve':     { cat:'apt',     ver:'8.3.{n}' },
+  'pve-manager':    { cat:'web',     ver:'8.3.{n}' },
+  'ceph':           { cat:'supply',  ver:'17.2.{n}-pve1' } };
+// paquets installés selon le palier (index TIERS)
+const BASE_PKGS = ['linux','openssh-server','openssl','sudo','glibc'];
+const TIER_PKGS = [
+  ['nginx'], ['nginx','postfix'], ['apache2','php8.2'], ['nginx','bind9','postfix'],
+  ['nginx','apache2','liblog-java','nic-firmware','bmc-firmware'], ['nginx','bind9','liblog-java','nic-firmware','bmc-firmware'],
+  ['qemu','proxmox-ve','pve-manager','ceph','bmc-firmware'] ];
+// types de failles : score CVSS min–max · poids par paquet
+const CVE_KINDS = { rce:[8,10], privesc:[7,8.8], bypass:[5.5,8.2], dos:[5,7.5], leak:[3,6.8] };
+const PKG_KINDS = { 'linux':['privesc','dos'], 'glibc':['privesc','rce'], 'sudo':['privesc'], 'openssl':['leak','dos','rce'],
+  'openssh-server':['rce','bypass'], 'nginx':['rce','dos','leak'], 'apache2':['rce','bypass','leak'], 'php8.2':['rce','bypass'],
+  'bind9':['dos'], 'postfix':['rce','leak'], 'liblog-java':['rce'], 'nic-firmware':['rce','dos'], 'bmc-firmware':['bypass','rce'],
+  'qemu':['privesc','rce'], 'proxmox-ve':['bypass','privesc'], 'pve-manager':['bypass','leak'], 'ceph':['dos','leak'] };
+// CVE « légendaires » (noms parodiques), déclenchées une fois quand l'ère est atteinte
+const LEGENDS = [
+  { id:'heartbleed',  pkg:'openssl',        kind:'leak',    cvss:9.1, era:2 },
+  { id:'regresshion', pkg:'openssh-server', kind:'rce',     cvss:8.8, era:2 },
+  { id:'dirtycow',    pkg:'linux',          kind:'privesc', cvss:7.8, era:3 },
+  { id:'log4shell',   pkg:'liblog-java',    kind:'rce',     cvss:10,  era:3 } ];
+
 /* === DATA: save === */
 const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
 
 /* === DATA: admin === */
 // Seul le hash de la combinaison est présent ici (jamais la séquence en clair).
-const ADMIN_SEQ_SHA256 = "e71093efff52a7bf9de3576f7feda9365017b5822be35e4926f128e4c50f69a9";
-const ADMIN = { seqLen:16, windowMs:60000, bufferMax:16, holdMs:3000, recMin:8, recMax:16,
+const ADMIN_SEQ_SHA256 = "5d233e0b15d811b23f3b0c52b1981ab28268c68a94705a32e000ce94f93383c7";
+const ADMIN = { seqLen:5, windowMs:60000, bufferMax:16, holdMs:3000, recMin:4, recMax:16,
   speeds:[1,10,100], cheatMoney:[1e3,1e6,1e9], cheatFollowers:1e3, cheatTI:100 };
 
 /* === DATA: fx === */
@@ -580,13 +789,12 @@ const TABS = [
   {id:'security', icon:'🛡️', key:'tab_sec'}, {id:'ops', icon:'🧰', key:'tab_ops'}, {id:'more', icon:'☰', key:'tab_more'}
 ];
 const MORE_VIEWS = [
-  {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln', phase:4},
+  {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln'},
   {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients', phase:6},
   {id:'team', icon:'👥', key:'view_team', phase:5}, {id:'achievements', icon:'🏆', key:'view_ach', phase:8},
   {id:'stats', icon:'📊', key:'view_stats'}, {id:'settings', icon:'⚙️', key:'view_settings'}
 ];
-const SOON = { security:{icon:'🛡️', phase:4, key:'teaser_sec'}, ops:{icon:'🧰', phase:5, key:'teaser_ops'},
-vulnwatch:{icon:'🐞', phase:4, key:'teaser_vuln'},
+const SOON = { ops:{icon:'🧰', phase:5, key:'teaser_ops'},
 clients:{icon:'🤝', phase:6, key:'teaser_clients'},
   team:{icon:'👥', phase:5, key:'teaser_team'}, achievements:{icon:'🏆', phase:8, key:'teaser_ach'} };
 
@@ -603,13 +811,68 @@ fr: {
   view_place:'Lieu', view_vuln:'VulnWatch', view_energy:'Consommations', view_clients:'Clients', view_team:'Équipe',
   view_ach:'Succès', view_stats:'Statistiques', view_settings:'Paramètres', back:'Retour',
   soon_title:'Module en cours de déploiement', soon_phase:'Disponible à la phase {n} du développement.',
-  teaser_sec:'Firewalls, supervision, durcissement Debian, journal des attaques et arbre de recherche.',
   teaser_ops:'Sauvegardes 3-2-1, check-ups, incidents et plan de reprise d\'activité.',
-  teaser_vuln:'Le site de bulletins de sécurité : CVE à corriger avant qu\'elles soient exploitées.',
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_team:'Sysadmins, analystes SOC, pentesters… et la sécurité physique.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
+  atk_portscan:'Scan de ports', atk_sshbrute:'Brute-force SSH', atk_spambot:'Bot de spam', atk_ddos:'DDoS (botnet)', atk_sqli:'Injection SQL',
+  atk_xss:'XSS', atk_credstuff:'Credential stuffing', atk_ransomware:'Ransomware', atk_phishing:'Phishing sur les employés', atk_c2:'Prise de contrôle (C2)',
+  atk_cryptominer:'Cryptominer', atk_zeroday:'Exploit 0-day', atk_supplychain:'Attaque supply chain', atk_apt:'APT étatique', atk_megaddos:'DDoS massif multi-vecteurs',
+  vec_net:'réseau', vec_ssh:'SSH', vec_web:'web', vec_ddos:'DDoS', vec_auth:'identifiants', vec_malware:'malware', vec_human:'humain',
+  vec_zeroday:'0-day', vec_supply:'supply chain', vec_apt:'APT',
+  out_blocked:'Bloquée', out_partial:'Partielle', out_success:'Réussie',
+  threat_0:'faible', threat_1:'modérée', threat_2:'élevée', threat_3:'critique',
+  era_1:'Ère 1 · bots opportunistes', era_2:'Ère 2 · web et DDoS', era_3:'Ère 3 · ransomware et C2', era_4:'Ère 4 · APT et 0-day',
+  fw_nft:'nftables', fw_opn:'OPNsense / pfSense', fw_ha:'Cluster HA', fw_ngfw:'NGFW', fw_edge:'Anti-DDoS en périphérie',
+  sec_fail2ban:'fail2ban', sec_zabbix:'Zabbix', sec_promgraf:'Prometheus + Grafana', sec_crowdsec:'CrowdSec', sec_suricata:'Suricata (IDS)',
+  sec_wazuh:'Wazuh (SIEM)', sec_soc:'SOC 24/7', sec_noroot:'Root login désactivé', sec_sshkeys:'SSH par clés uniquement',
+  sec_unattended:'unattended-upgrades', sec_debsecan:'Scanner debsecan', sec_apparmor:'AppArmor', sec_auditd:'auditd', sec_mfa:'MFA partout',
+  sec_cis:'Benchmark CIS', sec_waf:'WAF (ModSecurity)', sec_vlan:'Segmentation VLAN', sec_awareness:'Sensibilisation au phishing', sec_vault:'Vault (secrets)',
+  secd_zabbix:'affiche la disponibilité (uptime %)', secd_promgraf:'mini-tableau de bord des attaques', secd_unattended:'patche seul les CVE Low/Medium',
+  secd_debsecan:'repère tout de suite les machines touchées par une CVE', secd_waf:'mitigation gratuite des CVE web', secd_soc:'détection et réponse 24/7',
+  rs_tifeed:'Flux de Threat Intel', rs_geoblock:'Géo-blocage', rs_ratelimit:'Rate limiting', rs_honeypot:'Honeypots', rs_hardkernel:'Noyau durci',
+  rs_preprod:'Environnement de pré-prod', rs_livepatch:'Livepatch noyau', rs_sandbox:'Sandbox d\'analyse', rs_anycast:'Anycast', rs_ansible:'Orchestration Ansible',
+  rs_redteam:'Red Team interne', rs_zerotrust:'Zero Trust', rs_bugbounty:'Programme de bug bounty',
+  rsd_tifeed:'Threat Intel ×1,5', rsd_honeypot:'+1 TI par attaque bloquée', rsd_preprod:'plus de régression après un patch', rsd_livepatch:'patch du noyau sans redémarrage',
+  rsd_ansible:'patch automatique de toutes les CVE 2 jours après le correctif', rsd_redteam:'tes pentesters découvrent des CVE (divulgation responsable)', rsd_bugbounty:'découvertes ×2 grâce à la communauté',
+  sec_tab_over:'Vue', sec_tab_def:'Défenses', sec_tab_rs:'Recherche', sec_tab_log:'Journal', sec_threat:'Niveau de menace', sec_era:'Ère',
+  sec_rate:'Attaques / min', sec_blocked:'Taux de blocage', sec_rep:'Réputation', sec_rep_mul:'revenus ×{v}', sec_ti:'Threat Intel',
+  sec_uptime:'Disponibilité (5 min)', sec_dash:'Attaques (3 dernières minutes)', sec_by_vec:'Défense par vecteur', sec_fw:'Pare-feu ({n} emplacements)',
+  sec_fw_slot:'Pare-feu #{n}', sec_fw_empty:'vide', sec_fw_install:'Installer {name}', sec_fw_up:'Passer à {name}', sec_mon:'Supervision', sec_hard:'Durcissement',
+  sec_debian:'Version de Debian du parc', sec_dist:'dist-upgrade vers {v}', sec_dist_max:'Dernière version installée', sec_dist_done:'🐧 Parc migré vers Debian {v}',
+  sec_all:'tous les vecteurs −{v} %', sec_req:'Nécessite : {r}', sec_detect:'détection +{v} %', sec_no_machine:'Les bots s\'intéressent à toi dès ta première machine en ligne.',
+  rs_ti:'Threat Intel disponible : {v} (gagnée à chaque attaque bloquée)', rs_cost:'{v} TI',
+  log_all:'Tout', log_all_types:'Tous les types', log_by:'arrêtée par {d}', log_luck:'ratée par chance (aucune défense)', log_empty:'Aucune attaque pour l\'instant.',
+  atk_toast:'🚨 {a} réussie sur {host} : −{v}', atk_ransom:'🔐 Ransomware ! {place} chiffré : machines hors ligne {d}',
+  m_down_reboot:'🔄 redémarrage', m_down_attack:'🚨 compromise', m_down_ransom:'🔐 chiffrée', m_down_regression:'💥 régression',
+  cat_secu:'Sécurité (abonnements)',
+  vw_tagline:'Bulletins de sécurité indépendants · Debian & Proxmox', vw_search:'Rechercher (ID, paquet, titre…)', vw_open_ours:'CVE ouvertes chez nous',
+  vw_exploited:'exploitées activement', vw_avg:'délai moyen de correction', vw_mine:'Me concerne', vw_sort_date:'Tri : date', vw_sort_score:'Tri : score',
+  vw_status_open:'Ouvertes', vw_status_all:'Toutes', vw_status_closed:'Corrigées', vw_pkg_all:'Tous les paquets', vw_none:'Aucun bulletin ne correspond.',
+  vw_rss_empty:'Aucun bulletin publié pour l\'instant.',
+  sev_low:'Low', sev_medium:'Medium', sev_high:'High', sev_critical:'Critical',
+  cve_state:'Statut', cve_state_pub:'Publiée', cve_state_poc:'PoC public', cve_state_exploited:'Exploited in the wild', cve_zeroday:'aucune (0-day)',
+  cve_fixed:'Corrigée chez nous', cve_fix_avail:'Correctif publié (ne nous concerne pas)', cve_mitigated:'Mitigée', cve_vector:'Vecteur', cve_vector_net:'Réseau', cve_vector_local:'Local', cve_pkg:'Paquet affecté',
+  cve_vuln:'Versions vulnérables', cve_fixver:'Version corrigée', cve_affected:'Machines touchées chez nous', cve_unknown:'? (analyse le parc ou installe debsecan)',
+  cve_published:'Publiée le', cve_patchmode:'Correctif', cve_reboot:'avec redémarrage', cve_noreboot:'sans redémarrage',
+  cve_patch_all:'Patcher tout ({v})', cve_schedule:'Planifier (fenêtre de nuit, arrêt ÷2)', cve_scheduled:'Planifié pour la prochaine nuit',
+  cve_mitigate:'Mitiger ({v})', cve_machines:'Voir les machines', cve_scan:'Analyser le parc (1 jour)', cve_scanning:'Analyse en cours…',
+  cve_patched_toast:'🩹 {id} corrigée sur {n} machine(s)', cve_need_fix:'Pas encore de correctif (0-day) : mitige en attendant.',
+  cve_credit:'Découverte par ton équipe (divulgation responsable)', cve_credit_short:'Découverte maison', cve_mine_n:'{n} machine(s) chez nous',
+  cve_mine_unknown:'nous concerne ?', cve_new_toast:'🐞 Nouvelle CVE {sev} : {id} ({pkg})', cve_exploited_toast:'🔥 {id} est exploitée activement !',
+  cve_regression:'⚠️ Régression après le patch de {host}', cve_auto:'🤖 Patch automatique : {id}', cve_discovered:'🕵️ Ton équipe a découvert {id} !',
+  cve_title_rce:'Exécution de code à distance dans {pkg}', cve_title_privesc:'Élévation de privilèges dans {pkg}', cve_title_dos:'Déni de service dans {pkg}',
+  cve_title_leak:'Fuite de mémoire sensible dans {pkg}', cve_title_bypass:'Contournement d\'authentification dans {pkg}',
+  cve_desc_rce:'Une requête forgée permet à un attaquant distant d\'exécuter du code arbitraire via {pkg}.',
+  cve_desc_privesc:'Un utilisateur local peut obtenir les droits root en exploitant une erreur dans {pkg}.',
+  cve_desc_dos:'Des paquets malformés font planter {pkg} et rendent le service indisponible.',
+  cve_desc_leak:'Une lecture hors limites dans {pkg} peut divulguer des clés et des mots de passe en mémoire.',
+  cve_desc_bypass:'Une vérification incomplète dans {pkg} permet de contourner l\'authentification.',
+  legend_title:'🚨 ALERTE CVE MAJEURE', legend_desc:'{name} touche {pkg}. PoC imminent, exploitation massive attendue d\'ici {d}. Patche ou mitige vite !',
+  legend_go:'Voir le bulletin', legend_heartbleed:'Heartbleed-like', legend_regresshion:'regreSSHion-like', legend_dirtycow:'Dirty-COW-like', legend_log4shell:'Log4Shell-like',
+  adm_god:'Mode dieu (aucune attaque réussie)', adm_attack:'Déclencher une attaque réussie', adm_cve:'Publier une CVE', adm_cve_legend:'CVE légendaire',
+  test_security:'Sécurité : défenses, attaques, CVE',
   place_room:'Salle louée', place_local:'Local acheté', place_microdc:'Micro-datacenter', place_tier3:'Datacenter Tier III', place_hyper:'Campus hyperscale',
   reg_paris:'Paris', reg_lyon:'Lyon', reg_marseille:'Marseille', reg_lille:'Lille', reg_bordeaux:'Bordeaux', reg_strasbourg:'Strasbourg',
   reg_nantes:'Nantes', reg_toulouse:'Toulouse', reg_amsterdam:'Amsterdam', reg_frankfurt:'Francfort', reg_london:'Londres', reg_dublin:'Dublin',
@@ -617,7 +880,7 @@ fr: {
   reg_saopaulo:'São Paulo', reg_singapore:'Singapour', reg_tokyo:'Tokyo', reg_mumbai:'Bombay', reg_johannesburg:'Johannesburg', reg_lagos:'Lagos', reg_sydney:'Sydney',
   map_level_1:'Ville', map_level_2:'France', map_level_3:'Europe', map_level_4:'Monde', map_unlock_title:'La carte s\'agrandit !',
   map_unlock_desc:'Nouveau niveau de carte : {l}', map_zoom_in:'Zoomer', map_zoom_out:'Dézoomer', map_pick_place:'Choisir un lieu',
-  pl_slots:'{n} slots', pl_maxtier:'jusqu\'à : {t}', pl_rent:'loyer {v}/mois', pl_buy_info:'achat définitif', pl_zone_fr:'en France',
+  pl_owned:'· {n} possédé(s)', pl_slots:'{n} slots', pl_maxtier:'jusqu\'à : {t}', pl_rent:'loyer {v}/mois', pl_buy_info:'achat définitif', pl_zone_fr:'en France',
   pl_zone_eu:'en France ou en Europe', pl_zone_world:'partout dans le monde', pl_rack_info:'baies de {n} slots ({i} incluse(s))',
   pl_buy_title:'Où ouvrir : {p} ?', pl_buy_desc:'Prix : {v}. Le prix du kWh dépend de la région.', pl_kwh_mul:'électricité {v}',
   pl_bought:'🏗️ {p} ouvert à {r} !', pl_pue:'PUE {v}', pl_kwh:'{v}/kWh', pl_month:'{v}/mois', pl_buy_rack:'Acheter une baie (+{n} slots) — {v}',
@@ -698,7 +961,7 @@ fr: {
   adm_rec:'Enregistrer une nouvelle séquence', adm_seq_default:'Restaurer la séquence par défaut', adm_seq_restored:'Séquence par défaut restaurée',
   adm_lock:'Reverrouiller', adm_locked:'🔒 Panneau reverrouillé', adm_more:'Les autres commandes (attaques, incidents, succès, fin…) arrivent à la phase 8.',
   adm_seq_custom:'Séquence personnalisée active ({n} actions).', adm_seq_def:'Séquence par défaut active.',
-  rec_step1:'Fais ta séquence dans les Paramètres (8 à 16 actions, moins de 60 s), puis « Terminer ».',
+  rec_step1:'Fais ta séquence dans les Paramètres (4 à 16 actions, moins de 60 s), puis « Terminer ».',
   rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
   rec_mismatch:'Les deux séquences diffèrent. Recommence.', rec_badlen:'Il faut entre {a} et {b} actions en moins de 60 s.',
   rec_finish:'Terminer', rec_count:'{n} actions',
@@ -718,13 +981,68 @@ en: {
   view_place:'Site', view_vuln:'VulnWatch', view_energy:'Utilities', view_clients:'Clients', view_team:'Team',
   view_ach:'Achievements', view_stats:'Statistics', view_settings:'Settings', back:'Back',
   soon_title:'Module being deployed', soon_phase:'Available in development phase {n}.',
-  teaser_sec:'Firewalls, monitoring, Debian hardening, attack log and research tree.',
   teaser_ops:'3-2-1 backups, health checks, incidents and disaster recovery.',
-  teaser_vuln:'The security bulletin site: CVEs to patch before they get exploited.',
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_team:'Sysadmins, SOC analysts, pentesters… and physical security.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
+  atk_portscan:'Port scan', atk_sshbrute:'SSH brute force', atk_spambot:'Spam bot', atk_ddos:'DDoS (botnet)', atk_sqli:'SQL injection',
+  atk_xss:'XSS', atk_credstuff:'Credential stuffing', atk_ransomware:'Ransomware', atk_phishing:'Employee phishing', atk_c2:'Server takeover (C2)',
+  atk_cryptominer:'Cryptominer', atk_zeroday:'0-day exploit', atk_supplychain:'Supply chain attack', atk_apt:'State APT', atk_megaddos:'Massive multi-vector DDoS',
+  vec_net:'network', vec_ssh:'SSH', vec_web:'web', vec_ddos:'DDoS', vec_auth:'credentials', vec_malware:'malware', vec_human:'human',
+  vec_zeroday:'0-day', vec_supply:'supply chain', vec_apt:'APT',
+  out_blocked:'Blocked', out_partial:'Partial', out_success:'Successful',
+  threat_0:'low', threat_1:'moderate', threat_2:'high', threat_3:'critical',
+  era_1:'Era 1 · opportunistic bots', era_2:'Era 2 · web and DDoS', era_3:'Era 3 · ransomware and C2', era_4:'Era 4 · APT and 0-days',
+  fw_nft:'nftables', fw_opn:'OPNsense / pfSense', fw_ha:'HA cluster', fw_ngfw:'NGFW', fw_edge:'Edge anti-DDoS',
+  sec_fail2ban:'fail2ban', sec_zabbix:'Zabbix', sec_promgraf:'Prometheus + Grafana', sec_crowdsec:'CrowdSec', sec_suricata:'Suricata (IDS)',
+  sec_wazuh:'Wazuh (SIEM)', sec_soc:'24/7 SOC', sec_noroot:'Root login disabled', sec_sshkeys:'SSH keys only',
+  sec_unattended:'unattended-upgrades', sec_debsecan:'debsecan scanner', sec_apparmor:'AppArmor', sec_auditd:'auditd', sec_mfa:'MFA everywhere',
+  sec_cis:'CIS benchmark', sec_waf:'WAF (ModSecurity)', sec_vlan:'VLAN segmentation', sec_awareness:'Phishing awareness', sec_vault:'Vault (secrets)',
+  secd_zabbix:'shows availability (uptime %)', secd_promgraf:'mini attack dashboard', secd_unattended:'patches Low/Medium CVEs on its own',
+  secd_debsecan:'instantly finds machines hit by a CVE', secd_waf:'free mitigation of web CVEs', secd_soc:'24/7 detection and response',
+  rs_tifeed:'Threat Intel feed', rs_geoblock:'Geo-blocking', rs_ratelimit:'Rate limiting', rs_honeypot:'Honeypots', rs_hardkernel:'Hardened kernel',
+  rs_preprod:'Pre-production environment', rs_livepatch:'Kernel livepatch', rs_sandbox:'Analysis sandbox', rs_anycast:'Anycast', rs_ansible:'Ansible orchestration',
+  rs_redteam:'In-house Red Team', rs_zerotrust:'Zero Trust', rs_bugbounty:'Bug bounty program',
+  rsd_tifeed:'Threat Intel ×1.5', rsd_honeypot:'+1 TI per blocked attack', rsd_preprod:'no more regressions after patching', rsd_livepatch:'kernel patches without reboot',
+  rsd_ansible:'auto-patches every CVE 2 days after the fix', rsd_redteam:'your pentesters find CVEs (responsible disclosure)', rsd_bugbounty:'discoveries ×2 thanks to the community',
+  sec_tab_over:'Overview', sec_tab_def:'Defenses', sec_tab_rs:'Research', sec_tab_log:'Log', sec_threat:'Threat level', sec_era:'Era',
+  sec_rate:'Attacks / min', sec_blocked:'Block rate', sec_rep:'Reputation', sec_rep_mul:'income ×{v}', sec_ti:'Threat Intel',
+  sec_uptime:'Availability (5 min)', sec_dash:'Attacks (last 3 minutes)', sec_by_vec:'Defense by vector', sec_fw:'Firewalls ({n} slots)',
+  sec_fw_slot:'Firewall #{n}', sec_fw_empty:'empty', sec_fw_install:'Install {name}', sec_fw_up:'Upgrade to {name}', sec_mon:'Monitoring', sec_hard:'Hardening',
+  sec_debian:'Fleet Debian version', sec_dist:'dist-upgrade to {v}', sec_dist_max:'Latest version installed', sec_dist_done:'🐧 Fleet upgraded to Debian {v}',
+  sec_all:'all vectors −{v}%', sec_req:'Requires: {r}', sec_detect:'detection +{v}%', sec_no_machine:'Bots take an interest in you as soon as your first machine is online.',
+  rs_ti:'Threat Intel available: {v} (earned from each blocked attack)', rs_cost:'{v} TI',
+  log_all:'All', log_all_types:'All types', log_by:'stopped by {d}', log_luck:'missed by luck (no defense)', log_empty:'No attack yet.',
+  atk_toast:'🚨 {a} succeeded on {host}: −{v}', atk_ransom:'🔐 Ransomware! {place} encrypted: machines offline for {d}',
+  m_down_reboot:'🔄 rebooting', m_down_attack:'🚨 compromised', m_down_ransom:'🔐 encrypted', m_down_regression:'💥 regression',
+  cat_secu:'Security (subscriptions)',
+  vw_tagline:'Independent security bulletins · Debian & Proxmox', vw_search:'Search (ID, package, title…)', vw_open_ours:'open CVEs in our fleet',
+  vw_exploited:'actively exploited', vw_avg:'average time to patch', vw_mine:'Affects me', vw_sort_date:'Sort: date', vw_sort_score:'Sort: score',
+  vw_status_open:'Open', vw_status_all:'All', vw_status_closed:'Patched', vw_pkg_all:'All packages', vw_none:'No bulletin matches.',
+  vw_rss_empty:'No bulletin published yet.',
+  sev_low:'Low', sev_medium:'Medium', sev_high:'High', sev_critical:'Critical',
+  cve_state:'Status', cve_state_pub:'Published', cve_state_poc:'Public PoC', cve_state_exploited:'Exploited in the wild', cve_zeroday:'none (0-day)',
+  cve_fixed:'Patched in our fleet', cve_fix_avail:'Fix released (does not affect us)', cve_mitigated:'Mitigated', cve_vector:'Vector', cve_vector_net:'Network', cve_vector_local:'Local', cve_pkg:'Affected package',
+  cve_vuln:'Vulnerable versions', cve_fixver:'Fixed version', cve_affected:'Affected machines in our fleet', cve_unknown:'? (scan the fleet or install debsecan)',
+  cve_published:'Published on', cve_patchmode:'Fix', cve_reboot:'needs a reboot', cve_noreboot:'no reboot',
+  cve_patch_all:'Patch all ({v})', cve_schedule:'Schedule (night window, downtime ÷2)', cve_scheduled:'Scheduled for next night',
+  cve_mitigate:'Mitigate ({v})', cve_machines:'Show machines', cve_scan:'Scan the fleet (1 day)', cve_scanning:'Scanning…',
+  cve_patched_toast:'🩹 {id} patched on {n} machine(s)', cve_need_fix:'No fix yet (0-day): mitigate in the meantime.',
+  cve_credit:'Found by your team (responsible disclosure)', cve_credit_short:'Found in-house', cve_mine_n:'{n} machine(s) affected',
+  cve_mine_unknown:'affects us?', cve_new_toast:'🐞 New {sev} CVE: {id} ({pkg})', cve_exploited_toast:'🔥 {id} is actively exploited!',
+  cve_regression:'⚠️ Regression after patching {host}', cve_auto:'🤖 Auto-patch: {id}', cve_discovered:'🕵️ Your team found {id}!',
+  cve_title_rce:'Remote code execution in {pkg}', cve_title_privesc:'Privilege escalation in {pkg}', cve_title_dos:'Denial of service in {pkg}',
+  cve_title_leak:'Sensitive memory disclosure in {pkg}', cve_title_bypass:'Authentication bypass in {pkg}',
+  cve_desc_rce:'A crafted request lets a remote attacker run arbitrary code through {pkg}.',
+  cve_desc_privesc:'A local user can gain root by exploiting a bug in {pkg}.',
+  cve_desc_dos:'Malformed packets crash {pkg} and take the service down.',
+  cve_desc_leak:'An out-of-bounds read in {pkg} may leak keys and passwords from memory.',
+  cve_desc_bypass:'An incomplete check in {pkg} allows authentication to be bypassed.',
+  legend_title:'🚨 MAJOR CVE ALERT', legend_desc:'{name} hits {pkg}. PoC imminent, mass exploitation expected within {d}. Patch or mitigate fast!',
+  legend_go:'Open the bulletin', legend_heartbleed:'Heartbleed-like', legend_regresshion:'regreSSHion-like', legend_dirtycow:'Dirty-COW-like', legend_log4shell:'Log4Shell-like',
+  adm_god:'God mode (no successful attack)', adm_attack:'Trigger a successful attack', adm_cve:'Publish a CVE', adm_cve_legend:'Legendary CVE',
+  test_security:'Security: defenses, attacks, CVEs',
   place_room:'Rented room', place_local:'Owned premises', place_microdc:'Micro datacenter', place_tier3:'Tier III datacenter', place_hyper:'Hyperscale campus',
   reg_paris:'Paris', reg_lyon:'Lyon', reg_marseille:'Marseille', reg_lille:'Lille', reg_bordeaux:'Bordeaux', reg_strasbourg:'Strasbourg',
   reg_nantes:'Nantes', reg_toulouse:'Toulouse', reg_amsterdam:'Amsterdam', reg_frankfurt:'Frankfurt', reg_london:'London', reg_dublin:'Dublin',
@@ -732,7 +1050,7 @@ en: {
   reg_saopaulo:'São Paulo', reg_singapore:'Singapore', reg_tokyo:'Tokyo', reg_mumbai:'Mumbai', reg_johannesburg:'Johannesburg', reg_lagos:'Lagos', reg_sydney:'Sydney',
   map_level_1:'City', map_level_2:'France', map_level_3:'Europe', map_level_4:'World', map_unlock_title:'The map grows!',
   map_unlock_desc:'New map level: {l}', map_zoom_in:'Zoom in', map_zoom_out:'Zoom out', map_pick_place:'Choose a site',
-  pl_slots:'{n} slots', pl_maxtier:'up to: {t}', pl_rent:'rent {v}/month', pl_buy_info:'one-time purchase', pl_zone_fr:'in France',
+  pl_owned:'· {n} owned', pl_slots:'{n} slots', pl_maxtier:'up to: {t}', pl_rent:'rent {v}/month', pl_buy_info:'one-time purchase', pl_zone_fr:'in France',
   pl_zone_eu:'in France or Europe', pl_zone_world:'anywhere in the world', pl_rack_info:'racks of {n} slots ({i} included)',
   pl_buy_title:'Where to open: {p}?', pl_buy_desc:'Price: {v}. The kWh price depends on the region.', pl_kwh_mul:'electricity {v}',
   pl_bought:'🏗️ {p} opened in {r}!', pl_pue:'PUE {v}', pl_kwh:'{v}/kWh', pl_month:'{v}/month', pl_buy_rack:'Buy a rack (+{n} slots) — {v}',
@@ -813,7 +1131,7 @@ en: {
   adm_rec:'Record a new sequence', adm_seq_default:'Restore default sequence', adm_seq_restored:'Default sequence restored',
   adm_lock:'Lock again', adm_locked:'🔒 Panel locked again', adm_more:'More commands (attacks, incidents, achievements, ending…) arrive in phase 8.',
   adm_seq_custom:'Custom sequence active ({n} actions).', adm_seq_def:'Default sequence active.',
-  rec_step1:'Perform your sequence in Settings (8 to 16 actions, under 60 s), then tap “Finish”.',
+  rec_step1:'Perform your sequence in Settings (4 to 16 actions, under 60 s), then tap “Finish”.',
   rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
   rec_mismatch:'The two sequences differ. Start over.', rec_badlen:'You need {a} to {b} actions within 60 s.',
   rec_finish:'Finish', rec_count:'{n} actions',
@@ -909,7 +1227,10 @@ function defaultState() {
     upgrades: {},
     machines: [], nextId: 1, places: [{ id: 'home', type: 'home', region: HOME_REGION, racks: 0, off: false, paid: 0 }], milestones: {},
     nextPlaceId: 1, bills: [], debt: { since: null }, mapMax: 0,
-    stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0, placesBought: 0, billsPaid: 0, moves: 0 },
+    sec: { fw: [0, 0, 0, 0], items: {}, research: {}, debian: 0, rep: SECURITY.repStart, log: [], lastSuccess: 0 },
+    cves: [], legends: {}, dayIndex: null, vulnAlert: false,
+    stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0, placesBought: 0, billsPaid: 0, moves: 0,
+      attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
     flags: { welcomed: false, firstBill: false },
@@ -922,7 +1243,8 @@ const G = { speed: 1, combo: 0, lastClickAt: 0, hist: new Float64Array(CLICK.rat
   disp: { money: 0, followers: 0 }, autosaveIn: SAVE.autosaveSec, running: false, timer: null, lastTick: 0,
   view: 'map', live: null, lastLive: 0, cmdIdx: 0, tokens: [], rec: null, recBuf: null,
   prod: { fps: 0, cnt: [], mul: [] }, silent: false, placeBack: 'more', placeId: 'home', mapLevel: null,
-  bill: { total: 0 }, monthBatch: [], debtWarn: null };
+  bill: { total: 0 }, monthBatch: [], debtWarn: null,
+  def: {}, detect: 0, godmode: false, atkHist: [], uptime: [], mapPins: {}, mapFxLive: 0, secTab: 'over', logFilter: 'all', logType: '', vw: null };
 
 /* === CORE: economy === */
 const lvl = id => S.upgrades[id] || 0;
@@ -934,7 +1256,7 @@ function critChance() { return clamp(CLICK.critChance + effSum('critChance'), 0,
 function critMult() { return CLICK.critMult + effSum('critMult'); }
 function comboMaxSteps() { return CLICK.comboMax + effSum('comboMax'); }
 function comboMult() { return 1 + Math.floor(G.combo) * CLICK.comboStep; }
-function arpu() { return ECONOMY.arpu * effMul('arpuMul'); }
+function arpu() { return ECONOMY.arpu * effMul('arpuMul') * repMul(); }
 function churnRate() { return ECONOMY.churn * effMul('churnMul'); }
 function incomePerSec() { return S.followers * arpu(); }
 function followersPerSec() { return G.prod.fps; }
@@ -1038,7 +1360,7 @@ function placePue(p) { const pt = placeType(p); return pt.rackSlots ? Math.max(P
 function kwhPrice(p) { const r = regionById(p.region); return placeType(p).kwh * (r ? r.kwh : 1) * effMul('kwhMul') * (p.type === 'home' ? effMul('homeElecMul') : 1); }
 // Coûts mensuels d'un lieu (un lieu coupé ne coûte rien)
 function placeCosts(p) {
-  const z = { elec: 0, water: 0, rent: 0, net: 0, ins: 0, total: 0, kw: 0, fps: 0 };
+  const z = { elec: 0, water: 0, rent: 0, net: 0, ins: 0, secu: 0, total: 0, kw: 0, fps: 0 };
   if (p.off) return z;
   const pt = placeType(p), ms = machinesIn(p.id);
   const W = ms.reduce((a, m) => a + machineW(m), 0), kwhIT = W * PLACE.hoursPerMonth / 1000;
@@ -1054,6 +1376,7 @@ function placeCosts(p) {
 function billEstimate() {
   const b = { total: 0 }; for (const k of BILLS.cats) b[k] = 0;
   for (const p of S.places) { const c = placeCosts(p); for (const k of BILLS.cats) b[k] += c[k]; b.total += c.total; }
+  b.secu = secMonthly(); b.total += b.secu;
   return b;
 }
 /* === CORE: moves === */
@@ -1081,7 +1404,7 @@ const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
 const machineW = m => TIERS[m.tier].w;
 function globalFpsMul() { return 1; /* phases suivantes : succès, recherche… */ }
 function machineFps(m) {
-  if (!m.place || inTransit(m)) return 0;
+  if (!m.place || inTransit(m) || isDown(m)) return 0;
   const p = placeById(m.place); if (!p || p.off) return 0;
   return TIERS[m.tier].fps * (1 + machineBonus(m)) * (G.prod.mul[m.tier] || 1) * globalFpsMul();
 }
@@ -1118,7 +1441,7 @@ function buyMachine(tier, pid) {
   S.money -= cost;
   const n = S.nextId++;
   const m = { id: n, tier, host: hostDefault(tier, n), place: null, ups: {}, spent: cost };
-  S.machines.push(m); S.stats.bought++;
+  S.machines.push(m); S.stats.bought++; freshInstall(m);
   const target = pid ? placeById(pid) : S.places.find(p => fitsIn(p, tier));
   const ok = target && installMachine(m, target.id);
   sfx('install'); vib(FX.vibBuy);
@@ -1154,7 +1477,7 @@ function evolveMachine(m) {
   if (!ch.ok || S.money < ch.cost) { sfx('error'); return false; }
   S.money -= ch.cost; m.spent = (m.spent || 0) + ch.cost;
   if (m.host === hostDefault(m.tier, m.id)) m.host = hostDefault(ch.next, m.id);
-  m.tier = ch.next; m.ups = {}; S.stats.evolved++;
+  m.tier = ch.next; m.ups = {}; S.stats.evolved++; freshInstall(m);
   sfx('evolve'); vib(FX.vibCrit);
   if (!G.silent) { toast(t('m_evolved', { host: m.host, t: tierName(m.tier) })); particles(innerWidth / 2, innerHeight / 2, FX.critParticles, ['#ffd447', '#22e6ff', '#39ff88']); }
   machinesChanged();
@@ -1263,7 +1586,8 @@ const MIGRATIONS = {
   0: d => { d.settings = d.settings || {}; return d; },
   1: d => { d.machines = d.machines || []; d.places = d.places || [{ id: 'home', type: 'home' }]; d.nextId = d.nextId || 1; return d; },
   2: d => { (d.places || []).forEach(p => { p.region = p.region || HOME_REGION; p.racks = p.racks || 0; p.off = !!p.off; p.paid = p.paid || 0; });
-    d.bills = d.bills || []; d.debt = d.debt || { since: null }; return d; }
+    d.bills = d.bills || []; d.debt = d.debt || { since: null }; return d; },
+  3: d => { d.cves = d.cves || []; return d; }
 };
 const Save = (() => {
   const store = (() => {
@@ -1431,6 +1755,279 @@ function unlockAdmin() {
 }
 
 /* =====================================================================
+   === SYSTEM: security (défenses, attaques, réputation) ===
+   ===================================================================== */
+const secItem = id => SEC_ITEMS.find(x => x.id === id);
+const hasSec = id => !!S.sec.items[id];
+const hasRs = id => !!S.sec.research[id];
+const rsNode = id => RESEARCH.find(x => x.id === id);
+const debianCur = () => DEBIAN[S.sec.debian || 0];
+function curEra() { const n = S.places.reduce((a, p) => Math.max(a, SECURITY.eraByPlace[p.type] || 1), 1); return n; }
+function fwCost(slot, level) { return Math.ceil(FIREWALL.levels[level].cost * Math.pow(FIREWALL.slotGrowth, slot)); }
+// Sources de défense : [valeur, libellé] par vecteur
+function defenseParts(cat) {
+  const parts = [];
+  S.sec.fw.forEach(L => { if (L) { const lv = FIREWALL.levels[L - 1]; if (lv.def[cat]) parts.push([lv.def[cat], t('fw_' + lv.id)]); } });
+  for (const it of SEC_ITEMS) if (hasSec(it.id) && it.def && it.def[cat]) parts.push([it.def[cat], t('sec_' + it.id)]);
+  for (const r of RESEARCH) if (hasRs(r.id) && r.def && r.def[cat]) parts.push([r.def[cat], t('rs_' + r.id)]);
+  const deb = debianCur(); if (deb.all) parts.push([deb.all, 'Debian ' + deb.v]);
+  return parts;
+}
+function computeDefense() {
+  const def = {};
+  for (const c of DEF_CATS) {
+    let rem = 1, top = null, best = 0;
+    for (const [v, k] of defenseParts(c)) { rem *= 1 - v; if (v > best) { best = v; top = k; } }
+    def[c] = { d: Math.min(SECURITY.maxDefense, 1 - rem), top };
+  }
+  G.def = def;
+  let det = 0; for (const it of SEC_ITEMS) if (hasSec(it.id) && it.detect) det += it.detect;
+  G.detect = Math.min(SECURITY.detectMax, det);
+}
+function secMonthly() { return SEC_ITEMS.reduce((a, it) => a + (hasSec(it.id) && it.monthly ? it.monthly : 0), 0); }
+function repMul() { const [a, b] = SECURITY.repArpu; return a + (b - a) * clamp(S.sec.rep, 0, 100) / 100; }
+function tiMul() { return RESEARCH.reduce((m, r) => m * (hasRs(r.id) && r.tiMul ? r.tiMul : 1), 1); }
+function tiAdd() { return RESEARCH.reduce((a, r) => a + (hasRs(r.id) && r.tiAdd ? r.tiAdd : 0), 0); }
+function secChanged() { computeDefense(); G.bill = billEstimate(); Save.soon(); }
+function buySec(id) {
+  const it = secItem(id);
+  if (!it || hasSec(id) || (it.req && !hasSec(it.req)) || S.money < it.cost) { sfx('error'); return false; }
+  S.money -= it.cost; S.sec.items[id] = true;
+  sfx('upgrade'); vib(FX.vibBuy); if (!G.silent) toast(t('toast_bought', { name: t('sec_' + id) }));
+  secChanged(); return true;
+}
+function buyFirewall(slot) {
+  const L = S.sec.fw[slot] || 0;
+  if (L >= FIREWALL.levels.length) return false;
+  const c = fwCost(slot, L);
+  if (S.money < c) { sfx('error'); return false; }
+  S.money -= c; S.sec.fw[slot] = L + 1;
+  sfx('upgrade'); vib(FX.vibBuy); secChanged(); return true;
+}
+function distUpgrade() {
+  const nx = DEBIAN[(S.sec.debian || 0) + 1];
+  if (!nx || S.money < nx.cost) { sfx('error'); return false; }
+  S.money -= nx.cost; S.sec.debian = (S.sec.debian || 0) + 1;
+  sfx('evolve'); if (!G.silent) toast(t('sec_dist_done', { v: debName(nx) })); secChanged(); return true;
+}
+const debName = d => d.v + ' « ' + d.code + ' »';
+function buyResearch(id) {
+  const r = rsNode(id);
+  if (!r || hasRs(id) || (r.req && !hasRs(r.req)) || S.ti < r.cost) { sfx('error'); return false; }
+  S.ti -= r.cost; S.sec.research[id] = true;
+  sfx('upgrade'); if (!G.silent) toast(t('toast_bought', { name: t('rs_' + id) })); secChanged(); return true;
+}
+// --- attaques ---
+const installedMachines = () => S.machines.filter(m => m.place && !inTransit(m));
+function attackSizeFactor() {
+  const n = installedMachines().length;
+  return 1 + SECURITY.sizeLog * Math.log10(1 + n) + SECURITY.followersLog * Math.log10(1 + S.followers / 1000);
+}
+const isDown = m => !!m.downUntil && S.gameTime < m.downUntil;
+function machineVulnFactor(m, cat) {
+  let f = 1;
+  for (const c of S.cves) {
+    if (c.status !== 'open' || c.done[m.id] || !machinePkgs(m).includes(c.pkg)) continue;
+    if (PACKAGES[c.pkg].cat !== cat && !(cat === 'zeroday' && c.zeroday)) continue;
+    f += c.cvss / 10 * CVE.risk[cveState(c)] * (c.mitig ? CVE.mitigMul : 1);
+  }
+  return f;
+}
+function pickTarget() {
+  const ms = installedMachines(); if (!ms.length) return null;
+  const w = ms.map(m => 1 + (S.cves.some(c => c.status === 'open' && cveState(c) === 'exploited' && !c.done[m.id] && machinePkgs(m).includes(c.pkg)) ? CVE.exploitTargetBoost : 0));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ms.length; i++) { r -= w[i]; if (r <= 0) return ms[i]; }
+  return ms[ms.length - 1];
+}
+function successChance(A, m) {
+  const d = G.def[A.cat] ? G.def[A.cat].d : 0;
+  return Math.min(0.95, SECURITY.success[A.sev] * (1 - d) * (m ? machineVulnFactor(m, A.cat) : 1));
+}
+function launchAttacks(dt) {
+  if (!installedMachines().length) return;
+  const era = curEra(), f = attackSizeFactor();
+  let done = 0;
+  for (const A of ATTACKS) {
+    if (A.era > era) continue;
+    const exp = A.rate / 60 * f * dt;
+    let n = Math.floor(exp) + (Math.random() < exp % 1 ? 1 : 0);
+    while (n-- > 0 && done++ < SECURITY.maxPerTick) resolveAttack(A);
+  }
+}
+function resolveAttack(A, forced) {
+  const m = pickTarget(); if (!m) return null;
+  const ps = G.godmode ? 0 : successChance(A, m), r = Math.random();
+  const out = forced || (r < ps ? 'success' : r < ps * (1 + SECURITY.partial) ? 'partial' : 'blocked');
+  const det = G.detect || 0, p = placeById(m.place);
+  const e = { at: S.gameTime, a: A.id, host: m.host, pl: p ? p.id : null, o: out, by: null, v: 0 };
+  S.stats.attacks[out]++; S.stats.attackTypes[A.id] = (S.stats.attackTypes[A.id] || 0) + 1;
+  G.atkHist.push({ t: performance.now(), o: out });
+  if (out === 'blocked') {
+    const gain = (SECURITY.tiPerSev * A.sev + tiAdd()) * tiMul();
+    S.ti += gain; e.by = (G.def[A.cat] && G.def[A.cat].top) || '—';
+  } else if (out === 'partial') {
+    downMachine(m, SECURITY.partialDays * (1 - det), 'attack');
+  } else {
+    const k = (1 - det) * (A.ransom ? SECURITY.ransomMul : 1);
+    const loss = Math.min(Math.max(0, S.money) * SECURITY.moneyCap, A.sev * A.sev * SECURITY.moneySec * Math.max(1, incomePerSec()) * k);
+    S.money -= loss; e.v = loss;
+    S.followers *= 1 - SECURITY.followersPct * A.sev * (1 - det);
+    S.sec.rep = Math.max(0, S.sec.rep - A.sev * SECURITY.repLoss);
+    S.sec.lastSuccess = S.gameTime;
+    if (A.ransom && p) { for (const x of machinesIn(p.id)) downMachine(x, SECURITY.ransomDays * (1 - det), 'ransom'); }
+    else downMachine(m, SECURITY.downDays[A.sev] * (1 - det), 'attack');
+    if (!G.silent) {
+      if (A.ransom && p) toast(t('atk_ransom', { place: placeName(p), d: t('days_n', { n: +(SECURITY.ransomDays * (1 - det)).toFixed(1) }) }));
+      else if (A.sev >= 2) toast(t('atk_toast', { a: t('atk_' + A.id), host: m.host, v: money(loss) }));
+      if (A.sev >= 4) { sfx('alarm'); shake(); vib(FX.vibCrit); }
+    }
+  }
+  S.sec.log.unshift(e); if (S.sec.log.length > SECURITY.logMax) S.sec.log.length = SECURITY.logMax;
+  if (p) mapAttackFx(p.id, out);
+  return e;
+}
+function downMachine(m, days, why) {
+  if (days <= 0) return;
+  const until = S.gameTime + days * TIME.daySec;
+  if (!m.downUntil || m.downUntil < until) { m.downUntil = until; m.downWhy = why; }
+}
+function threatLevel() {
+  const era = curEra(); let w = 0, s = 0;
+  for (const A of ATTACKS) if (A.era <= era) { w += A.rate; s += A.rate * successChance(A, null); }
+  let avg = w ? s / w : 0;
+  if (S.cves.some(c => c.status === 'open' && cveState(c) === 'exploited' && cveAffected(c).length)) avg += 0.08;
+  return SECURITY.threat.filter(x => avg >= x).length;
+}
+function attacksPerMin() { const now = performance.now(); G.atkHist = G.atkHist.filter(x => now - x.t < SECURITY.dashBuckets * SECURITY.dashBucketS * 1000); return G.atkHist.filter(x => now - x.t < SECURITY.rateWindowS * 1000).length; }
+function sampleUptime() {
+  const ms = S.machines.filter(m => m.place); if (!ms.length) return;
+  const up = ms.filter(m => machineFps(m) > 0 || TIERS[m.tier].fps === 0).length;
+  G.uptime.push(up / ms.length); if (G.uptime.length > SECURITY.uptimeWindowS * 10) G.uptime.shift();
+}
+
+/* =====================================================================
+   === SYSTEM: CVE ===
+   ===================================================================== */
+const machinePkgs = m => BASE_PKGS.concat(TIER_PKGS[m.tier] || []);
+const fleetPkgs = () => { const s = new Set(); for (const m of S.machines) machinePkgs(m).forEach(x => s.add(x)); return s; };
+const cveState = c => S.gameTime >= c.exploitAt ? 'exploited' : S.gameTime >= c.pocAt ? 'poc' : 'pub';
+const cveSev = c => c.cvss >= 9 ? 'critical' : c.cvss >= 7 ? 'high' : c.cvss >= 4 ? 'medium' : 'low';
+const cveFixAvail = c => S.gameTime >= c.fixAt;
+const cveKnown = c => hasSec('debsecan') || c.scanned;
+function cveAffected(c) { return S.machines.filter(m => !c.done[m.id] && machinePkgs(m).includes(c.pkg)); }
+const rnd = (a, b) => a + Math.random() * (b - a);
+function pkgVer(pkg, n) { return PACKAGES[pkg].ver.replace('{d}', debianCur().v).replace('{n}', n); }
+function newCveId() { const y = TIME.startYear + Math.floor(S.gameTime / MONTH_SEC / TIME.yearMonths); let id; do { id = 'CVE-' + y + '-' + String(10000 + Math.floor(Math.random() * 89999)); } while (S.cves.some(c => c.id === id)); return id; }
+function publishCve(opt) {
+  opt = opt || {};
+  const mine = [...fleetPkgs()];
+  const pkg = opt.pkg || (mine.length && Math.random() < CVE.mineShare ? mine[Math.floor(Math.random() * mine.length)] : Object.keys(PACKAGES)[Math.floor(Math.random() * Object.keys(PACKAGES).length)]);
+  const kinds = PKG_KINDS[pkg], kind = opt.kind || kinds[Math.floor(Math.random() * kinds.length)];
+  const [lo, hi] = CVE_KINDS[kind];
+  const cvss = opt.cvss || Math.round(rnd(lo, hi) * 10) / 10;
+  const now = S.gameTime, day = TIME.daySec;
+  const zero = !opt.legend && !opt.credit && Math.random() < CVE.zeroDayChance;
+  const rev = 2 + Math.floor(Math.random() * 12);
+  const c = { id: newCveId(), pkg, kind, cvss, vec: ['privesc'].includes(kind) ? 'local' : 'net', pub: now,
+    pocAt: now + (opt.legend ? CVE.legendPocDays : rnd(...CVE.pocDays)) * day,
+    exploitAt: now + (opt.legend ? CVE.legendExploitDays : rnd(...CVE.pocDays) + rnd(...CVE.exploitDays)) * day,
+    fixAt: zero ? now + rnd(...CVE.zeroFixDays) * day : now, zeroday: zero,
+    vulnVer: pkgVer(pkg, rev), fixVer: pkgVer(pkg, rev + 1), status: 'open', done: {}, mitig: false, sched: false,
+    scanned: false, scanAt: 0, legend: opt.legend || null, credit: !!opt.credit, notified: false };
+  S.cves.unshift(c);
+  c.hit = cveAffected(c).length > 0;
+  if (opt.credit) { c.hit = true; for (const m of S.machines) c.done[m.id] = true; closeCve(c); }
+  else if (!G.silent && cveKnown(c) && cveAffected(c).length) {
+    if (!opt.legend) toast(t('cve_new_toast', { sev: t('sev_' + cveSev(c)), id: c.id, pkg }));
+    if (cveSev(c) === 'critical') S.vulnAlert = true;
+  }
+  trimCves();
+  return c;
+}
+function trimCves() {
+  const closed = S.cves.filter(c => c.status !== 'open');
+  if (S.cves.length > CVE.maxKept && closed.length) { const drop = new Set(closed.slice(-(S.cves.length - CVE.maxKept)).map(c => c.id)); S.cves = S.cves.filter(c => !drop.has(c.id)); }
+}
+function closeCve(c) {
+  if (c.status !== 'open') return;
+  c.status = c.hit ? 'patched' : 'na'; c.closedAt = S.gameTime;
+  if (!c.hit) return;
+  S.stats.cvePatched++; S.stats.patchDelaySum += c.closedAt - c.pub;
+  if (c.legend) S.stats.legendsSurvived = (S.stats.legendsSurvived || 0) + 1;
+}
+const patchCost = m => Math.max(CVE.patchCostMin, Math.ceil(TIERS[m.tier].base * CVE.patchCostPct));
+const mitigCost = c => (PACKAGES[c.pkg].cat === 'web' && hasSec('waf')) ? 0 : Math.max(CVE.mitigCostMin, Math.ceil(cveAffected(c).reduce((a, m) => a + TIERS[m.tier].base, 0) * CVE.mitigCostPct));
+function patchMachines(c, list, half, auto) {
+  if (!cveFixAvail(c) || !cveKnown(c)) return false;
+  const cost = list.reduce((a, m) => a + patchCost(m), 0);
+  if (S.money < cost) { if (!auto) sfx('error'); return false; }
+  S.money -= cost;
+  const pk = PACKAGES[c.pkg];
+  for (const m of list) {
+    c.done[m.id] = true;
+    if (!m.place) continue;
+    if (pk.reboot && !(pk.kernel && hasRs('livepatch'))) downMachine(m, CVE.rebootDays * (half ? 0.5 : 1), 'reboot');
+    if (!hasRs('preprod') && Math.random() < CVE.regression) { downMachine(m, CVE.regressionDays, 'regression'); if (!G.silent && !auto) toast(t('cve_regression', { host: m.host })); }
+  }
+  if (!cveAffected(c).length) closeCve(c);
+  if (!G.silent && list.length) toast(auto ? t('cve_auto', { id: c.id }) : t('cve_patched_toast', { id: c.id, n: list.length }));
+  sfx('install'); Save.soon();
+  return true;
+}
+function mitigateCve(c) {
+  const cost = mitigCost(c);
+  if (c.mitig || S.money < cost) { sfx('error'); return false; }
+  S.money -= cost; c.mitig = true; sfx('upgrade'); Save.soon(); return true;
+}
+// nouvelles machines : paquets à jour pour les CVE déjà corrigeables
+function freshInstall(m) { for (const c of S.cves) if (c.status === 'open' && cveFixAvail(c)) c.done[m.id] = true; }
+function checkDays() {
+  const d = Math.floor(S.gameTime / TIME.daySec);
+  if (S.dayIndex == null) S.dayIndex = d;
+  let guard = 0;
+  while (S.dayIndex < d && guard++ < 400) { S.dayIndex++; onNewDay(); }
+  if (S.dayIndex < d) S.dayIndex = d;
+}
+function onNewDay() {
+  S.sec.rep = Math.min(100, S.sec.rep + SECURITY.repRegenPerDay);
+  if (!S.machines.length) return;
+  if (Math.random() < 1 / CVE.meanDays) publishCve();
+  // CVE légendaires
+  const era = curEra();
+  for (const L of LEGENDS) if (!S.legends[L.id] && era >= L.era && fleetPkgs().has(L.pkg) && Math.random() < CVE.legendChancePerDay) {
+    S.legends[L.id] = true;
+    const c = publishCve({ pkg: L.pkg, kind: L.kind, cvss: L.cvss, legend: L.id });
+    if (!G.silent) legendAlert(c);
+  }
+  // découvertes de l'équipe (red team, bug bounty)
+  const disc = RESEARCH.reduce((a, r) => a + (hasRs(r.id) && r.discover ? r.discover : 0), 0);
+  if (disc && Math.random() < CVE.discoverPerDay * disc) {
+    const c = publishCve({ credit: true }); S.sec.rep = Math.min(100, S.sec.rep + 2); S.ti += 30;
+    if (!G.silent) toast(t('cve_discovered', { id: c.id }));
+  }
+  for (const c of S.cves) {
+    if (c.status !== 'open') continue;
+    if (c.scanAt && !c.scanned && S.gameTime >= c.scanAt) c.scanned = true;
+    const aff = cveAffected(c);
+    if (!aff.length) { if (cveFixAvail(c)) closeCve(c); continue; }
+    c.hit = true;
+    const st = cveState(c);
+    if (st === 'exploited' && !c.notified && !G.silent) { c.notified = true; toast(t('cve_exploited_toast', { id: c.id })); if (cveKnown(c)) S.vulnAlert = true; }
+    const ageFix = (S.gameTime - c.fixAt) / TIME.daySec;
+    if (c.sched && cveFixAvail(c)) { if (patchMachines(c, aff, true, true)) c.sched = false; continue; }
+    const auto = (hasRs('ansible') && ageFix >= CVE.autoAllDays) || (hasSec('unattended') && c.cvss < 7 && ageFix >= CVE.autoLowDays);
+    if (auto && cveFixAvail(c)) patchMachines(c, aff, false, true);
+  }
+}
+function legendAlert(c) {
+  sfx('alarm'); vib(FX.vibCrit); shake();
+  Modal.open({ cls: 'alert', title: t('legend_title'), body: [h('div', { class: 'an-ic' }, '☠️'), h('h3', null, t('legend_' + c.legend)),
+    h('p', null, t('legend_desc', { name: t('legend_' + c.legend), pkg: c.pkg, d: t('days_n', { n: CVE.legendExploitDays }) }))],
+    buttons: [{ label: '🐞 ' + t('legend_go'), onClick: () => { showView('vulnwatch'); openCve(c.id); } }, { label: t('close'), cls: 'cy' }] });
+}
+
+/* =====================================================================
    === SYSTEM: game loop ===
    ===================================================================== */
 function tick(dtReal) {
@@ -1440,7 +2037,10 @@ function tick(dtReal) {
   S.gameTime += dt;
   computeProd();
   advance(dt);
+  checkDays();
   checkMonth();
+  launchAttacks(dt);
+  sampleUptime();
   G.bill = billEstimate();
   if (S.debt.since != null && S.money >= 0) { S.debt.since = null; toast(t('debt_cleared')); }
   if (performance.now() - G.lastClickAt > CLICK.comboGraceMs && G.combo > 0) G.combo = Math.max(0, G.combo - CLICK.comboDropPerSec * dtReal);
@@ -1504,7 +2104,7 @@ function applyOffline(sec) {
   while (left > 0) {
     const step = Math.min(left, MONTH_SEC - (S.gameTime % MONTH_SEC) + 1e-6);
     S.gameTime += step; left -= step;
-    computeProd(); advance(step, true); checkMonth();
+    computeProd(); advance(step, true); checkDays(); checkMonth();
   }
   if (sec >= TIME.offlineMinSec && (S.money !== m0 || S.followers > f0)) {
     Modal.open({ title: t('offline_title'), body: [h('p', null, t('offline_desc', { t: fmtDur(s) })),
@@ -1620,7 +2220,8 @@ function updateHud(dt) {
   setText($('#h-date'), '📅 ' + gameDate(S.gameTime));
   setText($('#h-bill'), t('hud_bill', { a: money(G.bill.total), v: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) }));
   $('#h-money').classList.toggle('neg', S.money < 0);
-  setText($('#h-threat'), '🛡 ' + t('threat_low'));
+  if (!G.thrN || ++G.thrN % 30 === 0) { G.thr = threatLevel(); G.thrN = G.thrN || 1; }
+  const th = $('#h-threat'); setText(th, '🛡 ' + t('threat_' + G.thr)); th.className = 'threat thr' + G.thr;
 }
 
 /* =====================================================================
@@ -1629,14 +2230,15 @@ function updateHud(dt) {
 function renderNav() {
   const parent = MORE_VIEWS.some(v => v.id === G.view) ? 'more' : G.view;
   $('#nav').replaceChildren(...TABS.map(tb => h('button', { class: tb.id === parent ? 'on' : '', 'aria-label': t(tb.key),
-    onclick: () => { sfx('blip'); showView(tb.id); } }, h('span', { class: 'ic' }, tb.icon), h('span', null, t(tb.key)))));
+    onclick: () => { sfx('blip'); showView(tb.id); } }, h('span', { class: 'ic' }, tb.icon), h('span', null, t(tb.key)),
+    tb.id === 'more' && S.vulnAlert ? h('i', { class: 'badge' }) : null)));
 }
 function showView(id) {
   G.view = id; G.live = null;
   const v = $('#view'); v.replaceChildren(VIEWS[id] ? VIEWS[id]() : VIEWS.map()); v.scrollTop = 0;
   renderNav();
 }
-function renderAll() { computeProd(); document.documentElement.lang = lang(); renderHud(); showView(G.view); }
+function renderAll() { computeDefense(); computeProd(); document.documentElement.lang = lang(); renderHud(); showView(G.view); }
 
 /* =====================================================================
    === UI: map / tap ===
@@ -1708,6 +2310,7 @@ function regionPin(x, y, places, label) {
     sv('text', { 'text-anchor': 'middle', y: 19, 'font-size': 7.5, fill: '#c9ffe1', 'font-family': 'monospace', stroke: '#04100b', 'stroke-width': 2.5, 'paint-order': 'stroke' }, label));
   if (places.length > 1) g.append(sv('circle', { cx: 7, cy: -7, r: 5, fill: col }), sv('text', { x: 7, y: -4.8, 'text-anchor': 'middle', 'font-size': 6.5, 'font-weight': 700, fill: '#02110a', 'font-family': 'monospace' }, String(places.length)));
   g.addEventListener('click', () => { sfx('blip'); pickPlace(places); });
+  for (const p of places) G.mapPins[p.id] = [x, y];
   return g;
 }
 function pickPlace(places) {
@@ -1783,6 +2386,7 @@ function geoSvg(key) {
   return svg;
 }
 function mapSvg(level) {
+  G.mapPins = { home: [160, 100] };
   if (level === 1) return citySvg();
   if (level >= 2) return geoSvg(['france', 'europe', 'world'][level - 2]);
   return neighborhoodSvg();
@@ -1792,10 +2396,10 @@ function mapBox() {
   const draw = () => {
     const u = mapUnlocked(), lv = G.mapLevel == null ? u : clamp(G.mapLevel, 0, u);
     const name = lv === 1 ? regionName(HOME_REGION) : t('map_level_' + lv);
-    wrap.replaceChildren(mapSvg(lv), h('div', { class: 'map-label' }, '◉ ' + name),
+    wrap.replaceChildren(...[mapSvg(lv), h('div', { class: 'map-label' }, '◉ ' + name),
       u > 0 ? h('div', { class: 'map-zoom' },
         h('button', { 'aria-label': t('map_zoom_in'), disabled: lv <= 0, onclick: () => { G.mapLevel = lv - 1; sfx('blip'); draw(); } }, '+'),
-        h('button', { 'aria-label': t('map_zoom_out'), disabled: lv >= u, onclick: () => { G.mapLevel = lv + 1; sfx('blip'); draw(); } }, '−')) : null);
+        h('button', { 'aria-label': t('map_zoom_out'), disabled: lv >= u, onclick: () => { G.mapLevel = lv + 1; sfx('blip'); draw(); } }, '−')) : null].filter(Boolean));
   };
   draw();
   return wrap;
@@ -1858,6 +2462,13 @@ function effText(u) {
     : u.eff === 'pueAdd' ? (u.val < 0 ? '−' : '+') + Math.abs(u.val) : fmt(u.val);
   return t('eff_' + u.eff, { v });
 }
+// Barre de progression d'achat : se remplit tant qu'on ne peut pas payer, disparaît quand c'est achetable (le bouton s'allume)
+function setBar(bar, ratio, btn) {
+  const ready = ratio >= 1;
+  bar.parentNode.style.visibility = ready || ratio < 0 ? 'hidden' : 'visible';
+  bar.style.width = clamp(ratio * 100, 0, 100) + '%';
+  if (btn) btn.classList.toggle('ready', ready && !btn.disabled);
+}
 function upgradeCards(cat, rows) {
   return UPGRADES.filter(u => u.cat === cat).map(u => {
     const btn = h('button', { class: 'btn sm', onclick: () => buyUpgrade(u.id) });
@@ -1866,7 +2477,7 @@ function upgradeCards(cat, rows) {
       const L = lvl(u.id), maxed = u.max && L >= u.max, c = upCost(u, L);
       setText(lv, u.max === 1 ? '' : t('level', { v: L }));
       setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || S.money < c;
-      bar.style.width = (maxed ? 100 : clamp(S.money / c * 100, 0, 100)) + '%';
+      setBar(bar, maxed ? -1 : S.money / c, btn);
       setText(miss, maxed || S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
     });
     return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, u.icon),
@@ -1885,7 +2496,7 @@ function machineCards(rows) {
       const c = tierCost(i), n = G.prod.cnt[i] || 0, next = MILESTONES.counts.find(x => x > n);
       setText(own, t('owned', { n: ownedOfTier(i) }));
       setText(btn, money(c)); btn.disabled = S.money < c;
-      bar.style.width = clamp(S.money / c * 100, 0, 100) + '%';
+      setBar(bar, S.money / c, btn);
       setText(miss, S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
       setText(ms, next ? t('milestone_next', { n, m: next }) : t('milestone_max'));
       setText(where, S.places.some(p => fitsIn(p, i)) ? '' : t('buy_to_stock'));
@@ -1907,9 +2518,9 @@ function placeCards(rows) {
     if (pt.rackSlots) lines.push(t('pl_rack_info', { n: pt.rackSlots, i: pt.racksIncl }));
     rows.push(() => {
       const c = placeCost(k), regs = regionsFor(k).length;
-      setText(own, placesOfType(k).length ? t('owned', { n: placesOfType(k).length }) : '');
+      setText(own, placesOfType(k).length ? t('pl_owned', { n: placesOfType(k).length }) : '');
       setText(btn, money(c)); btn.disabled = S.money < c || !regs;
-      bar.style.width = clamp(S.money / c * 100, 0, 100) + '%';
+      setBar(bar, regs ? S.money / c : -1, btn);
       setText(miss, S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
     });
     return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, pt.icon),
@@ -1948,8 +2559,8 @@ function machineBlock(m, refs) {
     h('span', { class: 'led', style: `animation-delay:-${(m.id * 0.37) % 1.3}s` }), h('span', { class: 'mi' }, tr.icon),
     h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier))), fps, pips);
   refs.push(() => {
-    const mv = inTransit(m); el.classList.toggle('moving', mv);
-    setText(fps, mv ? t('m_moving') : t('fps_v', { v: fmt(machineFps(m)) }));
+    const mv = inTransit(m), dn = isDown(m); el.classList.toggle('moving', mv); el.classList.toggle('down', dn);
+    setText(fps, mv ? t('m_moving') : dn ? t('m_down_' + (m.downWhy || 'attack')) : t('fps_v', { v: fmt(machineFps(m)) }));
     // pips : colonnes = améliorations, hauteur = niveau
     [...pips.children].forEach((pi, k) => { const u = MACHINE_UPS[k % 4], row = Math.floor(k / 4); pi.className = (u.max - 1 - row) < mupLvl(m, u.id) ? 'on' : ''; });
     const can = evolveCheck(m).ok;
@@ -2081,8 +2692,9 @@ function openMachine(id) {
       h('div', { class: 'mhead' }, h('span', { class: 'mi' }, tr.icon), h('div', { class: 'grow' }, h('b', null, m.host), h('div', { class: 'up-desc' }, tierName(m.tier))),
         h('button', { class: 'btn sm cy', onclick: () => openRename(m, build) }, '✏️')),
       h('div', null, fpsChip, h('span', { class: 'chip' }, t('slots_n', { n: tr.size })), h('span', { class: 'chip' }, t('watts', { v: tr.w })),
-        h('span', { class: 'chip' }, '🐧 ' + t('m_os')), h('span', { class: 'chip' }, p ? t('m_where', { p: placeName(p) }) : t('m_in_stock')),
-        inTransit(m) ? h('span', { class: 'chip', style: 'color:var(--orange)' }, t('m_moving')) : null),
+        h('span', { class: 'chip' }, '🐧 Debian ' + debName(debianCur())), h('span', { class: 'chip' }, p ? t('m_where', { p: placeName(p) }) : t('m_in_stock')),
+        inTransit(m) ? h('span', { class: 'chip', style: 'color:var(--orange)' }, t('m_moving')) : null,
+        isDown(m) ? h('span', { class: 'chip', style: 'color:var(--red)' }, t('m_down_' + (m.downWhy || 'attack'))) : null),
       h('div', { class: 'h2' }, t('m_upgrades') + ' · ' + t('m_total', { v: Math.round(machineBonus(m) * 100) })), ...ups, evoBox,
       h('div', { class: 'btns', style: 'margin-top:12px' },
         p && S.places.length > 1 ? h('button', { class: 'btn sm', onclick: () => openMove(m, () => { Modal.close(rec); refreshPlace(); }) }, '🚚 ' + t('m_move')) : null,
@@ -2171,6 +2783,222 @@ VIEWS.energy = () => {
   return el;
 };
 
+/* =====================================================================
+   === UI: security ===
+   ===================================================================== */
+function defText(def) { return Object.keys(def).map(k => t('vec_' + k) + ' −' + Math.round(def[k] * 100) + ' %').join(' · '); }
+function secItemDesc(it) {
+  const p = [];
+  if (it.def) p.push(defText(it.def));
+  if (it.detect) p.push(t('sec_detect', { v: Math.round(it.detect * 100) }));
+  if (it.monthly) p.push(t('pl_month', { v: money(it.monthly) }));
+  if (I18N.fr['secd_' + it.id]) p.push(t('secd_' + it.id));
+  return p.join(' · ');
+}
+function secCard(icon, name, desc, btn, extra) {
+  return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, icon),
+    h('div', { class: 'grow' }, h('div', { class: 'up-name' }, name), h('div', { class: 'up-desc' }, desc), extra || null), btn));
+}
+function secItemCards(grp, rows) {
+  return SEC_ITEMS.filter(it => it.grp === grp).map(it => {
+    const btn = h('button', { class: 'btn sm', onclick: () => { if (buySec(it.id)) showSecTab(); } });
+    const note = h('div', { class: 'up-desc gold' });
+    rows.push(() => {
+      const own = hasSec(it.id), locked = it.req && !hasSec(it.req);
+      setText(btn, own ? '✓' : money(it.cost)); btn.disabled = own || locked || S.money < it.cost;
+      btn.classList.toggle('ready', !btn.disabled);
+      setText(note, locked ? t('sec_req', { r: t('sec_' + it.req) }) : '');
+    });
+    return secCard(({ mon: '📡', hard: '🔩' })[grp], t('sec_' + it.id), secItemDesc(it), btn, note);
+  });
+}
+function showSecTab() { const y = $('#view').scrollTop; showView('security'); $('#view').scrollTop = y; }
+function sparkBars(vals, max, col) {
+  const w = 100 / vals.length;
+  return h('div', { style: 'display:flex; align-items:flex-end; gap:2px; height:44px' }, vals.map(v => h('i', { style: `flex:1; height:${max ? Math.max(2, v / max * 44) : 2}px; background:${col}; border-radius:2px; opacity:.85` })));
+}
+VIEWS.security = () => {
+  const tabs = ['over', 'def', 'rs', 'log'], tab = G.secTab || 'over', rows = [];
+  const head = h('div', { class: 'chips' }, tabs.map(k => h('button', { class: k === tab ? 'on' : '', onclick: () => { G.secTab = k; showView('security'); } }, t('sec_tab_' + k))));
+  const body = h('div'), add = (...k) => body.append(...k.flat(Infinity).filter(Boolean));
+  if (!installedMachines().length) body.append(h('div', { class: 'card dim' }, '🤖 ' + t('sec_no_machine')));
+  if (tab === 'over') {
+    const kv = h('div'), vec = h('div'), dash = h('div');
+    rows.push(() => {
+      const lv = threatLevel(), apm = attacksPerMin(), st = S.stats.attacks, tot = st.blocked + st.partial + st.success;
+      kv.replaceChildren(...[
+        [t('sec_threat'), h('b', { class: 'thr' + lv }, t('threat_' + lv))], [t('sec_era'), t('era_' + curEra())],
+        [t('sec_rate'), String(apm)], [t('sec_blocked'), tot ? Math.round(st.blocked / tot * 100) + ' %' : '—'],
+        [t('sec_rep'), Math.round(S.sec.rep) + ' / 100 (' + t('sec_rep_mul', { v: repMul().toFixed(2) }) + ')'], [t('sec_ti'), fmt(S.ti)],
+        hasSec('zabbix') ? [t('sec_uptime'), G.uptime.length ? (G.uptime.reduce((a, b) => a + b, 0) / G.uptime.length * 100).toFixed(2) + ' %' : '—'] : null
+      ].filter(Boolean).map(([k, v]) => h('div', { class: 'kv' }, h('span', null, k), h('b', null, v))));
+      vec.replaceChildren(...DEF_CATS.map(c => {
+        const active = ATTACKS.some(A => A.cat === c && A.era <= curEra()), d = G.def[c].d;
+        return h('div', { class: 'vecrow' + (active ? '' : ' dim') }, h('span', { class: 'vecname' }, t('vec_' + c)),
+          h('div', { class: 'bar grow', style: 'margin:0' }, h('i', { style: `width:${d * 100}%` })), h('b', null, Math.round(d * 100) + ' %'));
+      }));
+      if (hasSec('promgraf')) {
+        const now = performance.now(), B = SECURITY.dashBuckets, bs = SECURITY.dashBucketS * 1000;
+        const blk = new Array(B).fill(0), bad = new Array(B).fill(0);
+        for (const x of G.atkHist) { const i = B - 1 - Math.floor((now - x.t) / bs); if (i >= 0) (x.o === 'blocked' ? blk : bad)[i]++; }
+        const mx = Math.max(1, ...blk.map((v, i) => v + bad[i]));
+        dash.replaceChildren(h('div', { class: 'up-desc' }, t('sec_dash')), sparkBars(blk, mx, 'var(--green)'), sparkBars(bad, mx, 'var(--red)'),
+          h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:var(--green)' }), t('out_blocked')), h('span', null, h('i', { style: 'background:var(--red)' }), t('out_partial') + ' / ' + t('out_success'))));
+      }
+    });
+    add(h('div', { class: 'card' }, kv), hasSec('promgraf') ? h('div', { class: 'card' }, dash) : null,
+      h('div', { class: 'h2' }, t('sec_by_vec')), h('div', { class: 'card' }, vec));
+  } else if (tab === 'def') {
+    const fws = S.sec.fw.map((L, i) => {
+      const btn = h('button', { class: 'btn sm', onclick: () => { if (buyFirewall(i)) showSecTab(); } });
+      rows.push(() => { const max = L >= FIREWALL.levels.length, c = max ? 0 : fwCost(i, L); setText(btn, max ? t('maxed') : money(c)); btn.disabled = max || S.money < c; btn.classList.toggle('ready', !btn.disabled); });
+      const cur = L ? t('fw_' + FIREWALL.levels[L - 1].id) + ' · ' + t('lvl_of', { a: L, b: FIREWALL.levels.length }) : t('sec_fw_empty');
+      const nx = FIREWALL.levels[L];
+      return secCard('🧱', t('sec_fw_slot', { n: i + 1 }) + ' — ' + cur, nx ? (L ? t('sec_fw_up', { name: t('fw_' + nx.id) }) : t('sec_fw_install', { name: t('fw_' + nx.id) })) + ' : ' + defText(nx.def) : defText(FIREWALL.levels[L - 1].def), btn);
+    });
+    const nx = DEBIAN[(S.sec.debian || 0) + 1], dbtn = h('button', { class: 'btn sm', onclick: () => { if (distUpgrade()) showSecTab(); } });
+    rows.push(() => { setText(dbtn, nx ? money(nx.cost) : t('maxed')); dbtn.disabled = !nx || S.money < nx.cost; dbtn.classList.toggle('ready', !dbtn.disabled); });
+    add(h('div', { class: 'h2' }, '🧱 ' + t('sec_fw', { n: FIREWALL.slots })), fws,
+      h('div', { class: 'h2' }, '🐧 ' + t('sec_debian')),
+      secCard('🐧', 'Debian ' + debName(debianCur()), nx ? t('sec_dist', { v: debName(nx) }) + ' : ' + t('sec_all', { v: Math.round(nx.all * 100) }) : t('sec_dist_max'), dbtn),
+      h('div', { class: 'h2' }, '📡 ' + t('sec_mon')), secItemCards('mon', rows),
+      h('div', { class: 'h2' }, '🔩 ' + t('sec_hard')), secItemCards('hard', rows));
+  } else if (tab === 'rs') {
+    const bal = h('div', { class: 'card' });
+    rows.push(() => setText(bal, '🧠 ' + t('rs_ti', { v: fmt(S.ti) })));
+    add(bal, RESEARCH.map(r => {
+      const btn = h('button', { class: 'btn sm cy', onclick: () => { if (buyResearch(r.id)) showSecTab(); } }), note = h('div', { class: 'up-desc gold' });
+      rows.push(() => {
+        const own = hasRs(r.id), locked = r.req && !hasRs(r.req);
+        setText(btn, own ? '✓' : t('rs_cost', { v: r.cost })); btn.disabled = own || locked || S.ti < r.cost;
+        btn.classList.toggle('ready', !btn.disabled); setText(note, locked ? t('sec_req', { r: t('rs_' + r.req) }) : '');
+      });
+      const desc = [r.def ? defText(r.def) : null, I18N.fr['rsd_' + r.id] ? t('rsd_' + r.id) : null].filter(Boolean).join(' · ');
+      return secCard(hasRs(r.id) ? '✅' : r.req && !hasRs(r.req) ? '🔒' : '🔬', t('rs_' + r.id), desc, btn, note);
+    }));
+  } else {
+    const f = G.logFilter || 'all';
+    const chips = h('div', { class: 'chips' }, ['all', 'blocked', 'partial', 'success'].map(k => h('button', { class: k === f ? 'on' : '', onclick: () => { G.logFilter = k; showView('security'); } }, k === 'all' ? t('log_all') : t('out_' + k))));
+    const sel = h('select', { class: 'txt', style: 'margin-bottom:8px', onchange: e => { G.logType = e.target.value; showView('security'); } },
+      h('option', { value: '' }, t('log_all_types')), ATTACKS.map(A => h('option', { value: A.id, selected: G.logType === A.id }, t('atk_' + A.id))));
+    const list = S.sec.log.filter(e => (f === 'all' || e.o === f) && (!G.logType || e.a === G.logType));
+    add(chips, sel, list.length ? h('div', { class: 'card' }, list.map(e => h('div', { class: 'logrow ' + e.o },
+      h('span', null, { blocked: '🛡', partial: '⚠️', success: '🚨' }[e.o]),
+      h('div', { class: 'grow' }, h('b', null, t('atk_' + e.a)), h('small', null, e.host + ' · ' + gameDate(e.at) + ' · ' + (e.o === 'blocked' ? (e.by && e.by !== '—' ? t('log_by', { d: e.by }) : t('log_luck')) : e.o === 'success' ? t('out_success') + (e.v ? ' · −' + money(e.v) : '') : t('out_partial'))))))) : h('div', { class: 'card dim' }, t('log_empty')));
+  }
+  G.live = () => rows.forEach(f => f());
+  G.live();
+  return h('div', null, head, body);
+};
+
+/* =====================================================================
+   === UI: VulnWatch ===
+   ===================================================================== */
+function sevBadge(c) { const s = cveSev(c); return h('span', { class: 'sev sev-' + s }, c.cvss.toFixed(1) + ' ' + t('sev_' + s)); }
+function cveTitle(c) { return c.legend ? t('legend_' + c.legend) + ' — ' + t('cve_title_' + c.kind, { pkg: c.pkg }) : t('cve_title_' + c.kind, { pkg: c.pkg }); }
+VIEWS.vulnwatch = () => {
+  S.vulnAlert = false; renderNav();
+  const f = G.vw = G.vw || { q: '', sev: 'all', st: 'open', pkg: '', mine: false, sort: 'date' };
+  const list = h('div'), counters = h('div', { class: 'vw-counters' });
+  const ours = () => S.cves.filter(c => c.status === 'open' && cveKnown(c) && cveAffected(c).length);
+  const render = () => {
+    let L = S.cves.filter(c => (f.st === 'all' || (f.st === 'open' ? c.status === 'open' : c.status !== 'open'))
+      && (f.sev === 'all' || cveSev(c) === f.sev) && (!f.pkg || c.pkg === f.pkg) && (!f.mine || cveAffected(c).length || c.credit)
+      && (!f.q || (c.id + ' ' + c.pkg + ' ' + cveTitle(c)).toLowerCase().includes(f.q.toLowerCase())));
+    L = L.slice().sort((a, b) => f.sort === 'score' ? b.cvss - a.cvss : b.pub - a.pub);
+    list.replaceChildren(...(L.length ? L.map(c => {
+      const st = cveState(c), aff = cveAffected(c).length;
+      return h('button', { class: 'vw-row', onclick: () => openCve(c.id) },
+        h('div', { class: 'row' }, h('b', { class: 'vw-id' }, c.id), sevBadge(c)),
+        h('div', { class: 'vw-title' }, cveTitle(c)),
+        h('div', { class: 'vw-meta' }, h('span', { class: 'chip' }, c.pkg),
+          c.status !== 'open' ? h('span', { class: 'chip ok' }, c.credit ? t('cve_credit_short') : c.status === 'na' ? t('cve_fix_avail') : t('cve_fixed')) :
+          [st === 'exploited' ? h('span', { class: 'chip kev' }, t('cve_state_exploited')) : st === 'poc' ? h('span', { class: 'chip warnc' }, t('cve_state_poc')) : null,
+            c.zeroday && !cveFixAvail(c) ? h('span', { class: 'chip kev' }, '0-day') : null, c.mitig ? h('span', { class: 'chip' }, t('cve_mitigated')) : null,
+            aff ? h('span', { class: 'chip mine' }, cveKnown(c) ? t('cve_mine_n', { n: aff }) : t('cve_mine_unknown')) : null]));
+    }) : [h('div', { class: 'card dim' }, t('vw_none'))]));
+    const o = ours(), done = S.stats.cvePatched;
+    counters.replaceChildren(...[[t('vw_open_ours'), String(o.length)], [t('vw_exploited'), String(o.filter(c => cveState(c) === 'exploited').length)],
+      [t('vw_avg'), done ? t('days_n', { n: (S.stats.patchDelaySum / done / TIME.daySec).toFixed(1) }) : '—']].map(([k, v]) => h('div', null, h('b', null, v), h('small', null, k))));
+  };
+  const q = h('input', { class: 'txt', type: 'search', placeholder: t('vw_search'), value: f.q, oninput: e => { f.q = e.target.value; render(); } });
+  const sevChips = h('div', { class: 'chips' }, ['all', 'critical', 'high', 'medium', 'low'].map(k => h('button', { class: f.sev === k ? 'on' : '', onclick: () => { f.sev = k; showView('vulnwatch'); } }, k === 'all' ? t('log_all') : t('sev_' + k))));
+  const stSel = h('select', { class: 'txt', onchange: e => { f.st = e.target.value; render(); } }, ['open', 'all', 'closed'].map(k => h('option', { value: k, selected: f.st === k }, t('vw_status_' + k))));
+  const pkSel = h('select', { class: 'txt', onchange: e => { f.pkg = e.target.value; render(); } }, h('option', { value: '' }, t('vw_pkg_all')), Object.keys(PACKAGES).map(k => h('option', { value: k, selected: f.pkg === k }, k)));
+  const opts = h('div', { class: 'row', style: 'gap:8px; margin:8px 0' },
+    h('button', { class: 'btn sm ' + (f.mine ? '' : 'cy'), onclick: () => { f.mine = !f.mine; showView('vulnwatch'); } }, (f.mine ? '☑ ' : '☐ ') + t('vw_mine')),
+    h('button', { class: 'btn sm cy', onclick: () => { f.sort = f.sort === 'date' ? 'score' : 'date'; showView('vulnwatch'); } }, '↕ ' + t(f.sort === 'date' ? 'vw_sort_date' : 'vw_sort_score')));
+  const rssTxt = S.cves.slice(0, CVE.rssCount || 8).map(c => c.id + ' · ' + c.pkg + ' · CVSS ' + c.cvss.toFixed(1) + ' · ' + cveTitle(c)).join('   ◆   ') || t('vw_rss_empty');
+  render();
+  let n = 0; G.live = () => { if (++n % 10 === 0) render(); };
+  return h('div', null, backBtn(),
+    h('div', { class: 'vw-banner' }, h('div', { class: 'vw-logo' }, h('span', null, '◉'), ' Vuln', h('b', null, 'Watch')), h('div', { class: 'vw-tag' }, t('vw_tagline'))),
+    h('div', { class: 'vw-rss' }, h('span', { class: 'vw-rss-l' }, 'RSS'), h('div', { class: 'vw-rss-w' }, h('span', { class: 'vw-rss-t' }, rssTxt))),
+    counters, q, h('div', { class: 'row', style: 'gap:8px; margin-top:8px' }, stSel, pkSel), sevChips, opts, list);
+};
+function openCve(id) {
+  const c = S.cves.find(x => x.id === id); if (!c) return;
+  const body = h('div');
+  const rec = Modal.open({ cls: 'vw-modal', body, buttons: [{ label: t('close'), cls: 'cy' }] });
+  const build = () => {
+    const aff = cveAffected(c), known = cveKnown(c), fix = cveFixAvail(c), st = cveState(c);
+    const cost = aff.reduce((a, m) => a + patchCost(m), 0), mc = mitigCost(c);
+    const row = (k, v) => h('div', { class: 'kv' }, h('span', null, k), h('b', null, v));
+    const acts = [];
+    if (c.status === 'open' && aff.length) {
+      if (!known) acts.push(h('button', { class: 'btn sm cy', disabled: !!c.scanAt, onclick: () => { c.scanAt = S.gameTime + CVE.scanDays * TIME.daySec; build(); } }, c.scanAt ? t('cve_scanning') : '🔍 ' + t('cve_scan')));
+      else if (fix) {
+        acts.push(h('button', { class: 'btn sm', disabled: S.money < cost, onclick: () => { if (patchMachines(c, cveAffected(c))) build(); } }, '🩹 ' + t('cve_patch_all', { v: money(cost) })));
+        acts.push(h('button', { class: 'btn sm cy', disabled: c.sched, onclick: () => { c.sched = true; Save.soon(); build(); } }, c.sched ? t('cve_scheduled') : '🌙 ' + t('cve_schedule')));
+      }
+      if (!c.mitig) acts.push(h('button', { class: 'btn sm gold', disabled: S.money < mc, onclick: () => { if (mitigateCve(c)) build(); } }, '🧯 ' + t('cve_mitigate', { v: money(mc) })));
+      if (known) acts.push(h('button', { class: 'btn sm cy', onclick: () => openCveMachines(c, build) }, '🖥️ ' + t('cve_machines')));
+    }
+    body.replaceChildren(...[
+      h('div', { class: 'vw-id', style: 'font-size:17px' }, c.id), h('div', { style: 'margin:6px 0' }, sevBadge(c),
+        c.status === 'open' && st === 'exploited' ? h('span', { class: 'chip kev' }, t('cve_state_exploited')) : null),
+      h('h3', { style: 'margin:6px 0' }, cveTitle(c)), h('p', null, t('cve_desc_' + c.kind, { pkg: c.pkg })),
+      row(t('cve_state'), c.status !== 'open' ? (c.credit ? t('cve_credit') : c.status === 'na' ? t('cve_fix_avail') : t('cve_fixed')) : t('cve_state_' + st)),
+      row('CVSS', c.cvss.toFixed(1) + ' (' + t('sev_' + cveSev(c)) + ')'), row(t('cve_vector'), t('cve_vector_' + c.vec)),
+      row(t('cve_pkg'), c.pkg), row(t('cve_vuln'), '≤ ' + c.vulnVer), row(t('cve_fixver'), fix ? c.fixVer : t('cve_zeroday')),
+      row(t('cve_published'), gameDate(c.pub)), row(t('cve_patchmode'), PACKAGES[c.pkg].reboot && !(PACKAGES[c.pkg].kernel && hasRs('livepatch')) ? t('cve_reboot') : t('cve_noreboot')),
+      row(t('cve_affected'), c.status !== 'open' ? '0' : known ? String(aff.length) : t('cve_unknown')),
+      c.status === 'open' && aff.length && !fix ? h('p', { class: 'gold' }, t('cve_need_fix')) : null,
+      acts.length ? h('div', { class: 'btns' }, acts) : null].filter(Boolean));
+  };
+  build();
+  let n = 0; rec.live = () => { if (++n % 10 === 0) build(); };
+}
+function openCveMachines(c, after) {
+  const aff = cveAffected(c);
+  const rec = Modal.open({ title: c.id, body: aff.map(m => h('button', { class: 'pick', disabled: !cveFixAvail(c) || S.money < patchCost(m),
+    onclick: () => { if (patchMachines(c, [m])) { Modal.close(rec); after && after(); } } },
+    h('span', { class: 'up-ico' }, TIERS[m.tier].icon), h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, m.place ? placeName(placeById(m.place)) : t('m_in_stock'))),
+    h('b', { class: 'green' }, cveFixAvail(c) ? '🩹 ' + money(patchCost(m)) : '—'))), buttons: [{ label: t('close'), cls: 'cy' }] });
+}
+
+/* === UI: map fx (paquets d'attaque) === */
+function mapAttackFx(pid, out) {
+  if (G.silent || G.view !== 'map' || document.hidden) return;
+  const svg = $('.map-wrap svg'), pos = G.mapPins[pid];
+  if (!svg || !pos || G.mapFxLive >= SECURITY.mapFxMax) return;
+  const vb = svg.viewBox.baseVal, a = Math.random() * Math.PI * 2, R = Math.max(vb.width, vb.height);
+  const sx = clamp(pos[0] + Math.cos(a) * R, 0, vb.width), sy = clamp(pos[1] + Math.sin(a) * R, 0, vb.height);
+  const dot = sv('circle', { r: 2.6, fill: out === 'blocked' ? '#ffa53d' : '#ff4d5e' });
+  svg.append(dot); G.mapFxLive++;
+  const t0 = performance.now(), dur = 900;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur);
+    dot.setAttribute('cx', sx + (pos[0] - sx) * k); dot.setAttribute('cy', sy + (pos[1] - sy) * k);
+    if (k < 1) { requestAnimationFrame(step); return; }
+    dot.remove(); G.mapFxLive--;
+    const fx = out === 'blocked' ? sv('text', { x: pos[0] + 10, y: pos[1] - 8, 'font-size': 11, class: 'mapfx' }, '🛡')
+      : sv('circle', { cx: pos[0], cy: pos[1], r: 6, fill: 'none', stroke: '#ff4d5e', 'stroke-width': 3, class: 'boom' });
+    svg.append(fx); setTimeout(() => fx.remove(), 800);
+  };
+  requestAnimationFrame(step);
+}
+
 /* === UI: placeholders & more === */
 function soonView(id) {
   const d = SOON[id];
@@ -2181,7 +3009,8 @@ function soonView(id) {
 for (const id in SOON) VIEWS[id] = soonView(id);
 function backBtn() { return h('button', { class: 'back', onclick: () => showView('more') }, '← ' + t('tab_more')); }
 VIEWS.more = () => h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', onclick: () => { sfx('blip'); G.placeBack = 'more'; showView(v.id); } },
-  h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.phase ? h('small', { class: 'dim' }, '🔒') : null)));
+  h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.phase ? h('small', { class: 'dim' }, '🔒') : null,
+  v.id === 'vulnwatch' && S.vulnAlert ? h('i', { class: 'badge' }) : null)));
 VIEWS.stats = () => {
   const box = h('div', { class: 'card' });
   G.live = () => box.replaceChildren(...[
@@ -2301,6 +3130,12 @@ function openAdmin() {
       cheat('+' + fmt(ADMIN.cheatFollowers) + ' 👥', () => { S.followers += ADMIN.cheatFollowers; }),
       cheat('+' + ADMIN.cheatTI + ' TI', () => { S.ti += ADMIN.cheatTI; }),
       cheat('⏭ ' + t('adm_month'), () => { S.gameTime += MONTH_SEC; checkMonth(); })),
+    h('div', { class: 'btns', style: 'margin-top:8px' },
+      h('button', { class: 'btn sm ' + (G.godmode ? 'gold' : 'cy'), onclick: e => { G.godmode = !G.godmode; e.target.textContent = (G.godmode ? '☑ ' : '☐ ') + t('adm_god'); } }, (G.godmode ? '☑ ' : '☐ ') + t('adm_god')),
+      h('select', { class: 'txt', id: 'adm-atk' }, ATTACKS.map(A => h('option', { value: A.id }, t('atk_' + A.id)))),
+      h('button', { class: 'btn sm red', onclick: () => { const A = ATTACKS.find(x => x.id === $('#adm-atk').value); if (!resolveAttack(A, 'success')) toast(t('sec_no_machine')); } }, '🚨 ' + t('adm_attack')),
+      h('button', { class: 'btn sm cy', onclick: () => { const c = publishCve(); toast(c.id); } }, '🐞 ' + t('adm_cve')),
+      h('button', { class: 'btn sm cy', onclick: () => { const L = LEGENDS[Math.floor(Math.random() * LEGENDS.length)]; S.legends[L.id] = true; const c = publishCve({ pkg: L.pkg, kind: L.kind, cvss: L.cvss, legend: L.id }); Modal.closeAll(); legendAlert(c); } }, '☠️ ' + t('adm_cve_legend'))),
     h('div', { class: 'h2' }, t('adm_speed')), speedBox,
     h('div', { class: 'h2' }, t('adm_internal')), internals,
     h('div', { class: 'h2' }, '⚖️ ' + t('adm_balance')), balance,
@@ -2440,6 +3275,31 @@ async function runSelfTest() {
     for (const k in GEO_VIEWS) { const g = geoView(k); if (!g.land) return { ok: false, info: k }; }
     return { ok: true, info: REGIONS.length + ' régions' };
   });
+  await test('test_security', () => {
+    const saved = S, savedDef = G.def; G.silent = true; S = defaultState(); S.money = 1e9; computeDefense();
+    try {
+      const A = ATTACKS.find(a => a.id === 'sshbrute');
+      if (resolveAttack(A)) return { ok: false, info: 'attaque sans machine' };
+      const m = buyMachine(0); computeProd();
+      const p0 = successChance(A, m);
+      buySec('fail2ban'); buySec('sshkeys'); buyFirewall(0);
+      const p1 = successChance(A, m);
+      if (!(p1 < p0 * 0.5)) return { ok: false, info: 'défense ' + p0.toFixed(2) + '→' + p1.toFixed(2) };
+      const e = resolveAttack(A, 'success'); if (!e || !isDown(m) || S.sec.log.length !== 1) return { ok: false, info: 'réussite' };
+      const ti0 = S.ti; resolveAttack(A, 'blocked'); if (!(S.ti > ti0)) return { ok: false, info: 'TI' };
+      S.ti = 100; if (!buyResearch('tifeed') || !hasRs('tifeed') || S.ti !== 80) return { ok: false, info: 'recherche' };
+      // CVE : publication, aggravation, correctif, fermeture
+      const c = publishCve({ pkg: 'openssh-server', kind: 'rce', cvss: 9.8 });
+      m.downUntil = 0;
+      S.gameTime = c.exploitAt + 1; const pv = successChance(A, m);
+      if (!(pv > p1)) return { ok: false, info: 'CVE sans effet' };
+      if (patchMachines(c, cveAffected(c))) return { ok: false, info: 'patch sans scanner' };
+      const m2 = buyMachine(0); if (cveAffected(c).includes(m2)) return { ok: false, info: 'installation à jour' };
+      buySec('debsecan');
+      if (!patchMachines(c, cveAffected(c)) || c.status !== 'patched') return { ok: false, info: 'patch' };
+      return { ok: true, info: Math.round(p0 * 100) + ' % → ' + Math.round(p1 * 100) + ' %' };
+    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+  });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
     fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5' && fmt(0.012, 'short') === '0.012' && fmt(0.5, 'short') === '0.5');
@@ -2477,7 +3337,7 @@ function frame(now) {
 }
 function boot() {
   Save.load();
-  computeProd(); G.bill = billEstimate();
+  computeDefense(); computeProd(); G.bill = billEstimate();
   if (!S.settings.lang) S.settings.lang = detectLang();
   G.disp.money = S.money; G.disp.followers = S.followers;
   applySettings();
