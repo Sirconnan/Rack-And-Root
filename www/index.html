@@ -21,7 +21,7 @@
  - D2  $/s affiché = moyenne glissante sur 5 s de TOUT ce qui est gagné
        (clics + passif) : le joueur voit l'effet de ses taps en direct.
  - D3  Combo : chaque tap à moins de 450 ms du précédent ajoute un palier
-       (+2 % par palier, 25 paliers de base) ; le combo redescend vite
+       (+1 % par palier, 25 paliers de base) ; le combo redescend vite
        quand on arrête de taper.
  - D4  Avant les machines (phase 2), le clic a ses propres améliorations
        (clavier mécanique, alias bash, tmux…) pour que la phase 1 soit jouable.
@@ -71,6 +71,43 @@
        maison pleine et optimisée vers 45–60 min (≈ 4,5 K$/s passifs). Il faut
        alors vendre des petites machines pour des PC fixes, puis passer aux lieux
        de la phase 3. Équilibrage fin prévu en phase 9.
+ DECISIONS (phase 3)
+ - D24 RÉÉQUILIBRAGE (retour joueur : « on gagne trop, trop vite ») :
+       · rentabilité décroissante par palier : un palier coûte ~10× le précédent
+         pour ~5× la production (avant : 8× pour 8×) ; plus de slots = plus
+         rentable PAR SLOT, mais moins PAR DOLLAR ;
+       · revenu par follower 0,01 → 0,003 $/s ; monétisation plus chère et
+         moins forte (×5,7 au total au lieu de ×22) ;
+       · clic : améliorations ~10× plus chères, combo +1 %/palier ;
+       · machines : coût ×1,17 par unité (au lieu de 1,15), améliorations
+         par machine plus chères ; jalons à 25/50/100/250/500 (avant dès 5) ;
+       · factures mensuelles = dépense régulière (≈ 10–25 % des revenus).
+       Bot d'équilibrage (joue avec le vrai code, 1 tap/s, achats optimaux) :
+       salle louée ~35 min, local ~1 h 35, micro-datacenter ~2 h. Un joueur
+       humain sera plus lent : dans la cible de 2–3 h.
+ - D25 Les $ du jeu ne sont pas des $ réels : le prix du kWh est exprimé en $
+       du jeu (20 $/kWh à la maison) pour que l'électricité pèse dans le budget.
+       Facture = Σ(W) × 720 h × prix du kWh du lieu × PUE (+ eau, loyer,
+       internet/transit, assurance).
+ - D26 Ville de départ : Paris (sert au niveau « Ville » de la carte). Salle et
+       local : en France ; micro-DC : France ou Europe ; Tier III et campus :
+       monde entier (un seul campus par région). Prix du kWh selon la région.
+ - D27 Carte : niveau débloqué = lieu le plus lointain possédé (Paris = Ville,
+       autre ville française = France, Europe, Monde). Boutons + / − pour
+       zoomer parmi les niveaux débloqués. Contours faits main et très
+       simplifiés, affichés en grille de points (style terminal).
+ - D28 Les grands lieux (local et +) se remplissent par BAIES de 40 slots à
+       acheter (le micro-DC en inclut 1, le Tier III 5, le campus 25).
+ - D29 Impayés : découvert toléré 1 mois en jeu, puis chaque mois le lieu le
+       plus cher (hors maison) est coupé. Un lieu coupé ne produit plus et ne
+       coûte plus rien ; on le rallume à la main dès que le solde est positif.
+ - D30 Déménagement : 5 % du prix de base du palier + 100 $/slot, 1 jour en jeu
+       d'arrêt. Fermer un lieu acheté rembourse 50 % (lieu + baies) ; un lieu
+       loué ne rembourse rien. Les machines vont en stock.
+ - D31 Hors ligne : la progression avance mois par mois pour que chaque
+       facture tombe au bon moment.
+ - D32 Salaires, maintenance (phase 5), audits (phase 6), onduleurs et groupe
+       électrogène (phase 7) apparaissent déjà, verrouillés, dans Consommations.
  - D22 La « saveur Debian » (dist-upgrade) arrive avec la sécurité en phase 4 ;
        les machines affichent pour l'instant Debian 12 « bookworm ».
 =====================================================================
@@ -109,9 +146,10 @@ body.hc #app::after{display:none}
 .hud-row{display:flex; gap:8px; align-items:center; justify-content:space-between}
 .hud-res{display:flex; align-items:baseline; gap:6px; min-width:0}
 .hud-res b{font-size:20px; color:var(--green); text-shadow:var(--glow) #39ff8855; white-space:nowrap}
+.hud-res b.neg{color:var(--red); text-shadow:0 0 12px #ff4d5e88}
 .hud-res.f b{color:var(--cyan); text-shadow:var(--glow) #22e6ff55; font-size:17px}
 .hud-res small{color:var(--dim); font-size:12px; white-space:nowrap}
-.hud-sub{margin-top:4px; font-size:11.5px; color:var(--dim)}
+.hud-sub{margin-top:4px; font-size:11.5px; color:var(--dim); flex-wrap:wrap; row-gap:2px}
 .hud-sub span{white-space:nowrap}
 .threat{padding:1px 7px; border-radius:20px; border:1px solid var(--line); color:var(--green)}
 
@@ -262,6 +300,28 @@ input.txt{width:100%; min-height:44px; background:#000; color:var(--green); bord
 .fiber{stroke-dasharray:4 6; animation:dash 1s linear infinite}
 @keyframes dash{to{stroke-dashoffset:-20}}
 
+/* === UI: map (zoom) === */
+.map-zoom{position:absolute; right:6px; top:6px; display:flex; gap:6px}
+.map-zoom button{width:44px; height:44px; border-radius:10px; background:#050807cc; border:1px solid var(--line); color:var(--green); font-size:20px; font-weight:800}
+.map-zoom button[disabled]{opacity:.3}
+.chips{display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:6px; scrollbar-width:none}
+.chips button{flex:none; min-height:44px; padding:0 12px; border-radius:22px; border:1px solid var(--line); color:var(--dim); white-space:nowrap; background:var(--panel)}
+.chips button.on{border-color:var(--green); color:var(--green); background:#39ff8814}
+.chips button.off{border-color:var(--red); color:var(--red)}
+/* racks compacts (grands lieux) */
+.racks{display:grid; grid-template-columns:repeat(auto-fill, minmax(62px, 1fr)); gap:8px}
+.rk{--ru:6px; position:relative; height:calc(var(--n) * var(--ru) + 18px); border:2px solid #1d3d31; border-radius:6px; padding-top:14px;
+  background:repeating-linear-gradient(#030806 0 5px, #0a1712 5px 6px); background-origin:content-box; background-clip:content-box}
+.rk-l{position:absolute; top:1px; left:4px; font-size:9px; color:#3c6b55}
+.rk-m{position:absolute; left:3px; right:3px; margin-top:14px; border-radius:2px; background:var(--c); opacity:.9; font-size:10px; display:grid; place-items:center; overflow:hidden}
+.rk-m.moving{opacity:.35; background:repeating-linear-gradient(45deg,var(--c) 0 4px,#000 4px 8px)}
+.rk.ghost{display:grid; place-items:center; text-align:center; border-style:dashed; color:var(--dim); font-size:11px; padding:6px; background:none}
+.legend{display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11px; color:var(--dim); margin-top:6px}
+.legend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; vertical-align:-1px}
+.bigsum{font-size:26px; font-weight:800; color:var(--gold)}
+canvas.chart{width:100%; height:160px; display:block}
+.mach.moving{opacity:.55; border-style:dashed}
+
 /* === UI: nav === */
 #nav{flex:none; display:flex; height:calc(var(--nav-h) + var(--sab)); padding:0 var(--sar) var(--sab) var(--sal);
   background:#050807f2; border-top:1px solid var(--line); z-index:5}
@@ -314,10 +374,10 @@ input.txt{width:100%; min-height:44px; background:#000; color:var(--green); bord
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.2.0';
-const SAVE_VERSION = 2;
+const APP_VERSION = '0.3.0';
+const SAVE_VERSION = 3;
 const GAME_ID = 'rack-and-root';
-const PHASE = 2;
+const PHASE = 3;
 
 /* === DATA: time === */
 const TIME = {
@@ -338,7 +398,7 @@ const CLICK = {
   critChance: 0.03,
   critMult: 10,
   comboWindowMs: 450,   // tap suivant dans ce délai = +1 palier
-  comboStep: 0.02,      // +2 % par palier
+  comboStep: 0.01,      // +1 % par palier
   comboMax: 25,         // paliers max de base
   comboGraceMs: 600,    // délai avant que le combo redescende
   comboDropPerSec: 40,  // paliers perdus par seconde ensuite
@@ -348,54 +408,134 @@ const CLICK = {
 /* === DATA: machines === */
 // size = slots occupés · base = coût de base ($) · fps = followers/s · w = conso (W) · c = couleur UI
 const TIERS = [
-  { id:'rpi',   icon:'🍓', size:1,  base:50,    fps:0.5,   w:5,    c:'#ff4d8a', prefix:'rpi' },
-  { id:'mini',  icon:'📦', size:2,  base:400,   fps:5,     w:25,   c:'#9fb3c8', prefix:'mini' },
-  { id:'pc',    icon:'🖥️', size:3,  base:3000,  fps:40,    w:150,  c:'#22e6ff', prefix:'pc' },
-  { id:'tower', icon:'🗄️', size:4,  base:25000, fps:300,   w:400,  c:'#ffa53d', prefix:'tower' },
-  { id:'r1u',   icon:'🔲', size:6,  base:2e5,   fps:2500,  w:600,  c:'#39ff88', prefix:'r1u' },
-  { id:'r2u',   icon:'🔳', size:10, base:1.5e6, fps:20000, w:1100, c:'#b388ff', prefix:'r2u' },
-  { id:'pve',   icon:'🧊', size:10, base:8e6,   fps:0,     w:1300, c:'#ff7a1a', prefix:'pve' }  // via VM (phase 6)
+  { id:'rpi',   icon:'🍓', size:1,  base:50,    fps:0.5,  w:5,    c:'#ff4d8a', prefix:'rpi' },
+  { id:'mini',  icon:'📦', size:2,  base:600,   fps:3,    w:25,   c:'#9fb3c8', prefix:'mini' },
+  { id:'pc',    icon:'🖥️', size:3,  base:6000,  fps:15,   w:150,  c:'#22e6ff', prefix:'pc' },
+  { id:'tower', icon:'🗄️', size:4,  base:6e4,   fps:80,   w:400,  c:'#ffa53d', prefix:'tower' },
+  { id:'r1u',   icon:'🔲', size:6,  base:7e5,   fps:400,  w:600,  c:'#39ff88', prefix:'r1u' },
+  { id:'r2u',   icon:'🔳', size:10, base:8e6,   fps:2000, w:1100, c:'#b388ff', prefix:'r2u' },
+  { id:'pve',   icon:'🧊', size:10, base:5e7,   fps:0,    w:1300, c:'#ff7a1a', prefix:'pve' }  // via VM (phase 6)
 ];
-const MACHINE = { costGrowth:1.15, sellRatio:0.4, hostDigits:2, hostMax:63 };
+const MACHINE = { costGrowth:1.17, sellRatio:0.4, hostDigits:2, hostMax:63 };
 // 4 améliorations par machine : coût = base du palier × costFactor × growth^niveau ; bonus = +x par niveau
 const MACHINE_UPS = [
-  { id:'ram',  icon:'🧠', max:5, costFactor:0.10, growth:1.45, bonus:0.08 },
-  { id:'nvme', icon:'💾', max:5, costFactor:0.12, growth:1.45, bonus:0.08 },
-  { id:'nic',  icon:'🔌', max:5, costFactor:0.15, growth:1.45, bonus:0.10 },
-  { id:'cpu',  icon:'⚙️', max:5, costFactor:0.20, growth:1.45, bonus:0.12 }
+  { id:'ram',  icon:'🧠', max:5, costFactor:0.15, growth:1.5, bonus:0.08 },
+  { id:'nvme', icon:'💾', max:5, costFactor:0.18, growth:1.5, bonus:0.08 },
+  { id:'nic',  icon:'🔌', max:5, costFactor:0.22, growth:1.5, bonus:0.10 },
+  { id:'cpu',  icon:'⚙️', max:5, costFactor:0.30, growth:1.5, bonus:0.12 }
 ];
 const EVOLVE = { costFactor:0.6 };
-const MILESTONES = { counts:[5,10,25,50,100,150,200,300,400,500], mult:2 };
+const MILESTONES = { counts:[25,50,100,250,500], mult:2 };
+
+/* === DATA: geo (contours très simplifiés, lon/lat, faits main) === */
+const GEO_POLYS = {
+  na: [-168,66,-162,70,-140,70,-125,70,-95,72,-80,73,-62,67,-64,60,-56,52,-66,45,-70,42,-76,35,-81,31,-80,25,-82,28,-90,30,-97,27,-97,21,-92,18,-87,21,-88,16,-84,11,-79,8,-82,9,-86,13,-92,15,-105,20,-109,25,-114.5,31.5,-112.5,29,-110,23.2,-112,25,-115,28,-117,32.5,-120.5,34.5,-124,40,-124,48,-130,55,-140,60,-150,61,-158,57,-165,61],
+  greenland: [-55,60,-45,60,-20,70,-18,77,-30,83,-60,82,-70,78,-58,70],
+  sa: [-77,8,-72,12,-62,10.5,-50,1,-35,-5,-35,-9,-39,-14,-41,-22,-48,-26,-53,-34,-58,-38,-65,-41,-66,-47,-69,-52,-74,-53,-75,-46,-73,-37,-71,-28,-70,-18,-76,-14,-81,-5,-80,1],
+  africa: [-17,21,-16,12,-12,7,-8,4.5,-2,5,5,6,9,4,9.5,1,12,-5,13,-12,12,-18,15,-27,18,-34,20,-35,26,-34,32,-29,35,-24,40,-15,40,-10,39,-5,41,-1,43,2,51,11,43,12,39,17,37,22,34,28,32,31,25,32,20,31,15,32,10,34,11,37,5,37,-1,35,-6,36,-10,30,-13,27],
+  eurasia: [-10,36,-9,43,-2,43.5,-1.5,46,-4.5,48,2,51,5,53,8,54,8.5,57,10.5,57.5,11,59,5.5,58.5,5,62,15,69,25,71,40,68,60,69,70,73,80,73,100,78,110,74,130,72,140,72,160,70,180,68,180,65,170,60,162,58,156,51,156,57,150,60,140,59,135,54,141,52,140,47,135,43,129,35,126,38,122,40,121,31,118,25,110,21,109,12,106,9,105,8.6,103,10.5,101,13,100,13.5,100.2,10,102,6.5,104.3,1.2,103.3,1,101,3,100,6,98.3,8,98.5,13,97.6,16.5,94.5,16,94,19,92,22,87,21,80,15,77,8,73,17,72,21,67,25,61,25,57,26,56,27,52,27,48,30,50,26,52,24,56,26,59,22,55,17,48,14,43,13,39,21,35,28,34,31,36,36,30,36,26,38,26,40,23,40,22,37,20,40,19,42,13,45,12,44,16,41,16,38,12,42,8,44,3,43,0,40,-2,37,-6,36],
+  gb: [-5.7,50,1.4,51.3,1.7,52.7,0,53.5,-1.5,55,-2,57,-3,58.6,-5,58.6,-6,56.5,-4.8,54.8,-3,53.4,-5.2,51.7],
+  ie: [-10,51.6,-6,52,-6,54,-7.5,55.3,-10,54.2],
+  iceland: [-24,65.5,-22,66.4,-15,66.5,-13.5,65,-18,63.4,-22,63.8],
+  japan: [129.8,33.2,131,31.3,132,33.2,135,33.5,136.8,34.4,139,34.6,140.9,35.7,141,38,142,39.5,141.5,41.4,140,41.4,139.8,40,140,38.5,139,37.9,137,37,136,36,133,35.5,131,34.4],
+  hokkaido: [140,41.6,141.5,42.6,145.5,43.3,144,44,141.8,45.4,140,43.2],
+  australia: [114,-22,114,-34,117,-35,123,-34,131,-31.5,138,-35,141,-38,147,-38.5,150.2,-37.5,151.6,-33.9,153,-29,153,-25,146,-19,142,-11,141,-17,136,-15,137,-12,130,-11,127,-14,122,-18],
+  sumatra: [95,5.5,98,4,104,-2,106,-6,102,-4,97,1],
+  borneo: [109,2,111,-3,116,-4,119,1,117,7,113,3],
+  newguinea: [131,-1,141,-2.5,147,-6,150,-10,141,-9,137,-5],
+  madagascar: [44,-25,47,-25,50,-15,49,-12,44,-17],
+  nz: [172,-34.5,178,-38,175,-41.5,171,-44,167,-46,169,-44,174,-41],
+  europe: [-9.3,43.2,-8.9,41.9,-9.5,38.8,-8.9,37,-7.4,37.2,-6.3,36.5,-5.6,36,-4.4,36.7,-2,36.8,-0.7,37.6,0.2,38.8,-0.3,39.5,0.9,41,3.2,41.9,3.1,42.5,3.9,43.5,5.4,43.2,7.3,43.7,8.9,44.4,10.3,43.5,12.3,41.7,14.2,40.8,15.7,40,15.6,38,16.6,38.4,17.2,39.4,16.5,40.4,18.5,40.1,16.9,41.2,14.2,42.4,12.3,44.3,12.4,45.4,13.7,45.6,13.6,45.1,15.2,44.2,17.4,43,19.4,41.8,19.4,40.4,21,38.4,21.7,36.8,22.9,36.4,24,37.7,22.9,40.6,24.5,40.9,26.1,40.6,26.6,40.3,29,41,27.9,43.2,28.7,44.2,29.7,45.2,30.7,46.5,32.5,46.1,33.5,44.5,36.5,45.3,38.5,47.1,39.5,47.3,42,47,50,46.5,50,68,41,68,36,66.5,33,69.2,28,70.9,25.8,71.1,20,70,16,69,13,67.5,12,66,10.5,64.5,7.5,63,5,62,5,60.5,5.5,58.8,7,58,8.5,58.3,10.5,59.2,11.2,58.9,11.8,58,12.6,56.3,12.9,55.4,14.3,55.5,14.5,56.2,16.4,56.6,16.7,58,18,59,18.9,60.1,17.3,60.7,17.4,62.4,19.3,63.6,21,64.2,22.2,65.6,24.5,65.8,25.4,65,24.6,64.1,22.3,63.3,21.3,62.3,21.5,60.8,22.9,59.8,25.5,60.3,28,60.5,29.9,59.9,28,59.4,24,59.4,23.4,58.9,24.3,57.9,24,57,22.5,57.7,21,56.8,21.1,55.7,21.2,55.2,19.8,54.4,18.6,54.4,17,54.7,14.3,53.9,12.4,54.3,10.9,54,10,54.5,9.9,55,10.6,56.5,10.5,57.6,9.4,57.1,8.2,56.7,8.1,55.5,8.6,54.9,8.9,53.9,7,53.5,5,53.4,4.6,52.5,3.6,51.4,2.5,51.1,1.6,50.9,1.5,50.2,0.2,49.7,-0.2,49.3,-1.3,49.4,-1.9,49.7,-1.6,48.8,-2,48.6,-3.3,48.8,-4.7,48.4,-4.3,47.8,-2.5,47.3,-2.1,46.8,-1.2,46,-1.2,44.6,-1.5,43.6,-1.8,43.4,-3.8,43.5,-5.8,43.6,-8,43.7],
+  france: [2.5,51.1,4.2,49.95,4.9,49.8,5.8,49.5,6.4,49.5,8.2,48.95,7.6,47.6,7,47.5,6.1,46.4,7,45.9,6.6,45.1,7,44.2,7.5,43.8,6.2,43.1,4.8,43.4,3.9,43.5,3.1,42.5,1.7,42.5,-0.3,42.8,-1.8,43.4,-1.5,43.6,-1.2,44.6,-1.2,46,-2.1,46.8,-2.5,47.3,-4.3,47.8,-4.7,48.4,-3.3,48.8,-2,48.6,-1.6,48.8,-1.9,49.7,-1.3,49.4,-0.2,49.3,0.2,49.7,1.5,50.2,1.6,50.9],
+  corsica: [8.6,41.4,9.4,41.4,9.5,42.8,9.3,43,8.6,42.3],
+  sardinia: [8.2,41,9.6,41,9.6,39.2,8.4,38.9],
+  sicily: [12.4,38.1,15.6,38.3,15.1,36.7,12.5,37.6],
+  crete: [23.5,35.6,26.3,35.3,26,35,23.6,35.2],
+  anatolia: [26,40,26.4,38.2,27.3,37,28.3,36.7,30.5,36.2,32.6,36.1,36,36.6,42,37,42,41.5,36,41.7,33,42,29,41.2,27.5,40.4]
+};
+// Vues de la carte : bbox = [lonMin, latMin, lonMax, latMax] · step = pas de la grille de points (degrés)
+const GEO_VIEWS = {
+  france: { bbox:[-5.5,41.2,9.8,51.3], step:0.22, cos:true, polys:['europe','gb','corsica','sardinia'], hl:['france','corsica'] },
+  europe: { bbox:[-11,35,30,61], step:0.5, cos:true, polys:['europe','gb','ie','corsica','sardinia','sicily','crete','anatolia','africa','iceland'], hl:[] },
+  world:  { bbox:[-170,-50,180,75], step:2.6, cos:false, polys:['na','greenland','sa','africa','eurasia','gb','ie','iceland','japan','hokkaido','australia','sumatra','borneo','newguinea','madagascar','nz'], hl:[] }
+};
+// zone : fr | eu | world · cont : continent (fin du jeu) · kwh : multiplicateur du prix de l'électricité
+const REGIONS = [
+  { id:'paris',     lon:2.35,   lat:48.86,  zone:'fr', cont:'europe', kwh:1.0 },
+  { id:'lyon',      lon:4.84,   lat:45.76,  zone:'fr', cont:'europe', kwh:0.95 },
+  { id:'marseille', lon:5.37,   lat:43.30,  zone:'fr', cont:'europe', kwh:1.0 },
+  { id:'lille',     lon:3.06,   lat:50.63,  zone:'fr', cont:'europe', kwh:1.0 },
+  { id:'bordeaux',  lon:-0.58,  lat:44.84,  zone:'fr', cont:'europe', kwh:0.95 },
+  { id:'strasbourg',lon:7.75,   lat:48.58,  zone:'fr', cont:'europe', kwh:0.95 },
+  { id:'nantes',    lon:-1.55,  lat:47.22,  zone:'fr', cont:'europe', kwh:0.95 },
+  { id:'toulouse',  lon:1.44,   lat:43.60,  zone:'fr', cont:'europe', kwh:0.9 },
+  { id:'amsterdam', lon:4.90,   lat:52.37,  zone:'eu', cont:'europe', kwh:1.2 },
+  { id:'frankfurt', lon:8.68,   lat:50.11,  zone:'eu', cont:'europe', kwh:1.3 },
+  { id:'london',    lon:-0.13,  lat:51.51,  zone:'eu', cont:'europe', kwh:1.25 },
+  { id:'dublin',    lon:-6.26,  lat:53.35,  zone:'eu', cont:'europe', kwh:1.1 },
+  { id:'stockholm', lon:18.07,  lat:59.33,  zone:'eu', cont:'europe', kwh:0.6 },
+  { id:'madrid',    lon:-3.70,  lat:40.42,  zone:'eu', cont:'europe', kwh:1.0 },
+  { id:'milan',     lon:9.19,   lat:45.46,  zone:'eu', cont:'europe', kwh:1.15 },
+  { id:'warsaw',    lon:21.01,  lat:52.23,  zone:'eu', cont:'europe', kwh:0.9 },
+  { id:'ashburn',   lon:-77.49, lat:39.04,  zone:'world', cont:'amerique', kwh:0.8 },
+  { id:'montreal',  lon:-73.57, lat:45.50,  zone:'world', cont:'amerique', kwh:0.5 },
+  { id:'saopaulo',  lon:-46.63, lat:-23.55, zone:'world', cont:'amerique', kwh:0.9 },
+  { id:'singapore', lon:103.82, lat:1.35,   zone:'world', cont:'asie', kwh:1.2 },
+  { id:'tokyo',     lon:139.69, lat:35.69,  zone:'world', cont:'asie', kwh:1.3 },
+  { id:'mumbai',    lon:72.88,  lat:19.08,  zone:'world', cont:'asie', kwh:0.8 },
+  { id:'johannesburg', lon:28.05, lat:-26.20, zone:'world', cont:'afrique', kwh:0.9 },
+  { id:'lagos',     lon:3.38,   lat:6.52,   zone:'world', cont:'afrique', kwh:1.0 },
+  { id:'sydney',    lon:151.21, lat:-33.87, zone:'world', cont:'oceanie', kwh:1.1 }
+];
+const HOME_REGION = 'paris';
 
 /* === DATA: places === */
-// slots = capacité · maxTier = index du plus gros palier accepté (cf. TIERS)
+// slots = capacité max · maxTier = plus gros palier accepté (index TIERS) · kwh = prix du kWh en $ du jeu
+// pue = rendement énergétique · net = internet fixe / mois · netPerFps = transit / mois par follower/s produit
+// rent = loyer / mois · cost = prix d'achat (frais d'entrée si loué) · ins = assurance / mois · water = $ par kWh IT
+// rackSlots / racksIncl / rackCost = baies à acheter · zone = régions possibles (fr | eu | world) · perRegion = max par région
 const PLACE_TYPES = {
-  home: { icon:'🏠', slots:10, maxTier:2 }
+  home:    { icon:'🏠', slots:10,   maxTier:2, kwh:20, pue:1.0, net:100,  netPerFps:0,  rent:0,    cost:0,     ins:0,     water:0 },
+  room:    { icon:'🏢', slots:30,   maxTier:3, kwh:16, pue:1.3, net:800,  netPerFps:0,  rent:3000, cost:2e4,   ins:0,     water:0,   zone:'fr' },
+  local:   { icon:'🏭', slots:80,   maxTier:4, kwh:14, pue:1.5, net:5000, netPerFps:20, rent:0,    cost:1.5e6, ins:1e4,   water:0,   zone:'fr',    rackSlots:40, racksIncl:0,  rackCost:1e5 },
+  microdc: { icon:'🏬', slots:200,  maxTier:6, kwh:12, pue:1.6, net:5e4,  netPerFps:15, rent:0,    cost:4e7,   ins:2e5,   water:2,   zone:'eu',    rackSlots:40, racksIncl:1,  rackCost:1e6 },
+  tier3:   { icon:'🏛️', slots:1000, maxTier:6, kwh:10, pue:1.4, net:1e6,  netPerFps:10, rent:0,    cost:3e9,   ins:5e6,   water:1.5, zone:'world', rackSlots:40, racksIncl:5,  rackCost:2e7 },
+  hyper:   { icon:'🌐', slots:5000, maxTier:6, kwh:8,  pue:1.2, net:1e7,  netPerFps:5,  rent:0,    cost:1.5e11,ins:1e8,   water:1,   zone:'world', rackSlots:40, racksIncl:25, rackCost:3e8, perRegion:1 }
 };
+const PLACE = { costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:720, pueMin:1.05, detailedMax:30 };
+// déménagement : coût = base du palier × costFactor + perSlot × taille ; arrêt = jours en jeu
+const MOVE = { costFactor:0.05, perSlot:100, downtimeDays:1 };
+/* === DATA: bills === */
+const BILLS = { history:12, overdraftMonths:1, cats:['elec','water','rent','net','ins'],
+  colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d' } };
+const MAP = { levels:5, clusterPx:18 };
 
 /* === DATA: economy === */
 const ECONOMY = {
-  arpu: 0.01,     // $ par follower et par seconde
+  arpu: 0.003,    // $ par follower et par seconde
   churn: 0.005    // part de l'audience qui se désabonne chaque seconde
 };
 
-/* === DATA: upgrades (clic + monétisation) === */
-// eff: clickAdd | clickMul | critChance | comboMax | critMult | arpuMul | churnMul — max:0 = illimité
+/* === DATA: upgrades (clic, monétisation, énergie) === */
+// eff: clickAdd | clickMul | critChance | comboMax | critMult | arpuMul | churnMul | homeElecMul | kwhMul | pueAdd — max:0 = illimité
 const UPGRADES = [
-  { id:'kb',      icon:'⌨️', base:15,    growth:1.15, max:0, eff:'clickAdd',   val:1 },
-  { id:'alias',   icon:'🐚', base:150,   growth:1,    max:1, eff:'clickMul',   val:2 },
-  { id:'tmux',    icon:'🪟', base:800,   growth:3,    max:5, eff:'critChance', val:0.02 },
-  { id:'macro',   icon:'🎛️', base:2000,  growth:4,    max:4, eff:'comboMax',   val:25 },
-  { id:'nvim',    icon:'📝', base:5000,  growth:1.18, max:0, eff:'clickAdd',   val:12 },
-  { id:'awk',     icon:'💥', base:25000, growth:5,    max:3, eff:'critMult',   val:5 },
-  { id:'ed25519', icon:'🔑', base:40000, growth:1,    max:1, eff:'clickMul',   val:3 },
-  { id:'ads',        cat:'monet', icon:'📢', base:250,   growth:1,   max:1, eff:'arpuMul',  val:1.5 },
-  { id:'newsletter', cat:'monet', icon:'📰', base:900,   growth:2.5, max:3, eff:'churnMul', val:0.85 },
-  { id:'donate',     cat:'monet', icon:'💝', base:2500,  growth:1,   max:1, eff:'arpuMul',  val:1.5 },
-  { id:'seo',        cat:'monet', icon:'🔎', base:6000,  growth:3,   max:5, eff:'arpuMul',  val:1.2 },
-  { id:'statuspage', cat:'monet', icon:'🟢', base:12000, growth:1,   max:1, eff:'churnMul', val:0.8 },
-  { id:'premium',    cat:'monet', icon:'⭐', base:20000, growth:1,   max:1, eff:'arpuMul',  val:2 },
-  { id:'sponsor',    cat:'monet', icon:'🤝', base:80000, growth:1,   max:1, eff:'arpuMul',  val:2 }
+  { id:'kb',      icon:'⌨️', base:30,     growth:1.3,  max:0, eff:'clickAdd',   val:1 },
+  { id:'alias',   icon:'🐚', base:1500,   growth:1,    max:1, eff:'clickMul',   val:2 },
+  { id:'tmux',    icon:'🪟', base:4000,   growth:3,    max:5, eff:'critChance', val:0.02 },
+  { id:'macro',   icon:'🎛️', base:10000,  growth:4,    max:4, eff:'comboMax',   val:25 },
+  { id:'nvim',    icon:'📝', base:25000,  growth:1.35, max:0, eff:'clickAdd',   val:5 },
+  { id:'awk',     icon:'💥', base:120000, growth:5,    max:3, eff:'critMult',   val:5 },
+  { id:'ed25519', icon:'🔑', base:400000, growth:1,    max:1, eff:'clickMul',   val:2 },
+  { id:'ads',        cat:'monet', icon:'📢', base:1000,   growth:1, max:1, eff:'arpuMul',  val:1.25 },
+  { id:'newsletter', cat:'monet', icon:'📰', base:3000,   growth:3, max:3, eff:'churnMul', val:0.9 },
+  { id:'donate',     cat:'monet', icon:'💝', base:8000,   growth:1, max:1, eff:'arpuMul',  val:1.25 },
+  { id:'seo',        cat:'monet', icon:'🔎', base:20000,  growth:3, max:5, eff:'arpuMul',  val:1.1 },
+  { id:'statuspage', cat:'monet', icon:'🟢', base:60000,  growth:1, max:1, eff:'churnMul', val:0.85 },
+  { id:'premium',    cat:'monet', icon:'⭐', base:150000, growth:1, max:1, eff:'arpuMul',  val:1.5 },
+  { id:'sponsor',    cat:'monet', icon:'🤝', base:800000, growth:1, max:1, eff:'arpuMul',  val:1.5 },
+  { id:'solar',      cat:'energy', icon:'☀️', base:3000,  growth:3, max:3, eff:'homeElecMul', val:0.8 },
+  { id:'green',      cat:'energy', icon:'🌿', base:50000, growth:1, max:1, eff:'kwhMul',      val:0.9 },
+  { id:'freecool',   cat:'energy', icon:'❄️', base:2e6,   growth:4, max:3, eff:'pueAdd',      val:-0.1 }
 ];
 for (const u of UPGRADES) u.cat = u.cat || 'click';
 
@@ -424,6 +564,8 @@ const SFX = {
   install: [{f:300, f2:600, d:.08, w:'square', g:.07}, {f:900, d:.08, at:.09, w:'triangle', g:.09}],
   upgrade: [{f:700, d:.05, w:'triangle', g:.1}, {f:1050, d:.07, at:.05, w:'triangle', g:.1}],
   evolve:  [{f:330, f2:990, d:.35, w:'sawtooth', g:.05}, {f:1320, d:.2, at:.33, w:'triangle', g:.1}],
+  bill:  [{f:440, d:.06, w:'triangle', g:.08}, {f:330, d:.1, at:.07, w:'triangle', g:.08}],
+  alarm: [{f:880, d:.12, w:'square', g:.06}, {f:660, d:.12, at:.14, w:'square', g:.06}, {f:880, d:.12, at:.28, w:'square', g:.06}],
   milestone: [{f:523, d:.1, w:'square', g:.08}, {f:659, d:.1, at:.1, w:'square', g:.08}, {f:784, d:.1, at:.2, w:'square', g:.08}, {f:1047, d:.35, at:.3, w:'triangle', g:.12}]
 };
 
@@ -439,13 +581,13 @@ const TABS = [
 ];
 const MORE_VIEWS = [
   {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln', phase:4},
-  {id:'energy', icon:'⚡', key:'view_energy', phase:3}, {id:'clients', icon:'🤝', key:'view_clients', phase:6},
+  {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients', phase:6},
   {id:'team', icon:'👥', key:'view_team', phase:5}, {id:'achievements', icon:'🏆', key:'view_ach', phase:8},
   {id:'stats', icon:'📊', key:'view_stats'}, {id:'settings', icon:'⚙️', key:'view_settings'}
 ];
 const SOON = { security:{icon:'🛡️', phase:4, key:'teaser_sec'}, ops:{icon:'🧰', phase:5, key:'teaser_ops'},
 vulnwatch:{icon:'🐞', phase:4, key:'teaser_vuln'},
-  energy:{icon:'⚡', phase:3, key:'teaser_energy'}, clients:{icon:'🤝', phase:6, key:'teaser_clients'},
+clients:{icon:'🤝', phase:6, key:'teaser_clients'},
   team:{icon:'👥', phase:5, key:'teaser_team'}, achievements:{icon:'🏆', phase:8, key:'teaser_ach'} };
 
 /* =====================================================================
@@ -454,7 +596,7 @@ vulnwatch:{icon:'🐞', phase:4, key:'teaser_vuln'},
 const I18N = {
 fr: {
   money:'{v} $', per_sec:'{v}/s', followers:'Followers', ti:'Threat Intel',
-  hud_bill:'🧾 facture {v}', hud_threat:'Menace', threat_low:'faible',
+  hud_bill:'🧾 {a} dans {v}', hud_threat:'Menace', threat_low:'faible',
   months:'janv.,févr.,mars,avr.,mai,juin,juil.,août,sept.,oct.,nov.,déc.', date_fmt:'{d} {m} {y}',
   dur_hms:'{h} h {m} min', dur_ms:'{m} min {s} s', dur_s:'{s} s',
   tab_map:'Carte', tab_shop:'Boutique', tab_sec:'Sécurité', tab_ops:'Ops', tab_more:'Plus',
@@ -464,11 +606,39 @@ fr: {
   teaser_sec:'Firewalls, supervision, durcissement Debian, journal des attaques et arbre de recherche.',
   teaser_ops:'Sauvegardes 3-2-1, check-ups, incidents et plan de reprise d\'activité.',
   teaser_vuln:'Le site de bulletins de sécurité : CVE à corriger avant qu\'elles soient exploitées.',
-  teaser_energy:'Électricité, eau, loyer, internet : le détail des factures mensuelles.',
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_team:'Sysadmins, analystes SOC, pentesters… et la sécurité physique.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
+  place_room:'Salle louée', place_local:'Local acheté', place_microdc:'Micro-datacenter', place_tier3:'Datacenter Tier III', place_hyper:'Campus hyperscale',
+  reg_paris:'Paris', reg_lyon:'Lyon', reg_marseille:'Marseille', reg_lille:'Lille', reg_bordeaux:'Bordeaux', reg_strasbourg:'Strasbourg',
+  reg_nantes:'Nantes', reg_toulouse:'Toulouse', reg_amsterdam:'Amsterdam', reg_frankfurt:'Francfort', reg_london:'Londres', reg_dublin:'Dublin',
+  reg_stockholm:'Stockholm', reg_madrid:'Madrid', reg_milan:'Milan', reg_warsaw:'Varsovie', reg_ashburn:'Ashburn (Virginie)', reg_montreal:'Montréal',
+  reg_saopaulo:'São Paulo', reg_singapore:'Singapour', reg_tokyo:'Tokyo', reg_mumbai:'Bombay', reg_johannesburg:'Johannesburg', reg_lagos:'Lagos', reg_sydney:'Sydney',
+  map_level_1:'Ville', map_level_2:'France', map_level_3:'Europe', map_level_4:'Monde', map_unlock_title:'La carte s\'agrandit !',
+  map_unlock_desc:'Nouveau niveau de carte : {l}', map_zoom_in:'Zoomer', map_zoom_out:'Dézoomer', map_pick_place:'Choisir un lieu',
+  pl_slots:'{n} slots', pl_maxtier:'jusqu\'à : {t}', pl_rent:'loyer {v}/mois', pl_buy_info:'achat définitif', pl_zone_fr:'en France',
+  pl_zone_eu:'en France ou en Europe', pl_zone_world:'partout dans le monde', pl_rack_info:'baies de {n} slots ({i} incluse(s))',
+  pl_buy_title:'Où ouvrir : {p} ?', pl_buy_desc:'Prix : {v}. Le prix du kWh dépend de la région.', pl_kwh_mul:'électricité {v}',
+  pl_bought:'🏗️ {p} ouvert à {r} !', pl_pue:'PUE {v}', pl_kwh:'{v}/kWh', pl_month:'{v}/mois', pl_buy_rack:'Acheter une baie (+{n} slots) — {v}',
+  pl_need_rack:'Achète une baie pour installer des machines ici.', pl_off:'Hors ligne : coupure pour impayé', pl_restore:'Rallumer',
+  pl_restored:'🔌 {p} rallumé', pl_restore_need:'Reviens à un solde positif pour rallumer ce lieu.', pl_close:'Fermer ce lieu',
+  pl_close_q:'Fermer {p} ? Les machines iront en stock. Remboursement : {v}.', pl_closed:'🗑 {p} fermé', racks_more:'+{n} baies à acheter',
+  m_move:'Déménager', m_move_title:'Déménager {host}', m_move_info:'Coût : {v} · arrêt pendant le transport : {d}',
+  m_move_none:'Aucun autre lieu n\'a la place ou n\'accepte ce palier.', m_moving:'🚚 en transit', m_moved:'🚚 {host} part pour {p}', days_n:'{n} jour(s)',
+  bill_paid:'🧾 Facture de {m} payée : {v}', bills_paid:'🧾 {n} factures payées : {v}', bill_first_title:'Première facture !',
+  bill_first_desc:'Chaque mois en jeu (10 min), tu paies l\'électricité, internet, les loyers… Plus tu as de machines, plus la facture monte. Le détail est dans Plus → Consommations.',
+  overdraft_title:'⚠️ Découvert', overdraft_desc:'Ton solde est négatif. Tu as 1 mois en jeu pour revenir au-dessus de 0, sinon le lieu le plus cher sera coupé. Tape le terminal, vends des machines ou ferme un lieu.',
+  cut_title:'🔌 Coupure !', cut_desc:'{p} est hors ligne faute de paiement : ses machines ne produisent plus. Reviens à un solde positif, puis rallume-le (onglet Lieu ou Consommations).',
+  debt_cleared:'✅ Retour à l\'équilibre', en_next:'Prochaine facture (estimation)', en_in:'dans {v}', en_history:'Historique', en_forecast:'prévision',
+  en_by_cat:'Par poste (mois en cours)', en_by_place:'Par lieu', en_upgrades:'Améliorations énergie', en_no_history:'Pas encore de facture payée.',
+  en_status_ok:'Solde positif', en_overdraft:'⚠️ Découvert : repasse au-dessus de 0 avant la prochaine facture !', en_kw:'{v} kW', en_paid:'Montant payé',
+  en_later:'phase {n}', en_ups:'Onduleurs et groupe électrogène', cat_elec:'Électricité', cat_water:'Eau', cat_rent:'Loyer', cat_net:'Internet',
+  cat_ins:'Assurance', cat_salary:'Salaires', cat_audit:'Audits de certification', cat_maint:'Contrats de maintenance',
+  up_solar:'Panneaux solaires', up_green:'Contrat d\'énergie verte', up_freecool:'Free cooling',
+  eff_homeElecMul:'électricité de la maison −{v} %', eff_kwhMul:'prix du kWh −{v} %', eff_pueAdd:'PUE des datacenters {v}',
+  adm_balance:'Équilibrage', bal_click:'Gains des clics', bal_follow:'Gains des followers', bal_bill:'Factures', bal_net:'Net (après factures)', bal_next:'Prochain lieu',
+  test_bills:'Factures, lieux, découvert, baies', test_geo:'Carte : régions et contours',
   tier_rpi:'Raspberry Pi', tier_mini:'Mini PC', tier_pc:'PC fixe', tier_tower:'Serveur tour', tier_r1u:'Serveur rack 1U',
   tier_r2u:'Serveur rack 2U', tier_pve:'Nœud Proxmox',
   mup_ram:'RAM', mup_nvme:'Stockage NVMe', mup_nic:'Carte réseau', mup_cpu:'CPU', place_home:'Maison',
@@ -477,7 +647,7 @@ fr: {
   milestone_desc:'{n} × {tier} installés : production du palier ×{m}',
   buy_to_stock:'Plus de place : ira en stock', toast_installed:'🔌 {host} installé ({place})', toast_stocked:'📦 {host} mis en stock (plus de place)',
   first_machine:'🎉 Premier serveur en ligne ! Il attire des followers, qui rapportent des $ en continu.',
-  locked_bigger:'🔒 Nécessite un lieu plus grand (phase 3).',
+  locked_bigger:'🔒 Nécessite un lieu plus grand (voir Lieux, plus bas).',
   place_slots:'{u}/{n} slots occupés', place_maxtier:'Palier max : {t}', place_power:'⚡ {v}', place_prod:'👥 {v}',
   free_slot:'Slot libre — toucher pour installer', stock_title:'Stock', stock_empty:'Aucune machine en stock.', install:'Installer',
   install_title:'Installer : {place}', install_stock:'Depuis le stock', install_buy:'Acheter et installer',
@@ -541,7 +711,7 @@ fr: {
 },
 en: {
   money:'${v}', per_sec:'{v}/s', followers:'Followers', ti:'Threat Intel',
-  hud_bill:'🧾 bill {v}', hud_threat:'Threat', threat_low:'low',
+  hud_bill:'🧾 {a} in {v}', hud_threat:'Threat', threat_low:'low',
   months:'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec', date_fmt:'{m} {d}, {y}',
   dur_hms:'{h} h {m} min', dur_ms:'{m} min {s} s', dur_s:'{s} s',
   tab_map:'Map', tab_shop:'Shop', tab_sec:'Security', tab_ops:'Ops', tab_more:'More',
@@ -551,11 +721,39 @@ en: {
   teaser_sec:'Firewalls, monitoring, Debian hardening, attack log and research tree.',
   teaser_ops:'3-2-1 backups, health checks, incidents and disaster recovery.',
   teaser_vuln:'The security bulletin site: CVEs to patch before they get exploited.',
-  teaser_energy:'Power, water, rent, internet: your monthly bills in detail.',
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_team:'Sysadmins, SOC analysts, pentesters… and physical security.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
+  place_room:'Rented room', place_local:'Owned premises', place_microdc:'Micro datacenter', place_tier3:'Tier III datacenter', place_hyper:'Hyperscale campus',
+  reg_paris:'Paris', reg_lyon:'Lyon', reg_marseille:'Marseille', reg_lille:'Lille', reg_bordeaux:'Bordeaux', reg_strasbourg:'Strasbourg',
+  reg_nantes:'Nantes', reg_toulouse:'Toulouse', reg_amsterdam:'Amsterdam', reg_frankfurt:'Frankfurt', reg_london:'London', reg_dublin:'Dublin',
+  reg_stockholm:'Stockholm', reg_madrid:'Madrid', reg_milan:'Milan', reg_warsaw:'Warsaw', reg_ashburn:'Ashburn (Virginia)', reg_montreal:'Montreal',
+  reg_saopaulo:'São Paulo', reg_singapore:'Singapore', reg_tokyo:'Tokyo', reg_mumbai:'Mumbai', reg_johannesburg:'Johannesburg', reg_lagos:'Lagos', reg_sydney:'Sydney',
+  map_level_1:'City', map_level_2:'France', map_level_3:'Europe', map_level_4:'World', map_unlock_title:'The map grows!',
+  map_unlock_desc:'New map level: {l}', map_zoom_in:'Zoom in', map_zoom_out:'Zoom out', map_pick_place:'Choose a site',
+  pl_slots:'{n} slots', pl_maxtier:'up to: {t}', pl_rent:'rent {v}/month', pl_buy_info:'one-time purchase', pl_zone_fr:'in France',
+  pl_zone_eu:'in France or Europe', pl_zone_world:'anywhere in the world', pl_rack_info:'racks of {n} slots ({i} included)',
+  pl_buy_title:'Where to open: {p}?', pl_buy_desc:'Price: {v}. The kWh price depends on the region.', pl_kwh_mul:'electricity {v}',
+  pl_bought:'🏗️ {p} opened in {r}!', pl_pue:'PUE {v}', pl_kwh:'{v}/kWh', pl_month:'{v}/month', pl_buy_rack:'Buy a rack (+{n} slots) — {v}',
+  pl_need_rack:'Buy a rack to install machines here.', pl_off:'Offline: power cut for non-payment', pl_restore:'Power on',
+  pl_restored:'🔌 {p} back online', pl_restore_need:'Get back to a positive balance to power this site on.', pl_close:'Close this site',
+  pl_close_q:'Close {p}? Machines go to storage. Refund: {v}.', pl_closed:'🗑 {p} closed', racks_more:'+{n} racks to buy',
+  m_move:'Move', m_move_title:'Move {host}', m_move_info:'Cost: {v} · downtime during transport: {d}',
+  m_move_none:'No other site has room or accepts this tier.', m_moving:'🚚 in transit', m_moved:'🚚 {host} heading to {p}', days_n:'{n} day(s)',
+  bill_paid:'🧾 {m} bill paid: {v}', bills_paid:'🧾 {n} bills paid: {v}', bill_first_title:'First bill!',
+  bill_first_desc:'Every in-game month (10 min) you pay for power, internet, rent… More machines, bigger bill. Details in More → Utilities.',
+  overdraft_title:'⚠️ Overdrawn', overdraft_desc:'Your balance is negative. You have 1 in-game month to get back above 0, or your most expensive site gets cut off. Tap the terminal, sell machines or close a site.',
+  cut_title:'🔌 Power cut!', cut_desc:'{p} is offline for non-payment: its machines produce nothing. Get back to a positive balance, then power it on (Site or Utilities tab).',
+  debt_cleared:'✅ Back in the black', en_next:'Next bill (estimate)', en_in:'in {v}', en_history:'History', en_forecast:'forecast',
+  en_by_cat:'By item (current month)', en_by_place:'By site', en_upgrades:'Energy upgrades', en_no_history:'No bill paid yet.',
+  en_status_ok:'Balance positive', en_overdraft:'⚠️ Overdrawn: get above 0 before the next bill!', en_kw:'{v} kW', en_paid:'Amount paid',
+  en_later:'phase {n}', en_ups:'UPS and generator', cat_elec:'Electricity', cat_water:'Water', cat_rent:'Rent', cat_net:'Internet',
+  cat_ins:'Insurance', cat_salary:'Salaries', cat_audit:'Certification audits', cat_maint:'Maintenance contracts',
+  up_solar:'Solar panels', up_green:'Green energy contract', up_freecool:'Free cooling',
+  eff_homeElecMul:'home electricity −{v}%', eff_kwhMul:'kWh price −{v}%', eff_pueAdd:'datacenter PUE {v}',
+  adm_balance:'Balance', bal_click:'Tap income', bal_follow:'Follower income', bal_bill:'Bills', bal_net:'Net (after bills)', bal_next:'Next site',
+  test_bills:'Bills, sites, overdraft, racks', test_geo:'Map: regions and outlines',
   tier_rpi:'Raspberry Pi', tier_mini:'Mini PC', tier_pc:'Desktop PC', tier_tower:'Tower server', tier_r1u:'1U rack server',
   tier_r2u:'2U rack server', tier_pve:'Proxmox node',
   mup_ram:'RAM', mup_nvme:'NVMe storage', mup_nic:'Network card', mup_cpu:'CPU', place_home:'Home',
@@ -564,7 +762,7 @@ en: {
   milestone_desc:'{n} × {tier} installed: tier output ×{m}',
   buy_to_stock:'No room: goes to storage', toast_installed:'🔌 {host} installed ({place})', toast_stocked:'📦 {host} stored (no room left)',
   first_machine:'🎉 First server online! It attracts followers, who bring in $ continuously.',
-  locked_bigger:'🔒 Needs a bigger site (phase 3).',
+  locked_bigger:'🔒 Needs a bigger site (see Sites, below).',
   place_slots:'{u}/{n} slots used', place_maxtier:'Max tier: {t}', place_power:'⚡ {v}', place_prod:'👥 {v}',
   free_slot:'Free slot — tap to install', stock_title:'Storage', stock_empty:'No machine in storage.', install:'Install',
   install_title:'Install: {place}', install_stock:'From storage', install_buy:'Buy and install',
@@ -709,11 +907,12 @@ function defaultState() {
     totalMoney: 0, clicks: 0, crits: 0, bestCombo: 0,
     gameTime: 0, playTime: 0, monthIndex: 0,
     upgrades: {},
-    machines: [], nextId: 1, places: [{ id: 'home', type: 'home' }], milestones: {},
-    stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0 },
+    machines: [], nextId: 1, places: [{ id: 'home', type: 'home', region: HOME_REGION, racks: 0, off: false, paid: 0 }], milestones: {},
+    nextPlaceId: 1, bills: [], debt: { since: null }, mapMax: 0,
+    stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0, placesBought: 0, billsPaid: 0, moves: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
-    flags: { welcomed: false },
+    flags: { welcomed: false, firstBill: false },
     lastExportPlay: 0, lastSeen: Date.now(), created: Date.now(), savedAt: 0
   };
 }
@@ -722,7 +921,8 @@ let S = defaultState();
 const G = { speed: 1, combo: 0, lastClickAt: 0, hist: new Float64Array(CLICK.rateWindowS * 1000 / TIME.tickMs), histIdx: 0,
   disp: { money: 0, followers: 0 }, autosaveIn: SAVE.autosaveSec, running: false, timer: null, lastTick: 0,
   view: 'map', live: null, lastLive: 0, cmdIdx: 0, tokens: [], rec: null, recBuf: null,
-  prod: { fps: 0, cnt: [], mul: [] }, silent: false, placeBack: 'more' };
+  prod: { fps: 0, cnt: [], mul: [] }, silent: false, placeBack: 'more', placeId: 'home', mapLevel: null,
+  bill: { total: 0 }, monthBatch: [], debtWarn: null };
 
 /* === CORE: economy === */
 const lvl = id => S.upgrades[id] || 0;
@@ -767,14 +967,110 @@ function buyUpgrade(id) {
 
 /* === CORE: machines === */
 const tierName = i => t('tier_' + TIERS[i].id);
+/* === CORE: places === */
+const regionById = id => REGIONS.find(r => r.id === id);
+const regionName = id => t('reg_' + id);
 const placeById = id => S.places.find(p => p.id === id);
-const placeName = p => t('place_' + p.type);
 const placeType = p => PLACE_TYPES[p.type];
+const placeName = p => p.type === 'home' ? t('place_home') : t('place_' + p.type) + ' · ' + regionName(p.region);
 const machinesIn = pid => S.machines.filter(m => m.place === pid);
 const placeUsed = pid => machinesIn(pid).reduce((a, m) => a + TIERS[m.tier].size, 0);
-const placeFree = p => placeType(p).slots - placeUsed(p.id);
-const fitsIn = (p, tier) => tier <= placeType(p).maxTier && placeFree(p) >= TIERS[tier].size;
+function placeCap(p) { const pt = placeType(p); return pt.rackSlots ? Math.min(pt.slots, pt.rackSlots * ((pt.racksIncl || 0) + (p.racks || 0))) : pt.slots; }
+const placeFree = p => placeCap(p) - placeUsed(p.id);
+const fitsIn = (p, tier) => !p.off && tier <= placeType(p).maxTier && placeFree(p) >= TIERS[tier].size;
 const maxTierAvailable = () => Math.max(...S.places.map(p => placeType(p).maxTier));
+const racksLeft = p => { const pt = placeType(p); return pt.rackSlots ? Math.ceil(pt.slots / pt.rackSlots) - (pt.racksIncl || 0) - (p.racks || 0) : 0; };
+const rackCost = p => Math.ceil(placeType(p).rackCost * Math.pow(PLACE.rackGrowth, p.racks || 0));
+const placesOfType = type => S.places.filter(p => p.type === type);
+const placeCost = type => Math.ceil(PLACE_TYPES[type].cost * Math.pow(PLACE.costGrowth, placesOfType(type).length));
+function regionsFor(type) {
+  const pt = PLACE_TYPES[type], z = pt.zone;
+  return REGIONS.filter(r => z === 'world' || (z === 'eu' && r.zone !== 'world') || (z === 'fr' && r.zone === 'fr'))
+    .filter(r => !(pt.perRegion && S.places.filter(p => p.type === type && p.region === r.id).length >= pt.perRegion));
+}
+function placeLevel(p) {
+  if (p.type === 'home') return 0;
+  if (p.region === HOME_REGION) return 1;
+  const z = regionById(p.region).zone;
+  return z === 'fr' ? 2 : z === 'eu' ? 3 : 4;
+}
+const mapUnlocked = () => Math.max(0, ...S.places.map(placeLevel));
+function checkMapLevel() {
+  const l = mapUnlocked();
+  if (l > (S.mapMax || 0)) { S.mapMax = l; G.mapLevel = null; announce('🗺️', t('map_unlock_title'), t('map_unlock_desc', { l: t('map_level_' + l) })); }
+}
+function buyPlace(type, region) {
+  const c = placeCost(type);
+  if (S.money < c || !regionsFor(type).some(r => r.id === region)) { sfx('error'); return null; }
+  S.money -= c;
+  const p = { id: 'p' + S.nextPlaceId++, type, region, racks: 0, off: false, paid: c };
+  S.places.push(p); S.stats.placesBought++;
+  sfx('evolve'); vib(FX.vibCrit);
+  if (!G.silent) toast(t('pl_bought', { p: t('place_' + type), r: regionName(region) }));
+  checkMapLevel(); machinesChanged();
+  return p;
+}
+function buyRack(p) {
+  if (racksLeft(p) <= 0) return false;
+  const c = rackCost(p);
+  if (S.money < c) { sfx('error'); return false; }
+  S.money -= c; p.paid = (p.paid || 0) + c; p.racks = (p.racks || 0) + 1;
+  sfx('install'); machinesChanged();
+  return true;
+}
+const placeRefund = p => placeType(p).rent ? 0 : Math.floor((p.paid || 0) * PLACE.sellRatio);
+function closePlace(p) {
+  if (p.type === 'home') return 0;
+  const v = placeRefund(p);
+  for (const m of machinesIn(p.id)) { m.place = null; m.moveUntil = 0; }
+  S.places.splice(S.places.indexOf(p), 1);
+  if (v) earn(v);
+  if (G.placeId === p.id) G.placeId = 'home';
+  machinesChanged();
+  return v;
+}
+function restorePlace(p) {
+  if (S.money < 0) { sfx('error'); toast(t('pl_restore_need')); return false; }
+  p.off = false; sfx('install'); machinesChanged();
+  return true;
+}
+function placePue(p) { const pt = placeType(p); return pt.rackSlots ? Math.max(PLACE.pueMin, pt.pue + effSum('pueAdd')) : pt.pue; }
+function kwhPrice(p) { const r = regionById(p.region); return placeType(p).kwh * (r ? r.kwh : 1) * effMul('kwhMul') * (p.type === 'home' ? effMul('homeElecMul') : 1); }
+// Coûts mensuels d'un lieu (un lieu coupé ne coûte rien)
+function placeCosts(p) {
+  const z = { elec: 0, water: 0, rent: 0, net: 0, ins: 0, total: 0, kw: 0, fps: 0 };
+  if (p.off) return z;
+  const pt = placeType(p), ms = machinesIn(p.id);
+  const W = ms.reduce((a, m) => a + machineW(m), 0), kwhIT = W * PLACE.hoursPerMonth / 1000;
+  const fps = ms.reduce((a, m) => a + machineFps(m), 0);
+  z.kw = W / 1000; z.fps = fps;
+  z.elec = kwhIT * placePue(p) * kwhPrice(p);
+  z.water = kwhIT * pt.water;
+  z.rent = pt.rent; z.ins = pt.ins;
+  z.net = pt.net + pt.netPerFps * fps;
+  z.total = z.elec + z.water + z.rent + z.net + z.ins;
+  return z;
+}
+function billEstimate() {
+  const b = { total: 0 }; for (const k of BILLS.cats) b[k] = 0;
+  for (const p of S.places) { const c = placeCosts(p); for (const k of BILLS.cats) b[k] += c[k]; b.total += c.total; }
+  return b;
+}
+/* === CORE: moves === */
+const moveCost = m => Math.ceil(TIERS[m.tier].base * MOVE.costFactor + MOVE.perSlot * TIERS[m.tier].size);
+const inTransit = m => !!m.moveUntil && S.gameTime < m.moveUntil;
+function moveMachine(m, pid) {
+  const p = placeById(pid);
+  if (!p || p.id === m.place || !fitsIn(p, m.tier)) return false;
+  const c = moveCost(m);
+  if (S.money < c) { sfx('error'); return false; }
+  S.money -= c;
+  installMachine(m, pid);
+  m.moveUntil = S.gameTime + MOVE.downtimeDays * TIME.daySec;
+  S.stats.moves++; sfx('install');
+  machinesChanged();
+  return true;
+}
 const ownedOfTier = i => S.machines.reduce((a, m) => a + (m.tier === i), 0);
 const tierCost = i => Math.ceil(TIERS[i].base * Math.pow(MACHINE.costGrowth, ownedOfTier(i)));
 const mupLvl = (m, id) => (m.ups && m.ups[id]) || 0;
@@ -785,7 +1081,8 @@ const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
 const machineW = m => TIERS[m.tier].w;
 function globalFpsMul() { return 1; /* phases suivantes : succès, recherche… */ }
 function machineFps(m) {
-  if (!m.place) return 0;
+  if (!m.place || inTransit(m)) return 0;
+  const p = placeById(m.place); if (!p || p.off) return 0;
   return TIERS[m.tier].fps * (1 + machineBonus(m)) * (G.prod.mul[m.tier] || 1) * globalFpsMul();
 }
 function computeProd() {
@@ -811,7 +1108,7 @@ function installMachine(m, pid) {
   const p = placeById(pid);
   if (!p || !fitsIn(p, m.tier)) return false;
   S.machines.splice(S.machines.indexOf(m), 1); S.machines.push(m); // l'installation la plus récente va en bas de la baie
-  m.place = pid;
+  m.place = pid; m.moveUntil = 0;
   return true;
 }
 function buyMachine(tier, pid) {
@@ -871,7 +1168,7 @@ function sellMachine(m) {
   machinesChanged();
   return v;
 }
-function stockMachine(m) { m.place = null; machinesChanged(); }
+function stockMachine(m) { m.place = null; m.moveUntil = 0; machinesChanged(); }
 function renameMachine(m, name) {
   const v = String(name || '').trim().toLowerCase();
   if (!new RegExp('^[a-z0-9]([a-z0-9-]{0,' + (MACHINE.hostMax - 2) + '}[a-z0-9])?$').test(v)) return false;
@@ -964,7 +1261,9 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
   0: d => { d.settings = d.settings || {}; return d; },
-  1: d => { d.machines = d.machines || []; d.places = d.places || [{ id: 'home', type: 'home' }]; d.nextId = d.nextId || 1; return d; }
+  1: d => { d.machines = d.machines || []; d.places = d.places || [{ id: 'home', type: 'home' }]; d.nextId = d.nextId || 1; return d; },
+  2: d => { (d.places || []).forEach(p => { p.region = p.region || HOME_REGION; p.racks = p.racks || 0; p.off = !!p.off; p.paid = p.paid || 0; });
+    d.bills = d.bills || []; d.debt = d.debt || { since: null }; return d; }
 };
 const Save = (() => {
   const store = (() => {
@@ -1139,8 +1438,11 @@ function tick(dtReal) {
   G.histIdx = (G.histIdx + 1) % G.hist.length; G.hist[G.histIdx] = 0;
   S.playTime += dtReal;
   S.gameTime += dt;
+  computeProd();
   advance(dt);
   checkMonth();
+  G.bill = billEstimate();
+  if (S.debt.since != null && S.money >= 0) { S.debt.since = null; toast(t('debt_cleared')); }
   if (performance.now() - G.lastClickAt > CLICK.comboGraceMs && G.combo > 0) G.combo = Math.max(0, G.combo - CLICK.comboDropPerSec * dtReal);
   G.autosaveIn -= dtReal;
   if (G.autosaveIn <= 0) { G.autosaveIn = SAVE.autosaveSec; Save.now(); }
@@ -1150,19 +1452,63 @@ function tick(dtReal) {
 }
 function checkMonth() {
   const m = Math.floor(S.gameTime / MONTH_SEC);
+  if (S.monthIndex >= m) return;
+  G.monthBatch = []; G.debtWarn = null;
   while (S.monthIndex < m) { S.monthIndex++; onNewMonth(); }
+  notifyBills(G.monthBatch);
 }
-function onNewMonth() { /* phase 3 : factures */ toast(t('new_month', { m: gameDate(S.monthIndex * MONTH_SEC, true) })); }
+// Paiement des factures à la fin de chaque mois en jeu
+function onNewMonth() {
+  computeProd();
+  const b = billEstimate();
+  S.money -= b.total; S.stats.billsPaid += b.total;
+  const rec = { m: S.monthIndex - 1, total: Math.round(b.total) };
+  for (const k of BILLS.cats) rec[k] = Math.round(b[k]);
+  S.bills.push(rec); if (S.bills.length > BILLS.history) S.bills.splice(0, S.bills.length - BILLS.history);
+  G.monthBatch.push(b.total);
+  handleDebt();
+}
+// Découvert autorisé 1 mois, puis coupure du lieu le plus cher (jamais la maison), un par mois
+function handleDebt() {
+  if (S.money >= 0) { S.debt.since = null; return; }
+  if (S.debt.since == null) { S.debt.since = S.monthIndex; G.debtWarn = G.debtWarn || 'overdraft'; return; }
+  if (S.monthIndex - S.debt.since >= BILLS.overdraftMonths) {
+    const cands = S.places.filter(p => p.type !== 'home' && !p.off).sort((a, b) => placeCosts(b).total - placeCosts(a).total);
+    if (cands[0]) { cands[0].off = true; G.debtWarn = 'cut:' + cands[0].id; computeProd(); }
+  }
+}
+function notifyBills(list) {
+  if (!list.length || G.silent) return;
+  const sum = list.reduce((a, b) => a + b, 0);
+  sfx('bill');
+  if (G.debtWarn) {
+    const cut = G.debtWarn.startsWith('cut:') && placeById(G.debtWarn.slice(4));
+    sfx('alarm'); vib(FX.vibCrit);
+    Modal.open({ title: cut ? t('cut_title') : t('overdraft_title'), body: h('p', null, cut ? t('cut_desc', { p: placeName(cut) }) : t('overdraft_desc')),
+      buttons: [{ label: '⚡ ' + t('view_energy'), onClick: () => showView('energy') }, { label: t('ok'), cls: 'cy' }] });
+  } else if (!S.flags.firstBill) {
+    S.flags.firstBill = true;
+    Modal.open({ title: '🧾 ' + t('bill_first_title'), body: [h('p', null, t('bill_first_desc')), h('div', { class: 'kv' }, h('span', null, t('en_paid')), h('b', null, money(sum)))],
+      buttons: [{ label: t('ok') }, { label: '⚡ ' + t('view_energy'), cls: 'cy', onClick: () => showView('energy') }] });
+  } else {
+    toast(list.length === 1 ? t('bill_paid', { m: gameDate((S.monthIndex - 1) * MONTH_SEC, true), v: money(sum) }) : t('bills_paid', { n: list.length, v: money(sum) }));
+  }
+  if (G.view === 'energy') { const y = $('#view').scrollTop; showView('energy'); $('#view').scrollTop = y; }
+}
 function applyOffline(sec) {
   if (sec <= 0) return;
   const s = Math.min(sec, offlineCapSec());
   const m0 = S.money, f0 = S.followers;
-  S.gameTime += s;
-  advance(s, true);
-  checkMonth();
-  if (sec >= TIME.offlineMinSec && (S.money > m0 || S.followers > f0)) {
+  // hors ligne : on avance mois par mois pour que chaque facture tombe au bon moment
+  let left = s;
+  while (left > 0) {
+    const step = Math.min(left, MONTH_SEC - (S.gameTime % MONTH_SEC) + 1e-6);
+    S.gameTime += step; left -= step;
+    computeProd(); advance(step, true); checkMonth();
+  }
+  if (sec >= TIME.offlineMinSec && (S.money !== m0 || S.followers > f0)) {
     Modal.open({ title: t('offline_title'), body: [h('p', null, t('offline_desc', { t: fmtDur(s) })),
-      h('div', { class: 'kv' }, '💵', h('b', null, '+' + money(S.money - m0))),
+      h('div', { class: 'kv' }, '💵', h('b', null, (S.money >= m0 ? '+' : '') + money(S.money - m0))),
       h('div', { class: 'kv' }, '👥 ' + t('followers'), h('b', null, '+' + fmt(S.followers - f0)))], buttons: [{ label: t('ok') }] });
   }
 }
@@ -1272,8 +1618,9 @@ function updateHud(dt) {
   setText($('#h-fol'), fmt(G.disp.followers));
   setText($('#h-frate'), '+' + t('per_sec', { v: fmt(followersPerSec()) }));
   setText($('#h-date'), '📅 ' + gameDate(S.gameTime));
-  setText($('#h-bill'), t('hud_bill', { v: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) }));
-  setText($('#h-threat'), '🛡 ' + t('hud_threat') + ' : ' + t('threat_low'));
+  setText($('#h-bill'), t('hud_bill', { a: money(G.bill.total), v: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) }));
+  $('#h-money').classList.toggle('neg', S.money < 0);
+  setText($('#h-threat'), '🛡 ' + t('threat_low'));
 }
 
 /* =====================================================================
@@ -1294,7 +1641,7 @@ function renderAll() { computeProd(); document.documentElement.lang = lang(); re
 /* =====================================================================
    === UI: map / tap ===
    ===================================================================== */
-function mapSvg() {
+function neighborhoodSvg() {
   const NS = 'http://www.w3.org/2000/svg';
   const s = (tag, a, ...k) => { const e = document.createElementNS(NS, tag); for (const n in a) e.setAttribute(n, a[n]); e.append(...k); return e; };
   const svg = s('svg', { viewBox: '0 0 360 190', role: 'img', 'aria-label': t('map_level_0') });
@@ -1340,9 +1687,118 @@ function mapSvg() {
     s('text', { 'text-anchor': 'middle', y: 5, 'font-size': 15 }, '🏠'),
     s('text', { 'text-anchor': 'middle', y: 31, 'font-size': 10, fill: '#c9ffe1', 'font-family': 'monospace' }, placeName(p)));
   if (n) pin.append(s('circle', { cx: 12, cy: -12, r: 8, fill: '#39ff88' }), s('text', { x: 12, y: -9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#02110a', 'font-family': 'monospace' }, String(n)));
-  pin.addEventListener('click', () => { sfx('blip'); G.placeBack = 'map'; showView('place'); });
+  pin.addEventListener('click', () => { sfx('blip'); openPlace('home', 'map'); });
   svg.append(pin);
   return svg;
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function sv(tag, a, ...k) { const e = document.createElementNS(SVGNS, tag); for (const n in a) e.setAttribute(n, a[n]); e.append(...k); return e; }
+function openPlace(pid, back) { G.placeId = pid; G.placeBack = back || 'more'; showView('place'); }
+function pinState(places) {
+  if (places.some(p => p.off)) return '#ff4d5e';
+  if (places.some(p => machinesIn(p.id).some(inTransit))) return '#ffa53d';
+  return '#39ff88';
+}
+function regionPin(x, y, places, label) {
+  const col = pinState(places), big = places.reduce((a, p) => Object.keys(PLACE_TYPES).indexOf(p.type) > Object.keys(PLACE_TYPES).indexOf(a.type) ? p : a, places[0]);
+  const g = sv('g', { class: 'pin', transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` },
+    sv('circle', { class: 'pulse', r: 9, fill: 'none', stroke: col, 'stroke-width': 1.6 }),
+    sv('circle', { r: 9, fill: '#0b1612', stroke: col, 'stroke-width': 1.6 }),
+    sv('text', { 'text-anchor': 'middle', y: 3.5, 'font-size': 9 }, placeType(big).icon),
+    sv('text', { 'text-anchor': 'middle', y: 19, 'font-size': 7.5, fill: '#c9ffe1', 'font-family': 'monospace', stroke: '#04100b', 'stroke-width': 2.5, 'paint-order': 'stroke' }, label));
+  if (places.length > 1) g.append(sv('circle', { cx: 7, cy: -7, r: 5, fill: col }), sv('text', { x: 7, y: -4.8, 'text-anchor': 'middle', 'font-size': 6.5, 'font-weight': 700, fill: '#02110a', 'font-family': 'monospace' }, String(places.length)));
+  g.addEventListener('click', () => { sfx('blip'); pickPlace(places); });
+  return g;
+}
+function pickPlace(places) {
+  if (places.length === 1) { openPlace(places[0].id, 'map'); return; }
+  Modal.open({ title: t('map_pick_place'), body: places.map(p => h('button', { class: 'pick', onclick: () => { Modal.closeAll(); openPlace(p.id, 'map'); } },
+    h('span', { class: 'up-ico' }, placeType(p).icon), h('div', { class: 'grow' }, h('b', null, placeName(p)), h('small', null, t('machines_n', { n: machinesIn(p.id).length }))))),
+    buttons: [{ label: t('close'), cls: 'cy' }] });
+}
+function citySvg() {
+  const svg = sv('svg', { viewBox: '0 0 360 200', role: 'img', 'aria-label': regionName(HOME_REGION) });
+  svg.append(sv('rect', { width: 360, height: 200, fill: '#04100b' }));
+  let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 260; i++) { const x = rnd() * 360, y = rnd() * 200; svg.append(sv('rect', { x, y, width: 3 + rnd() * 5, height: 3 + rnd() * 4, fill: '#0e241b' })); }
+  svg.append(sv('path', { d: 'M-10 150 C 60 120, 110 185, 180 150 S 300 95, 370 125', fill: 'none', stroke: '#0a3140', 'stroke-width': 13 }));
+  svg.append(sv('circle', { cx: 180, cy: 100, r: 72, fill: 'none', stroke: '#123326', 'stroke-width': 5 }));
+  for (let a = 0; a < 6; a++) { const r = a * Math.PI / 3 + .3; svg.append(sv('line', { x1: 180, y1: 100, x2: 180 + Math.cos(r) * 200, y2: 100 + Math.sin(r) * 200, stroke: '#0f2a20', 'stroke-width': 3 })); }
+  const here = S.places.filter(p => p.region === HOME_REGION);
+  const home = here.filter(p => p.type === 'home'), others = here.filter(p => p.type !== 'home');
+  if (home.length) svg.append(regionPin(150, 118, home, t('place_home')));
+  others.forEach((p, i) => { const a = -Math.PI / 2 + i * 1.1; svg.append(regionPin(180 + Math.cos(a) * 72, 100 + Math.sin(a) * 62, [p], t('place_' + p.type))); });
+  return svg;
+}
+const GEO_CACHE = {};
+function inPoly(x, y, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) {
+    const xi = P[i], yi = P[i + 1], xj = P[j], yj = P[j + 1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c;
+  }
+  return c;
+}
+function geoView(key) {
+  if (GEO_CACHE[key]) return GEO_CACHE[key];
+  const v = GEO_VIEWS[key], [l0, b0, l1, b1] = v.bbox, k = v.cos ? Math.cos((b0 + b1) / 2 * Math.PI / 180) : 1;
+  const W = 360, H = clamp(Math.round(W * (b1 - b0) / ((l1 - l0) * k)), 130, 260);
+  const sc = Math.min(W / ((l1 - l0) * k), H / (b1 - b0)), ox = (W - (l1 - l0) * k * sc) / 2, oy = (H - (b1 - b0) * sc) / 2;
+  const f = (lon, lat) => [ox + (lon - l0) * k * sc, oy + (b1 - lat) * sc];
+  let land = '', hl = '';
+  for (let lat = b1; lat >= b0; lat -= v.step) for (let lon = l0; lon <= l1; lon += v.step) {
+    if (!v.polys.some(n => inPoly(lon, lat, GEO_POLYS[n])) && !v.hl.some(n => inPoly(lon, lat, GEO_POLYS[n]))) continue;
+    const [x, y] = f(lon, lat), d = 'M' + x.toFixed(1) + ' ' + y.toFixed(1) + 'h0';
+    if (v.hl.some(n => inPoly(lon, lat, GEO_POLYS[n]))) hl += d; else land += d;
+  }
+  return (GEO_CACHE[key] = { W, H, f, land, hl, r: v.step * k * sc * 0.6, bbox: v.bbox });
+}
+function geoSvg(key) {
+  const g = geoView(key), [l0, b0, l1, b1] = g.bbox;
+  const svg = sv('svg', { viewBox: `0 0 ${g.W} ${g.H}`, role: 'img', 'aria-label': t('map_level_' + ({ france: 2, europe: 3, world: 4 })[key]) });
+  svg.append(sv('rect', { width: g.W, height: g.H, fill: '#04100b' }));
+  svg.append(sv('path', { d: g.land, stroke: '#174d36', 'stroke-width': g.r, 'stroke-linecap': 'round' }));
+  if (g.hl) svg.append(sv('path', { d: g.hl, stroke: '#23794f', 'stroke-width': g.r, 'stroke-linecap': 'round' }));
+  const vis = REGIONS.filter(r => r.lon >= l0 && r.lon <= l1 && r.lat >= b0 && r.lat <= b1);
+  // villes disponibles (points discrets)
+  for (const r of vis) { const [x, y] = g.f(r.lon, r.lat); svg.append(sv('circle', { cx: x, cy: y, r: 1.8, fill: '#3c6b55' })); }
+  // liens de trafic vers la maison
+  const home = regionById(HOME_REGION), [hx, hy] = g.f(home.lon, home.lat);
+  const byReg = {};
+  for (const p of S.places) (byReg[p.region] = byReg[p.region] || []).push(p);
+  for (const id in byReg) {
+    const r = regionById(id); if (!vis.includes(r) || id === HOME_REGION) continue;
+    const [x, y] = g.f(r.lon, r.lat);
+    svg.append(sv('path', { d: `M${hx} ${hy}L${x} ${y}`, stroke: '#22e6ff88', 'stroke-width': 1, fill: 'none', class: 'fiber' }));
+  }
+  // regroupe les épingles trop proches (lisibilité au dézoom)
+  const pins = [];
+  for (const id in byReg) {
+    const r = regionById(id); if (!vis.includes(r)) continue;
+    const [x, y] = g.f(r.lon, r.lat);
+    const near = pins.find(q => Math.hypot(q.x - x, q.y - y) < MAP.clusterPx);
+    if (near) { near.places.push(...byReg[id]); near.n++; } else pins.push({ x, y, places: byReg[id].slice(), label: regionName(id), n: 1 });
+  }
+  for (const q of pins) svg.append(regionPin(q.x, q.y, q.places, q.n > 1 ? q.label + ' +' + (q.n - 1) : q.label));
+  return svg;
+}
+function mapSvg(level) {
+  if (level === 1) return citySvg();
+  if (level >= 2) return geoSvg(['france', 'europe', 'world'][level - 2]);
+  return neighborhoodSvg();
+}
+function mapBox() {
+  const wrap = h('div', { class: 'map-wrap' });
+  const draw = () => {
+    const u = mapUnlocked(), lv = G.mapLevel == null ? u : clamp(G.mapLevel, 0, u);
+    const name = lv === 1 ? regionName(HOME_REGION) : t('map_level_' + lv);
+    wrap.replaceChildren(mapSvg(lv), h('div', { class: 'map-label' }, '◉ ' + name),
+      u > 0 ? h('div', { class: 'map-zoom' },
+        h('button', { 'aria-label': t('map_zoom_in'), disabled: lv <= 0, onclick: () => { G.mapLevel = lv - 1; sfx('blip'); draw(); } }, '+'),
+        h('button', { 'aria-label': t('map_zoom_out'), disabled: lv >= u, onclick: () => { G.mapLevel = lv + 1; sfx('blip'); draw(); } }, '−')) : null);
+  };
+  draw();
+  return wrap;
 }
 function onTap(e) {
   e.preventDefault();
@@ -1381,7 +1837,7 @@ VIEWS.map = () => {
     h('div', { class: 'tap-leds' }, h('i'), h('i'), h('i')));
   const comboBar = h('i'), comboTxt = h('b');
   const el = h('div', null,
-    h('div', { class: 'map-wrap' }, mapSvg(), h('div', { class: 'map-label' }, '◉ ' + t('map_level_0'))),
+    mapBox(),
     h('div', { class: 'tap-zone' }, tap,
       h('div', { class: 'combo' }, h('div', { class: 'combo-txt' }, h('span', null, t('combo')), comboTxt), h('div', { class: 'bar' }, comboBar)),
       h('div', { class: 'tap-info dim' }, S.machines.length ? t('map_tap_home') : t('tap_hint'))));
@@ -1398,7 +1854,8 @@ VIEWS.map = () => {
    === UI: shop ===
    ===================================================================== */
 function effText(u) {
-  const v = u.eff === 'critChance' ? Math.round(u.val * 100) : u.eff === 'churnMul' ? Math.round((1 - u.val) * 100) : fmt(u.val);
+  const v = u.eff === 'critChance' ? Math.round(u.val * 100) : ['churnMul', 'homeElecMul', 'kwhMul'].includes(u.eff) ? Math.round((1 - u.val) * 100)
+    : u.eff === 'pueAdd' ? (u.val < 0 ? '−' : '+') + Math.abs(u.val) : fmt(u.val);
   return t('eff_' + u.eff, { v });
 }
 function upgradeCards(cat, rows) {
@@ -1440,6 +1897,35 @@ function machineCards(rows) {
   });
   return out;
 }
+function placeCards(rows) {
+  return Object.keys(PLACE_TYPES).filter(k => k !== 'home').map(k => {
+    const pt = PLACE_TYPES[k];
+    const btn = h('button', { class: 'btn sm', onclick: () => openBuyPlace(k) });
+    const bar = h('i'), miss = h('div', { class: 'up-desc' }), own = h('span', { class: 'lvl' });
+    const lines = [t('pl_slots', { n: pt.slots }) + ' · ' + t('pl_maxtier', { t: tierName(pt.maxTier) }),
+      pt.rent ? t('pl_rent', { v: money(pt.rent) }) : t('pl_buy_info'), t('pl_zone_' + pt.zone)];
+    if (pt.rackSlots) lines.push(t('pl_rack_info', { n: pt.rackSlots, i: pt.racksIncl }));
+    rows.push(() => {
+      const c = placeCost(k), regs = regionsFor(k).length;
+      setText(own, placesOfType(k).length ? t('owned', { n: placesOfType(k).length }) : '');
+      setText(btn, money(c)); btn.disabled = S.money < c || !regs;
+      bar.style.width = clamp(S.money / c * 100, 0, 100) + '%';
+      setText(miss, S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+    });
+    return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, pt.icon),
+      h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('place_' + k), own), lines.map(l => h('div', { class: 'up-desc' }, l)), miss), btn),
+      h('div', { class: 'bar' }, bar));
+  });
+}
+function openBuyPlace(type) {
+  const c = placeCost(type);
+  Modal.open({ title: PLACE_TYPES[type].icon + ' ' + t('pl_buy_title', { p: t('place_' + type) }), body: [
+    h('p', { class: 'dim' }, t('pl_buy_desc', { v: money(c) })),
+    regionsFor(type).map(r => h('button', { class: 'pick', onclick: () => {
+      const p = buyPlace(type, r.id); if (!p) return; Modal.closeAll(); openPlace(p.id, 'shop'); } },
+      h('span', { class: 'up-ico' }, '📍'), h('div', { class: 'grow' }, h('b', null, regionName(r.id)), h('small', null, t('pl_kwh_mul', { v: '×' + r.kwh }))))) ],
+    buttons: [{ label: t('cancel'), cls: 'cy' }] });
+}
 VIEWS.shop = () => {
   const rows = [];
   const info = h('div', { class: 'up-desc', style: 'margin:0 2px 8px' });
@@ -1448,7 +1934,7 @@ VIEWS.shop = () => {
     h('div', { class: 'h2' }, '🖥️ ' + t('shop_machines')), machineCards(rows),
     h('div', { class: 'h2' }, '📈 ' + t('shop_monet')), info, upgradeCards('monet', rows),
     h('div', { class: 'h2' }, '⌨️ ' + t('shop_click')), upgradeCards('click', rows),
-    h('div', { class: 'h2' }, '🏢 ' + t('shop_places')), soon('shop_places', 3));
+    h('div', { class: 'h2' }, '🏢 ' + t('shop_places')), placeCards(rows));
   G.live = () => { rows.forEach(f => f()); setText(info, t('monet_info', { a: money(arpu()), f: fmt(audienceMax()) })); };
   return el;
 };
@@ -1462,7 +1948,8 @@ function machineBlock(m, refs) {
     h('span', { class: 'led', style: `animation-delay:-${(m.id * 0.37) % 1.3}s` }), h('span', { class: 'mi' }, tr.icon),
     h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier))), fps, pips);
   refs.push(() => {
-    setText(fps, t('fps_v', { v: fmt(machineFps(m)) }));
+    const mv = inTransit(m); el.classList.toggle('moving', mv);
+    setText(fps, mv ? t('m_moving') : t('fps_v', { v: fmt(machineFps(m)) }));
     // pips : colonnes = améliorations, hauteur = niveau
     [...pips.children].forEach((pi, k) => { const u = MACHINE_UPS[k % 4], row = Math.floor(k / 4); pi.className = (u.max - 1 - row) < mupLvl(m, u.id) ? 'on' : ''; });
     const can = evolveCheck(m).ok;
@@ -1470,36 +1957,70 @@ function machineBlock(m, refs) {
   });
   return el;
 }
-VIEWS.place = () => {
-  const p = S.places[0], pt = placeType(p), refs = [];
-  const used = placeUsed(p.id), slotBar = h('i'), sub = h('div', { class: 'up-desc' }), stats = h('div', { class: 'pl-stats' });
-  const rack = h('div', { class: 'rack' });
+function compactRacks(p, refs) {
+  const pt = placeType(p), RS = pt.rackSlots || 40, cap = placeCap(p), nR = Math.ceil(cap / RS);
+  const wrap = h('div', { class: 'racks' }), segs = [];
   let u = 0;
-  for (const m of machinesIn(p.id)) {
-    rack.append(h('div', { class: 'row', style: 'gap:6px; align-items:stretch' }, h('span', { class: 'u', style: 'padding-top:10px' }, 'U' + (u + 1)), h('div', { class: 'grow' }, machineBlock(m, refs))));
-    u += TIERS[m.tier].size;
+  for (const m of machinesIn(p.id)) { segs.push({ m, a: u, b: u + TIERS[m.tier].size }); u += TIERS[m.tier].size; }
+  for (let r = 0; r < nR; r++) {
+    const r0 = r * RS, r1 = Math.min(cap, r0 + RS);
+    const rk = h('div', { class: 'rk', style: `--n:${RS}`, onclick: () => openInstall(p.id) }, h('span', { class: 'rk-l' }, '#' + (r + 1)));
+    for (const sg of segs) {
+      const a = Math.max(sg.a, r0), b = Math.min(sg.b, r1);
+      if (a >= b) continue;
+      const tr = TIERS[sg.m.tier];
+      rk.append(h('button', { class: 'rk-m' + (inTransit(sg.m) ? ' moving' : ''), 'aria-label': sg.m.host,
+        style: `top:calc(${a - r0} * var(--ru)); height:calc(${b - a} * var(--ru) - 1px); --c:${tr.c}`,
+        onclick: e => { e.stopPropagation(); openMachine(sg.m.id); } }, b - a >= 4 ? tr.icon : ''));
+    }
+    wrap.append(rk);
   }
-  for (let i = u; i < pt.slots; i++) rack.append(h('button', { class: 'slot-free', onclick: () => openInstall(p.id) }, h('span', { class: 'u' }, 'U' + (i + 1)), t('free_slot')));
+  const ghosts = racksLeft(p);
+  if (ghosts > 0) wrap.append(h('div', { class: 'rk ghost', style: `--n:${RS}` }, t('racks_more', { n: ghosts })));
+  return wrap;
+}
+VIEWS.place = () => {
+  const p = placeById(G.placeId) || S.places[0]; G.placeId = p.id;
+  const pt = placeType(p), refs = [], cap = placeCap(p);
+  const slotBar = h('i'), sub = h('div', { class: 'up-desc' }), stats = h('div', { class: 'pl-stats' });
+  let rack;
+  if (pt.slots <= PLACE.detailedMax) {
+    rack = h('div', { class: 'rack' });
+    let u = 0;
+    for (const m of machinesIn(p.id)) {
+      rack.append(h('div', { class: 'row', style: 'gap:6px; align-items:stretch' }, h('span', { class: 'u', style: 'padding-top:10px' }, 'U' + (u + 1)), h('div', { class: 'grow' }, machineBlock(m, refs))));
+      u += TIERS[m.tier].size;
+    }
+    for (let i = u; i < cap; i++) rack.append(h('button', { class: 'slot-free', onclick: () => openInstall(p.id) }, h('span', { class: 'u' }, 'U' + (i + 1)), t('free_slot')));
+  } else rack = compactRacks(p, refs);
   const stock = S.machines.filter(m => !m.place);
   const back = G.placeBack || 'more';
+  const rackBtn = racksLeft(p) > 0 ? h('button', { class: 'btn sm gold', style: 'width:100%; margin-top:8px', onclick: () => { if (buyRack(p)) refreshPlace(); } }) : null;
   G.live = () => {
     refs.forEach(f => f());
-    setText(sub, t('place_maxtier', { t: tierName(pt.maxTier) }));
-    slotBar.style.width = (placeUsed(p.id) / pt.slots * 100) + '%';
-    const ms = machinesIn(p.id);
-    stats.replaceChildren(...[t('place_slots', { u: placeUsed(p.id), n: pt.slots }), t('place_prod', { v: t('per_sec', { v: fmt(ms.reduce((a, m) => a + machineFps(m), 0)) }) }),
-      t('place_power', { v: t('watts', { v: fmt(ms.reduce((a, m) => a + machineW(m), 0)) }) })].map(x => h('span', null, x)));
+    setText(sub, t('place_maxtier', { t: tierName(pt.maxTier) }) + ' · ' + t('pl_pue', { v: placePue(p).toFixed(2) }) + ' · ' + t('pl_kwh', { v: money(kwhPrice(p)) }));
+    slotBar.style.width = (cap ? placeUsed(p.id) / cap * 100 : 0) + '%';
+    const c = placeCosts(p);
+    stats.replaceChildren(...[t('place_slots', { u: placeUsed(p.id), n: cap }), t('place_prod', { v: t('per_sec', { v: fmt(c.fps) }) }),
+      t('place_power', { v: t('watts', { v: fmt(c.kw * 1000) }) }), t('pl_month', { v: money(c.total) })].map(x => h('span', null, x)));
+    if (rackBtn) { const rc = rackCost(p); setText(rackBtn, t('pl_buy_rack', { n: pt.rackSlots, v: money(rc) })); rackBtn.disabled = S.money < rc; }
   };
   return h('div', null,
-    h('button', { class: 'back', onclick: () => showView(back) }, '← ' + t(back === 'map' ? 'tab_map' : 'tab_more')),
+    h('button', { class: 'back', onclick: () => showView(back) }, '← ' + t({ map: 'tab_map', shop: 'tab_shop', energy: 'view_energy' }[back] || 'tab_more')),
+    S.places.length > 1 ? h('div', { class: 'chips' }, S.places.map(pl => h('button', { class: (pl.id === p.id ? 'on' : '') + (pl.off ? ' off' : ''),
+      onclick: () => { G.placeId = pl.id; refreshPlace(); } }, placeType(pl).icon + ' ' + (pl.type === 'home' ? t('place_home') : regionName(pl.region))))) : null,
     h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, pt.icon), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, placeName(p)), sub)),
-      h('div', { class: 'bar' }, slotBar), stats),
+      h('div', { class: 'bar' }, slotBar), stats, rackBtn),
+    p.off ? h('div', { class: 'card warn' }, h('div', null, '🔌 ' + t('pl_off')), h('button', { class: 'btn sm', style: 'margin-top:8px', onclick: () => { if (restorePlace(p)) { toast(t('pl_restored', { p: placeName(p) })); refreshPlace(); } } }, t('pl_restore'))) : null,
+    cap === 0 ? h('div', { class: 'card warn' }, t('pl_need_rack')) : null,
     rack,
     h('div', { class: 'h2' }, '📦 ' + t('stock_title') + ' (' + stock.length + ')'),
     stock.length ? stock.map(m => h('button', { class: 'pick', onclick: () => openMachine(m.id) }, h('span', { class: 'up-ico' }, TIERS[m.tier].icon),
       h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier) + ' · ' + t('slots_n', { n: TIERS[m.tier].size }))),
-      fitsIn(p, m.tier) ? h('span', { class: 'btn sm', onclick: e => { e.stopPropagation(); if (installMachine(m, p.id)) { sfx('install'); machinesChanged(); toast(t('toast_installed', { host: m.host, place: placeName(p) })); showView('place'); } } }, t('install')) : null))
-      : h('div', { class: 'card dim' }, t('stock_empty')));
+      fitsIn(p, m.tier) ? h('span', { class: 'btn sm', onclick: e => { e.stopPropagation(); if (installMachine(m, p.id)) { sfx('install'); machinesChanged(); toast(t('toast_installed', { host: m.host, place: placeName(p) })); refreshPlace(); } } }, t('install')) : null))
+      : h('div', { class: 'card dim' }, t('stock_empty')),
+    p.type !== 'home' ? h('button', { class: 'btn sm red', style: 'margin-top:14px', onclick: () => confirmBox(t('pl_close_q', { p: placeName(p), v: money(placeRefund(p)) }), () => {
+      const name = placeName(p); closePlace(p); toast(t('pl_closed', { p: name })); refreshPlace(); }, true) }, '🗑 ' + t('pl_close')) : null);
 };
 function refreshPlace() { if (G.view === 'place') { const y = $('#view').scrollTop; showView('place'); $('#view').scrollTop = y; } }
 
@@ -1560,9 +2081,11 @@ function openMachine(id) {
       h('div', { class: 'mhead' }, h('span', { class: 'mi' }, tr.icon), h('div', { class: 'grow' }, h('b', null, m.host), h('div', { class: 'up-desc' }, tierName(m.tier))),
         h('button', { class: 'btn sm cy', onclick: () => openRename(m, build) }, '✏️')),
       h('div', null, fpsChip, h('span', { class: 'chip' }, t('slots_n', { n: tr.size })), h('span', { class: 'chip' }, t('watts', { v: tr.w })),
-        h('span', { class: 'chip' }, '🐧 ' + t('m_os')), h('span', { class: 'chip' }, p ? t('m_where', { p: placeName(p) }) : t('m_in_stock'))),
+        h('span', { class: 'chip' }, '🐧 ' + t('m_os')), h('span', { class: 'chip' }, p ? t('m_where', { p: placeName(p) }) : t('m_in_stock')),
+        inTransit(m) ? h('span', { class: 'chip', style: 'color:var(--orange)' }, t('m_moving')) : null),
       h('div', { class: 'h2' }, t('m_upgrades') + ' · ' + t('m_total', { v: Math.round(machineBonus(m) * 100) })), ...ups, evoBox,
       h('div', { class: 'btns', style: 'margin-top:12px' },
+        p && S.places.length > 1 ? h('button', { class: 'btn sm', onclick: () => openMove(m, () => { Modal.close(rec); refreshPlace(); }) }, '🚚 ' + t('m_move')) : null,
         p ? h('button', { class: 'btn sm cy', onclick: () => { stockMachine(m); toast(t('m_stocked', { host: m.host })); Modal.close(rec); refreshPlace(); } }, '📦 ' + t('m_stock'))
           : S.places.filter(pl => fitsIn(pl, m.tier)).map(pl => h('button', { class: 'btn sm', onclick: () => { installMachine(m, pl.id); sfx('install'); machinesChanged(); Modal.close(rec); refreshPlace(); } }, '🔌 ' + t('install') + ' · ' + placeName(pl))),
         h('button', { class: 'btn sm red', onclick: () => confirmBox(t('m_sell_q', { host: m.host, v: money(sellValue(m)) }), () => {
@@ -1572,6 +2095,16 @@ function openMachine(id) {
   };
   build();
 }
+function openMove(m, after) {
+  const c = moveCost(m), dest = S.places.filter(pl => pl.id !== m.place && fitsIn(pl, m.tier));
+  const rec = Modal.open({ title: '🚚 ' + t('m_move_title', { host: m.host }), body: [
+    h('p', { class: 'dim' }, t('m_move_info', { v: money(c), d: t('days_n', { n: MOVE.downtimeDays }) })),
+    dest.length ? dest.map(pl => h('button', { class: 'pick', disabled: S.money < c, onclick: () => {
+      if (moveMachine(m, pl.id)) { toast(t('m_moved', { host: m.host, p: placeName(pl) })); Modal.close(rec); after && after(); } } },
+      h('span', { class: 'up-ico' }, placeType(pl).icon), h('div', { class: 'grow' }, h('b', null, placeName(pl)), h('small', null, t('place_slots', { u: placeUsed(pl.id), n: placeCap(pl) })))))
+      : h('p', null, t('m_move_none')) ],
+    buttons: [{ label: t('cancel'), cls: 'cy' }] });
+}
 function refreshPlaceSoft() { /* les blocs de la baie se mettent à jour via G.live ; on reconstruit si la taille a changé */ if (G.view === 'place') G.placeDirty = true; }
 function openRename(m, after) {
   const inp = h('input', { class: 'txt', value: m.host, maxlength: MACHINE.hostMax, autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
@@ -1580,6 +2113,63 @@ function openRename(m, after) {
   const rec = Modal.open({ title: '✏️ ' + t('m_rename_title'), body: [inp], buttons: [{ label: t('ok'), keep: true, onClick: go }, { label: t('cancel'), cls: 'cy' }] });
   setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 50);
 }
+
+/* === UI: consommations === */
+function drawBillChart(cv) {
+  const W = cv.clientWidth || 320, H = cv.clientHeight || 160, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const c = cv.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, W, H);
+  const est = billEstimate(), data = S.bills.slice(-BILLS.history).concat([Object.assign({ m: S.monthIndex, forecast: true }, est)]);
+  const max = Math.max(1, ...data.map(d => d.total)), months = t('months').split(','), top = 14, bottom = 16, gap = 4;
+  const bw = (W - gap * (data.length + 1)) / data.length;
+  c.font = '10px monospace'; c.fillStyle = '#6f9e86'; c.fillText(money(max), 2, 10);
+  data.forEach((d, i) => {
+    const x = gap + i * (bw + gap); let y = H - bottom;
+    c.globalAlpha = d.forecast ? 0.4 : 1;
+    for (const k of BILLS.cats) { const hh = (d[k] || 0) / max * (H - top - bottom); c.fillStyle = BILLS.colors[k]; c.fillRect(x, y - hh, bw, hh); y -= hh; }
+    c.globalAlpha = 1; c.fillStyle = d.forecast ? '#22e6ff' : '#6f9e86';
+    c.fillText(d.forecast ? '?' : months[d.m % TIME.yearMonths].slice(0, 3), x, H - 4);
+  });
+}
+VIEWS.energy = () => {
+  const est = h('div', { class: 'bigsum' }), when = h('div', { class: 'up-desc' }), status = h('div', { class: 'up-desc' });
+  const cv = h('canvas', { class: 'chart' }), cats = h('div'), places = h('div'), rows = [];
+  const placeCard = p => {
+    const box = h('div', { class: 'card' + (p.off ? ' warn' : '') });
+    const fill = () => {
+      const c = placeCosts(p);
+      box.replaceChildren(...[h('div', { class: 'row' }, h('span', null, placeType(p).icon), h('b', { class: 'grow' }, placeName(p)), h('b', { class: 'gold' }, money(c.total))),
+        p.off ? h('div', { class: 'row', style: 'margin-top:6px' }, h('span', { class: 'grow red' }, '🔌 ' + t('pl_off')),
+          h('button', { class: 'btn sm', onclick: () => { if (restorePlace(p)) { toast(t('pl_restored', { p: placeName(p) })); showView('energy'); } } }, t('pl_restore')))
+          : h('div', { class: 'pl-stats' }, h('span', null, t('en_kw', { v: c.kw.toFixed(2) })), h('span', null, t('pl_pue', { v: placePue(p).toFixed(2) })), h('span', null, t('pl_kwh', { v: money(kwhPrice(p)) }))),
+        p.off ? null : BILLS.cats.filter(k => c[k] > 0).map(k => h('div', { class: 'kv' }, h('span', null, h('i', { style: `display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:${BILLS.colors[k]}` }), t('cat_' + k)), h('b', null, money(c[k]))))].flat().filter(Boolean));
+    };
+    fill(); return { box, fill };
+  };
+  const pcs = S.places.map(placeCard);
+  places.append(...pcs.map(x => x.box));
+  G.live = () => {
+    const b = G.bill; setText(est, money(b.total));
+    setText(when, t('en_in', { v: fmtClock((MONTH_SEC - S.gameTime % MONTH_SEC) / G.speed) }));
+    status.className = 'up-desc ' + (S.money < 0 ? 'red' : 'green');
+    setText(status, S.money < 0 ? t('en_overdraft') : t('en_status_ok'));
+    cats.replaceChildren(...BILLS.cats.map(k => h('div', { class: 'kv' }, h('span', null, h('i', { style: `display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:${BILLS.colors[k]}` }), t('cat_' + k)), h('b', null, money(b[k] || 0)))));
+    rows.forEach(f => f());
+  };
+  let tick = 0; const liveBase = () => { if (++tick % 20 === 0) pcs.forEach(x => x.fill()); };
+  const el = h('div', null, backBtn(),
+    h('div', { class: 'card' }, h('div', { class: 'up-desc' }, '🧾 ' + t('en_next')), est, when, status),
+    h('div', { class: 'h2' }, t('en_history')),
+    h('div', { class: 'card' }, S.bills.length ? null : h('div', { class: 'up-desc' }, t('en_no_history')), cv,
+      h('div', { class: 'legend' }, BILLS.cats.map(k => h('span', null, h('i', { style: 'background:' + BILLS.colors[k] }), t('cat_' + k))), h('span', { class: 'cyan' }, '? = ' + t('en_forecast')))),
+    h('div', { class: 'h2' }, t('en_by_cat')), h('div', { class: 'card' }, cats),
+    h('div', { class: 'h2' }, t('en_by_place')), places,
+    h('div', { class: 'h2' }, '⚡ ' + t('en_upgrades')), upgradeCards('energy', rows),
+    h('div', { class: 'card dim', style: 'font-size:12px' }, ['cat_salary:5', 'cat_maint:5', 'cat_audit:6', 'en_ups:7'].map(x => { const [k, n] = x.split(':'); return h('div', null, '🔒 ' + t(k) + ' — ' + t('en_later', { n })); })));
+  const base = G.live; G.live = () => { base(); liveBase(); };
+  requestAnimationFrame(() => drawBillChart(cv));
+  return el;
+};
 
 /* === UI: placeholders & more === */
 function soonView(id) {
@@ -1689,10 +2279,22 @@ function openAdmin() {
     ['int_storage', t(Save.ok ? 'yes' : 'no')], ['int_crypto', t((await sha256native('')) ? 'yes' : 'no')]
   ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, String(v)))));
   fillInternals();
+  const balance = h('div');
+  const fillBalance = () => {
+    const passive = incomePerSec(), clicks = Math.max(0, moneyRate() - passive);
+    const next = Object.keys(PLACE_TYPES).filter(k => k !== 'home' && regionsFor(k).length).map(k => ({ k, c: placeCost(k) })).filter(x => x.c > S.money).sort((a, b) => a.c - b.c)[0];
+    const rate = moneyRate() - G.bill.total / MONTH_SEC;
+    balance.replaceChildren(...[
+      ['bal_click', t('per_sec', { v: money(clicks) })], ['bal_follow', t('per_sec', { v: money(passive) })],
+      ['bal_bill', t('pl_month', { v: money(G.bill.total) })], ['bal_net', t('per_sec', { v: money(rate) })],
+      ['bal_next', next ? t('place_' + next.k) + ' · ' + (rate > 0 ? fmtDur((next.c - S.money) / rate) : '∞') : '—']
+    ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
+  };
+  fillBalance();
   const cheat = (label, fn) => h('button', { class: 'btn sm gold', onclick: () => { fn(); sfx('buy'); fillInternals(); } }, label);
   const speedSeg = () => seg(ADMIN.speeds.map(s => [s, '×' + s]), G.speed, v => { G.speed = v; speedBox.replaceChildren(speedSeg()); fillInternals(); });
   const speedBox = h('div', null, speedSeg());
-  Modal.open({ cls: 'admin', title: t('adm_title'), body: [
+  const admRec = Modal.open({ cls: 'admin', title: t('adm_title'), body: [
     h('button', { class: 'btn', style: 'width:100%', onclick: async () => renderTests(results, await runSelfTest()) }, '🧪 ' + t('adm_selftest')), results,
     h('div', { class: 'h2' }, t('adm_cheats')),
     h('div', { class: 'btns' }, ADMIN.cheatMoney.map(v => cheat('+' + money(v), () => earn(v))),
@@ -1701,6 +2303,7 @@ function openAdmin() {
       cheat('⏭ ' + t('adm_month'), () => { S.gameTime += MONTH_SEC; checkMonth(); })),
     h('div', { class: 'h2' }, t('adm_speed')), speedBox,
     h('div', { class: 'h2' }, t('adm_internal')), internals,
+    h('div', { class: 'h2' }, '⚖️ ' + t('adm_balance')), balance,
     h('div', { class: 'h2' }, t('adm_seq')),
     h('p', { class: 'dim' }, S.admin.seqHash ? t('adm_seq_custom', { n: S.admin.seqLen }) : t('adm_seq_def')),
     h('div', { class: 'btns' },
@@ -1709,6 +2312,7 @@ function openAdmin() {
       h('button', { class: 'btn sm red', onclick: () => { S.admin.unlocked = false; Save.now(); Modal.closeAll(); toast(t('adm_locked')); } }, '🔒 ' + t('adm_lock'))),
     h('p', { class: 'dim', style: 'margin-top:12px; font-size:12px' }, t('adm_more'))
   ], buttons: [{ label: t('close'), cls: 'cy' }] });
+  let at = 0; admRec.live = () => { if (++at % 10 === 0) fillBalance(); };
 }
 function startRecording() {
   Modal.closeAll();
@@ -1794,7 +2398,8 @@ async function runSelfTest() {
       renameMachine(m, '  Mon-Serveur  '); if (m.host !== 'mon-serveur' || renameMachine(m, 'bad name!')) return { ok: false, info: 'renommage' };
       for (let k = 0; k < 9; k++) buyMachine(0);
       if (placeFree(S.places[0]) !== 0 || S.machines.filter(x => !x.place).length !== 1) return { ok: false, info: 'stock ' + placeFree(S.places[0]) };
-      if (G.prod.mul[0] !== 2) return { ok: false, info: 'jalon' };
+      const nR = G.prod.cnt[0], expMul = Math.pow(MILESTONES.mult, MILESTONES.counts.filter(c => nR >= c).length);
+      if (G.prod.mul[0] !== expMul) return { ok: false, info: 'jalon' };
       const before = S.money, v = sellMachine(m);
       if (!(v > 0 && S.money === before + v)) return { ok: false, info: 'vente' };
       return { ok: true, info: S.machines.length + ' machines' };
@@ -1807,6 +2412,33 @@ async function runSelfTest() {
     for (let x = 0; x < T; x += dt) { mny += a * F * dt; F += (P - c * F) * dt; }
     const errF = Math.abs(ex.F - F) / F, errM = Math.abs(ex.money - mny) / mny;
     return { ok: errF < 0.01 && errM < 0.01, info: 'écart ' + (Math.max(errF, errM) * 100).toFixed(2) + ' %' };
+  });
+  await test('test_bills', () => {
+    const saved = S; G.silent = true; S = defaultState(); S.money = 1e7;
+    try {
+      const m = buyMachine(0); computeProd();
+      const exp = 5 * PLACE.hoursPerMonth / 1000 * PLACE_TYPES.home.kwh;
+      if (Math.abs(placeCosts(S.places[0]).elec - exp) > 1e-6) return { ok: false, info: 'élec' };
+      const room = buyPlace('room', 'lyon'); if (!room || mapUnlocked() !== 2) return { ok: false, info: 'lieu/carte' };
+      buyMachine(3, room.id);
+      if (!moveMachine(m, room.id) || !inTransit(m) || machineFps(m) !== 0) return { ok: false, info: 'déménagement' };
+      S.money = -1; G.monthBatch = []; S.monthIndex++; onNewMonth(); // découvert : pas encore de coupure
+      if (room.off || S.debt.since == null) return { ok: false, info: 'découvert' };
+      S.money = -1; S.monthIndex++; onNewMonth();
+      if (!room.off || placeCosts(room).total !== 0) return { ok: false, info: 'coupure' };
+      S.money = 10; if (!restorePlace(room) || room.off) return { ok: false, info: 'rallumage' };
+      S.money = 1e9; const loc = buyPlace('local', 'nantes'); if (!loc || placeCap(loc) !== 0 || !buyRack(loc) || placeCap(loc) !== PLACE_TYPES.local.rackSlots) return { ok: false, info: 'baies' };
+      return { ok: true, info: money(billEstimate().total) };
+    } finally { S = saved; G.silent = false; computeProd(); G.bill = billEstimate(); }
+  });
+  await test('test_geo', () => {
+    for (const r of REGIONS) {
+      const pol = r.zone === 'fr' ? ['france'] : r.zone === 'eu' ? GEO_VIEWS.europe.polys : GEO_VIEWS.world.polys;
+      if (!pol.some(n => inPoly(r.lon, r.lat, GEO_POLYS[n]))) return { ok: false, info: r.id };
+      if (!I18N.fr['reg_' + r.id] || !I18N.en['reg_' + r.id]) return { ok: false, info: 'nom ' + r.id };
+    }
+    for (const k in GEO_VIEWS) { const g = geoView(k); if (!g.land) return { ok: false, info: k }; }
+    return { ok: true, info: REGIONS.length + ' régions' };
   });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
@@ -1845,7 +2477,7 @@ function frame(now) {
 }
 function boot() {
   Save.load();
-  computeProd();
+  computeProd(); G.bill = billEstimate();
   if (!S.settings.lang) S.settings.lang = detectLang();
   G.disp.money = S.money; G.disp.followers = S.followers;
   applySettings();
