@@ -7,6 +7,7 @@
 - Nouvelles icônes (Android, iPhone, onglet du navigateur).
 - Le journal des décisions de développement quitte `index.html` pour `docs/DECISIONS.md`.
 - La compilation vérifie aussi le manifeste et le service worker (même numéro de version que le jeu).
+- Compilation GitHub : actions passées à leurs versions Node 24 (plus d'avertissements « Node.js 20 is deprecated » ni « setup-java v4 is deprecated »).
 
 ## 1.1.3 — Format PC
 - Sur un écran large (PC, tablette en paysage) : la carte tient dans l'écran à côté du terminal, plus besoin de défiler ; le reste du jeu est centré.

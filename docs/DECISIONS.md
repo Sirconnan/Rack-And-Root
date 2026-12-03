@@ -261,6 +261,9 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
        hors cadre (aperçu). Bouton « Installer l'application » dans Paramètres (Android/PC),
        marche à suivre sur iPhone. Balises de partage (Open Graph, X) pour https://idle.marietm.fr/
        avec assets/img/hero-photo.png (1200×630). Ce journal sort de index.html.
+ - D97 Workflow GitHub sur Node 24 (avertissements « Node.js 20 is deprecated ») :
+       checkout@v6, setup-node@v6, setup-java@v5, upload-artifact@v6, action-gh-release@v3.
+       Aucun changement du jeu ni de l'APK.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub
