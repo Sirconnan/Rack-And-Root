@@ -232,6 +232,27 @@
  - D60 Tutoriel : « Passer le tuto » se confirme dans la bulle (Oui / Non) au lieu d'une
    fenêtre masquée par le voile ; défilement automatique vers chaque nouvelle cible
    (ex. fail2ban dans Sécurité → Défenses).
+ PHASE 7 (v0.7.0)
+ - D72 Alimentation secourue par lieu (Ops) : onduleurs (coupure ÷2), groupe électrogène
+       (absorbe le secteur), double alimentation 2N (absorbe aussi la panne interne d'une
+       chaîne, 30 % des pannes). Coût d'entretien mensuel (catégorie Opérations).
+ - D73 Incidents : ~1 tous les 60 jours par datacenter (moins pour les petits lieux), aucun
+       pendant les 2 premiers mois, un seul à la fois. Carte avec minuteur (1,5 jour de jeu)
+       et 2 à 4 choix : basculer sur le PRA, intervention d'urgence (secondes de revenus),
+       réduire la charge (canicule), attendre (choix par défaut à la fin du minuteur).
+       Réglés tout seuls : alimentation secourue (courant), technicien DC (pannes en série),
+       gardiens (intrusion), SOC + RSSI (menace interne). Incendie / inondation détruisent des
+       machines (l'assurance du lieu en rembourse 50 %). Bandeau rouge au-dessus de la
+       navigation tant qu'un incident attend une décision.
+ - D74 PRA : lien fibre entre 2 datacenters (prix selon la distance, abonnement mensuel dans
+       Internet), synchrone ≤ 400 km (RPO 0, RTO 5 min) sinon asynchrone (RPO ~15 min, RTO
+       30 min, un peu de satisfaction perdue). Bascule : les clients repartent sur l'autre site,
+       les followers du site sinistré sont perdus pendant l'incident. Réussite 75 %, 97 % si
+       un exercice a réussi dans les 90 derniers jours. Exercice raté = dette technique et
+       problèmes révélés. Liens affichés en pointillés roses sur la carte.
+ - D75 Responsable PRA : bascule automatique, RTO ÷2, +5 % de réussite. SLA 99,99 % = HA + PRA.
+       Uptime Tier III exige un groupe électrogène ; Tier IV la double alimentation et un PRA.
+
  PHASE 6 (v0.6.0)
  - D70 Certifications propres à chaque datacenter (micro-DC, Tier III, campus) : prérequis
        physiques et sauvegardes du datacenter concerné, le reste (équipe, mesures, recherche)
@@ -548,6 +569,15 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 .cert-card.cert-new .cert-stamp{animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes stamp{0%{transform:rotate(-14deg) scale(3); opacity:0}100%{transform:rotate(-14deg) scale(1); opacity:.85}}
 
+/* === UI: incidents === */
+#incbar{position:fixed; left:10px; right:10px; bottom:calc(var(--nav-h) + var(--sab) + 8px); z-index:64; background:#2a0610f2; border:1px solid var(--red); color:#ffd0d6;
+  border-radius:12px; padding:10px 12px; font:inherit; font-size:12px; font-weight:700; text-align:left; animation:incpulse 1.2s infinite alternate}
+@keyframes incpulse{from{box-shadow:0 0 0 #ff4d5e00}to{box-shadow:0 0 16px #ff4d5e99}}
+.modal.incident{border-color:var(--red)}
+.inc-choices{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+.btn.inc-ch{display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:3px; padding:10px 12px; width:100%}
+.btn.inc-ch small{font-weight:400; font-size:11px; opacity:.85}
+
 /* === UI: tutorial === */
 #tut{position:fixed; inset:0; z-index:78; pointer-events:none}
 .tut-spot{position:absolute; border-radius:12px; border:2px solid var(--gold); box-shadow:0 0 0 9999px #000a, 0 0 18px var(--gold); transition:all .25s; display:none}
@@ -613,10 +643,10 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.6.3';
-const SAVE_VERSION = 8;
+const APP_VERSION = '0.7.0';
+const SAVE_VERSION = 9;
 const GAME_ID = 'rack-and-root';
-const PHASE = 6;
+const PHASE = 7;
 
 const START_MONEY = 42;   // la réponse à la grande question sur la vie, l'univers et le reste
 
@@ -1027,8 +1057,41 @@ const CERTS = [
   { id:'secnum',   icon:'🇫🇷', cost:4e9,  days:15, breach:true, req:{ cert:['iso27001','hds'], staff:['ciso','dpo'], sec:['soc'], rs:['zerotrust'], phys:5, debian:2 } },
   { id:'iso50001', icon:'⚡', cost:5e7,   days:5,  kwhMul:0.9,  req:{ up:['green','freecool'] } },
   { id:'iso14001', icon:'🌱', cost:1e8,   days:5,  kwhMul:0.95, req:{ cert:['iso50001'], up:['solar'] } },
-  { id:'tier3',    icon:'🏛️', cost:2e9,   days:10, revMul:1.1,  req:{ types:['tier3','hyper'], staff:['dctech'], up:['keepalived','geodns'], phys:4 } },
-  { id:'tier4',    icon:'🏰', cost:2e10,  days:15, revMul:1.15, req:{ cert:['tier3'], up:['pveha'], phys:6, backup:3 } } ];
+  { id:'tier3',    icon:'🏛️', cost:2e9,   days:10, revMul:1.1,  req:{ types:['tier3','hyper'], staff:['dctech'], up:['keepalived','geodns'], phys:4, power:2 } },
+  { id:'tier4',    icon:'🏰', cost:2e10,  days:15, revMul:1.15, req:{ cert:['tier3'], up:['pveha'], phys:6, backup:3, power:3, pra:true } } ];
+
+/* === DATA: alimentation secourue (par lieu) === */
+// cost et monthly × OPS.scale du lieu · ups = arrêt divisé par 2 (extinction propre) · genset = absorbe les coupures du secteur
+// dual (2N) = absorbe aussi la panne d'une chaîne électrique interne (chainFail des pannes de courant)
+const POWER = [
+  { id:'none',   cost:0,    monthly:0 },
+  { id:'ups',    cost:1500, monthly:20,   halve:true },
+  { id:'genset', cost:3e4,  monthly:400,  absorb:true },
+  { id:'dual',   cost:6e5,  monthly:4000, absorb:true, chain:true } ];
+
+/* === DATA: incidents === */
+// perDay = chance par jour et par lieu · timerDays = délai pour décider (sinon : attendre) · freeMonths = pas d'incident au début
+// payIncomeSec = intervention d'urgence en secondes de revenus (min payMin × scale du lieu) · payOut = part de l'arrêt qui reste après intervention
+const INCIDENT = { perDay:{ home:0.004, room:0.006, local:0.01, microdc:0.015, tier3:0.02, hyper:0.025 }, timerDays:1.5, freeMonths:2,
+  payMin:400, payOut:0.15, chainFail:0.3, insurance:0.5, coolPerLvl:0.25, debtMul:0.02, throttle:0.5 };
+// out = arrêt du lieu (jours) si on attend · dmg = part des machines détruites · steal = machines volées · leak = fuite de données
+// pay = coût en secondes de revenus · dc = datacenters seulement · auto = qui le règle tout seul
+const INCIDENTS = [
+  { id:'power',     icon:'⚡', w:3,   out:[0.5, 1.5], pay:30 },
+  { id:'heat',      icon:'🌡️', w:2,   out:[0.5, 1],   pay:40, dc:true, throttle:true },
+  { id:'fiber',     icon:'✂️', w:2,   out:[0.5, 2],   pay:25 },
+  { id:'hwbatch',   icon:'💽', w:2,   out:[1, 2],     pay:30, dc:true, part:0.3, auto:'dctech' },
+  { id:'intrusion', icon:'🥷', w:1,   out:[0, 0],     pay:20, dc:true, steal:1, auto:'phys' },
+  { id:'insider',   icon:'🕴️', w:0.8, out:[0, 0],     pay:35, dc:true, leak:true, auto:'soc' },
+  { id:'fire',      icon:'🔥', w:0.4, out:[2, 4],     pay:80, dc:true, dmg:0.25 },
+  { id:'flood',     icon:'🌊', w:0.4, out:[1, 3],     pay:60, dc:true, dmg:0.15 } ];
+
+/* === DATA: PRA (plan de reprise d'activité) === */
+// Lien entre deux datacenters (fibre noire) : cost = base + perKm × distance · monthly = abonnement (catégorie Internet)
+// sync = réplication synchrone (RPO 0) si distance ≤ syncKm · rto = minutes d'interruption client lors d'une bascule
+// ok = chance de réussite d'une bascule [non testée, testée] · tested = validité d'un exercice réussi (jours)
+const PRA = { base:2e7, perKm:2e4, monthlyBase:2e5, monthlyPerKm:50, syncKm:400, rto:{ sync:5, async:30 }, rpoSat:{ sync:0, async:3 },
+  ok:[0.75, 0.97], drpOk:0.05, drpRto:0.5, testedDays:90, drillDays:1, drillIncomeSec:60, drillMin:1e6, drillTi:40, drillRep:3, drillDebt:20 };
 
 /* === DATA: save === */
 const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
@@ -1095,6 +1158,36 @@ fr: {
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
+  pw_title:'Alimentation secourue', pw_none:'Aucune protection', pw_ups:'Onduleurs', pw_genset:'Groupe électrogène', pw_dual:'Double alimentation 2N',
+  pwd_ups:'coupure de courant 2× plus courte (extinction propre)', pwd_genset:'absorbe les coupures du secteur', pwd_dual:'absorbe aussi la panne d\'une chaîne électrique interne',
+  en_ups_info:'Onduleurs et groupe électrogène : Ops → Alimentation secourue, pour chaque lieu.',
+  m_down_incident:'🚨 incident', m_down_failover:'🔁 basculée (PRA)',
+  inc_timer:'Temps pour décider', inc_later:'Plus tard', inc_decide:'Décider',
+  inc_c_pra:'Basculer sur le PRA', inc_c_pay:'Intervention d\'urgence', inc_c_throttle:'Réduire la charge', inc_c_wait:'Attendre',
+  inc_d_pra:'Tes clients repartent sur {p} en ~{m} min ({c} % de réussite). Les followers de ce lieu sont perdus pendant l\'incident.', inc_d_dmg_still:'Les machines touchées sont quand même perdues.',
+  inc_d_pay:'Arrêt réduit à {d}, aucun dégât.', inc_d_pay0:'Le problème est réglé, aucun dégât.', inc_d_throttle:'Production du lieu ÷2 pendant {d}, mais aucun arrêt.',
+  inc_d_out:'arrêt du lieu pendant {d}', inc_d_dmg:'~{v} % des machines détruites', inc_d_steal:'une machine volée', inc_d_leak:'fuite de données (clients, certifications)', inc_d_part:'plusieurs machines en panne',
+  inc_res_pra:'bascule réussie sur {p} ({m} min de coupure client).', inc_res_pra_fail:'La bascule PRA a échoué !', inc_res_pay:'intervention réussie.', inc_res_throttle:'charge réduite pendant {d}.',
+  inc_res_out:'arrêt de {d}.', inc_res_dmg:'{n} machine(s) détruite(s).', inc_res_ins:'L\'assurance rembourse {v}.', inc_res_steal:'{n} machine volée.', inc_res_leak:'fuite de données.',
+  inc_auto_power:'{i} à {p} : l\'alimentation secourue a pris le relais.', inc_auto_dctech:'{i} à {p} : ton technicien DC l\'a réglée tout seul.', inc_auto_phys:'{i} à {p} : les gardiens ont arrêté l\'intrus.', inc_auto_soc:'{i} à {p} : ton SOC et ton RSSI l\'ont détectée à temps.',
+  inc_power_t:'Panne de courant', inc_power:'Le secteur est coupé dans le quartier. Sans alimentation secourue, tout s\'arrête.',
+  inc_heat_t:'Canicule', inc_heat:'La clim ne suit plus, la température monte dans les salles. Les serveurs vont se couper pour se protéger.',
+  inc_fiber_t:'Coupure de fibre', inc_fiber:'Une pelleteuse a arraché la fibre. Le lieu est injoignable.',
+  inc_hwbatch_t:'Pannes en série', inc_hwbatch:'Un lot de disques défectueux lâche en même temps sur plusieurs serveurs.',
+  inc_intrusion_t:'Intrusion physique', inc_intrusion:'Quelqu\'un est entré dans la salle serveurs. Il repart avec du matériel si personne n\'intervient.',
+  inc_insider_t:'Menace interne', inc_insider:'Un compte d\'administrateur exporte des données en pleine nuit…',
+  inc_fire_t:'Incendie', inc_fire:'Départ de feu dans une salle ! L\'extinction automatique ne suffit pas.',
+  inc_flood_t:'Inondation', inc_flood:'De l\'eau s\'infiltre au sous-sol, là où sont les baies.',
+  pra_title:'PRA · liens entre datacenters', pra_help:'Relie ce datacenter à un autre par fibre noire. En cas d\'incident, tu peux basculer tes clients dessus. Synchrone (RPO 0) si les sites sont à moins de 400 km, sinon asynchrone. Fais des exercices de bascule : une bascule testée réussit presque toujours.',
+  pra_add:'Relier à un autre datacenter', pra_need_two:'Il faut 2 datacenters pour un PRA', pra_new_t:'Nouveau lien PRA', pra_new_desc:'Le prix dépend de la distance sur la carte. Abonnement mensuel dans la facture Internet.',
+  pra_km:'{k} km · {v} · {m}/mois', pra_sync:'Synchrone', pra_async:'Asynchrone', pra_too_far:'Trop loin pour du synchrone (> {k} km).', pra_no_other:'Aucun autre datacenter à relier.',
+  pra_mode_sync:'synchrone', pra_mode_async:'asynchrone', pra_rpo_rto:'RPO {rpo} · RTO {rto} · {k} km · {m}/mois',
+  pra_tested:'testé (encore {d})', pra_untested:'jamais testé', pra_ok:'bascule réussie à {c} %', pra_drill:'Exercice de bascule · {v}', pra_drilling:'Exercice en cours · {p} %',
+  pra_remove_q:'Supprimer le lien avec {p} ?', pra_linked:'🔁 Lien PRA établi : {a} ↔ {b}',
+  pra_drill_ok:'🎯 Exercice de bascule réussi ({a} ↔ {b}) : +Threat Intel, +réputation.', pra_drill_fail:'💥 Exercice de bascule raté ({a} ↔ {b}) : des problèmes ont été découverts (voir Ops).',
+  cl_need_pra:'SLA 99,99 % : il faut un PRA (lien entre 2 datacenters)', req_power:'Alimentation ≥ {l}', req_pra:'Lien PRA vers un autre datacenter',
+  st_incidents:'Incidents (réglés seuls)', st_failovers:'Bascules PRA / exercices réussis',
+  adm_incident:'Incident',
   co_title:'Fonde ton entreprise', co_desc:'Ton premier micro-datacenter ! Il est temps de devenir une vraie entreprise : choisis un nom et une couleur pour ton logo. Ça débloque les clients, les certifications et Proxmox.',
   co_placeholder:'Nom de l\'entreprise', co_color:'Couleur du logo', co_found:'Fonder l\'entreprise', co_bad:'Donne un nom à ton entreprise.', co_edit_t:'Modifier l\'entreprise',
   co_founded_t:'{n} est née !', co_founded:'Plus → Clients : des contrats B2B vont arriver. Il te faut des VM Proxmox pour les héberger.', co_since:'Fondée en {d}', co_section:'Entreprise', co_edit:'Modifier',
@@ -1160,7 +1253,7 @@ fr: {
   roled_sysadmin:'Check-ups automatiques (tous les 5 jours) et réparations gratuites.', roled_neteng:'Pare-feu plus efficaces (+8 % par niveau).',
   roled_soc:'Détection et réponse aux attaques (+5 % de détection).', roled_pentester:'Moins de risque lié aux CVE ouvertes, et découvre des CVE.',
   roled_dctech:'Moins de pannes matérielles, réparations plus rapides.', roled_sales:'Plus d\'offres de clients, et mieux payées.', roled_ciso:'Requis pour ISO 27001 et SecNumCloud. Divise par 2 le risque de perdre une certification après un incident.',
-  roled_dpo:'Requis pour HDS et SecNumCloud. Les fuites de données touchent 2× moins tes clients.', roled_drp:'Pilote le plan de reprise d\'activité.',
+  roled_dpo:'Requis pour HDS et SecNumCloud. Les fuites de données touchent 2× moins tes clients.', roled_drp:'Bascule tout seul sur le PRA en cas d\'incident, coupure client 2× plus courte, exercices plus fiables. Pilote le plan de reprise d\'activité.',
   lvl_junior:'Junior', lvl_confirmed:'Confirmé', lvl_senior:'Senior',
   team_hired:'🤝 {n} rejoint l\'équipe ({r})', team_hire:'Embaucher ({v})', team_salary:'Salaire junior : {v}/mois', team_fire_q:'Se séparer de {n} ?',
   team_total:'{n} employé(s)', team_help:'Embaucher coûte un mois de salaire. Former un employé (🎓) le fait passer au niveau supérieur : plus efficace, mais mieux payé.',
@@ -1338,7 +1431,7 @@ fr: {
   rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
   rec_mismatch:'Les deux séquences diffèrent. Recommence.', rec_badlen:'Il faut entre {a} et {b} actions en moins de 60 s.',
   rec_finish:'Terminer', rec_count:'{n} actions',
-  test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
+  test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
   test_fmt:'Formatage des nombres', test_migrate:'Migration de sauvegarde', test_hash:'Constante de la combinaison', test_storage:'Stockage local',
   test_all_ok:'✅ Tous les tests passent', test_fail:'❌ {n} test(s) en échec',
   int_click:'Valeur du clic', int_crit:'Chance critique', int_critmult:'Multiplicateur critique', int_combo:'Combo max (paliers)',
@@ -1357,6 +1450,36 @@ en: {
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
+  pw_title:'Backup power', pw_none:'No protection', pw_ups:'UPS', pw_genset:'Generator', pw_dual:'2N dual power',
+  pwd_ups:'power cuts 2× shorter (clean shutdown)', pwd_genset:'absorbs grid outages', pwd_dual:'also absorbs the failure of an internal power chain',
+  en_ups_info:'UPS and generator: Ops → Backup power, for each site.',
+  m_down_incident:'🚨 incident', m_down_failover:'🔁 failed over (DRP)',
+  inc_timer:'Time to decide', inc_later:'Later', inc_decide:'Decide',
+  inc_c_pra:'Fail over (DRP)', inc_c_pay:'Emergency response', inc_c_throttle:'Reduce the load', inc_c_wait:'Wait',
+  inc_d_pra:'Your clients restart on {p} in ~{m} min ({c}% success). This site\'s followers are lost during the incident.', inc_d_dmg_still:'Damaged machines are still lost.',
+  inc_d_pay:'Downtime cut to {d}, no damage.', inc_d_pay0:'Problem solved, no damage.', inc_d_throttle:'Site output ÷2 for {d}, but no downtime.',
+  inc_d_out:'site down for {d}', inc_d_dmg:'~{v}% of machines destroyed', inc_d_steal:'one machine stolen', inc_d_leak:'data leak (clients, certifications)', inc_d_part:'several machines fail',
+  inc_res_pra:'failover to {p} succeeded ({m} min of client downtime).', inc_res_pra_fail:'The DRP failover failed!', inc_res_pay:'response succeeded.', inc_res_throttle:'load reduced for {d}.',
+  inc_res_out:'down for {d}.', inc_res_dmg:'{n} machine(s) destroyed.', inc_res_ins:'Insurance pays back {v}.', inc_res_steal:'{n} machine stolen.', inc_res_leak:'data leak.',
+  inc_auto_power:'{i} at {p}: backup power took over.', inc_auto_dctech:'{i} at {p}: your DC technician handled it.', inc_auto_phys:'{i} at {p}: the guards stopped the intruder.', inc_auto_soc:'{i} at {p}: your SOC and CISO caught it in time.',
+  inc_power_t:'Power outage', inc_power:'The grid is down in the area. Without backup power, everything stops.',
+  inc_heat_t:'Heatwave', inc_heat:'Cooling can\'t keep up and the rooms are heating. Servers are about to shut down to protect themselves.',
+  inc_fiber_t:'Fiber cut', inc_fiber:'A digger ripped out the fiber. The site is unreachable.',
+  inc_hwbatch_t:'Cascading failures', inc_hwbatch:'A batch of faulty disks fails at once on several servers.',
+  inc_intrusion_t:'Physical intrusion', inc_intrusion:'Someone got into the server room. They will walk out with hardware if nobody steps in.',
+  inc_insider_t:'Insider threat', inc_insider:'An admin account is exporting data in the middle of the night…',
+  inc_fire_t:'Fire', inc_fire:'Fire in a server room! Automatic suppression is not enough.',
+  inc_flood_t:'Flood', inc_flood:'Water is seeping into the basement, where the racks are.',
+  pra_title:'DRP · datacenter links', pra_help:'Link this datacenter to another one with dark fiber. During an incident, you can fail your clients over to it. Synchronous (RPO 0) if the sites are less than 400 km apart, otherwise asynchronous. Run failover drills: a tested failover almost always works.',
+  pra_add:'Link to another datacenter', pra_need_two:'You need 2 datacenters for a DRP', pra_new_t:'New DRP link', pra_new_desc:'Price depends on the distance on the map. Monthly fee in the Internet bill.',
+  pra_km:'{k} km · {v} · {m}/month', pra_sync:'Synchronous', pra_async:'Asynchronous', pra_too_far:'Too far for synchronous (> {k} km).', pra_no_other:'No other datacenter to link.',
+  pra_mode_sync:'synchronous', pra_mode_async:'asynchronous', pra_rpo_rto:'RPO {rpo} · RTO {rto} · {k} km · {m}/month',
+  pra_tested:'tested ({d} left)', pra_untested:'never tested', pra_ok:'failover success {c}%', pra_drill:'Failover drill · {v}', pra_drilling:'Drill in progress · {p}%',
+  pra_remove_q:'Remove the link with {p}?', pra_linked:'🔁 DRP link up: {a} ↔ {b}',
+  pra_drill_ok:'🎯 Failover drill succeeded ({a} ↔ {b}): +Threat Intel, +reputation.', pra_drill_fail:'💥 Failover drill failed ({a} ↔ {b}): problems were found (see Ops).',
+  cl_need_pra:'99.99% SLA: needs a DRP (link between 2 datacenters)', req_power:'Power ≥ {l}', req_pra:'DRP link to another datacenter',
+  st_incidents:'Incidents (auto-handled)', st_failovers:'DRP failovers / successful drills',
+  adm_incident:'Incident',
   co_title:'Found your company', co_desc:'Your first micro-datacenter! Time to become a real company: pick a name and a colour for your logo. This unlocks clients, certifications and Proxmox.',
   co_placeholder:'Company name', co_color:'Logo colour', co_found:'Found the company', co_bad:'Give your company a name.', co_edit_t:'Edit company',
   co_founded_t:'{n} is born!', co_founded:'More → Clients: B2B contracts will come in. You need Proxmox VMs to host them.', co_since:'Founded in {d}', co_section:'Company', co_edit:'Edit',
@@ -1422,7 +1545,7 @@ en: {
   roled_sysadmin:'Automatic health checks (every 5 days) and free repairs.', roled_neteng:'More effective firewalls (+8% per level).',
   roled_soc:'Attack detection and response (+5% detection).', roled_pentester:'Less risk from open CVEs, and finds CVEs.',
   roled_dctech:'Fewer hardware failures, faster repairs.', roled_sales:'More client offers, better paid.', roled_ciso:'Required for ISO 27001 and SecNumCloud. Halves the risk of losing a certification after an incident.',
-  roled_dpo:'Required for HDS and SecNumCloud. Data leaks hurt your clients 2× less.', roled_drp:'Runs the disaster recovery plan.',
+  roled_dpo:'Required for HDS and SecNumCloud. Data leaks hurt your clients 2× less.', roled_drp:'Fails over to the DRP automatically during incidents, client downtime 2× shorter, more reliable drills. Runs the disaster recovery plan.',
   lvl_junior:'Junior', lvl_confirmed:'Mid-level', lvl_senior:'Senior',
   team_hired:'🤝 {n} joins the team ({r})', team_hire:'Hire ({v})', team_salary:'Junior salary: {v}/month', team_fire_q:'Let {n} go?',
   team_total:'{n} employee(s)', team_help:'Hiring costs one month of salary. Training (🎓) moves someone up a level: more effective, but better paid.',
@@ -1600,7 +1723,7 @@ en: {
   rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
   rec_mismatch:'The two sequences differ. Start over.', rec_badlen:'You need {a} to {b} actions within 60 s.',
   rec_finish:'Finish', rec_count:'{n} actions',
-  test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
+  test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
   test_fmt:'Number formatting', test_migrate:'Save migration', test_hash:'Combination constant', test_storage:'Local storage',
   test_all_ok:'✅ All tests pass', test_fail:'❌ {n} test(s) failing',
   int_click:'Tap value', int_crit:'Crit chance', int_critmult:'Crit multiplier', int_combo:'Max combo (steps)',
@@ -1693,7 +1816,7 @@ function defaultState() {
     machines: [], nextId: 1, places: [{ id: 'home', type: 'home', region: HOME_REGION, racks: 0, off: false, paid: 0 }], milestones: {},
     nextPlaceId: 1, bills: [], debt: { since: null }, mapMax: 0,
     sec: { fw: [0, 0, 0, 0], items: {}, research: {}, debian: 0, rep: SECURITY.repStart, log: [], lastSuccess: 0 },
-    company: null, clients: { offers: [], list: [], next: null, nextId: 1, lost: 0 },
+    company: null, clients: { offers: [], list: [], next: null, nextId: 1, lost: 0 }, incident: null, links: [], nextLinkId: 1,
     cves: [], legends: {}, dayIndex: null, vulnAlert: false, patchN: 0, staff: [], nextStaffId: 1,
     stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0, placesBought: 0, billsPaid: 0, moves: 0,
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
@@ -1852,6 +1975,7 @@ function billEstimate() {
   const sm = secMonthly(); b.secu += sm; b.total += sm;
   b.salary = salaryTotal(); b.total += b.salary;
   b.audit = certMonthly(); b.total += b.audit;
+  const lk = S.links.reduce((a, l) => a + linkMonthly(l), 0); b.net += lk; b.total += lk;
   return b;
 }
 /* === CORE: moves === */
@@ -1883,7 +2007,7 @@ function globalFpsMul() { return 1; /* phases suivantes : succès, recherche… 
 function machineFps(m) {
   if (!m.place || inTransit(m) || isDown(m)) return 0;
   const p = placeById(m.place); if (!p || p.off) return 0;
-  return baseFps(m) * (1 + machineBonus(m)) * (G.prod.mul[m.tier] || 1) * globalFpsMul();
+  return baseFps(m) * (1 + machineBonus(m)) * (G.prod.mul[m.tier] || 1) * globalFpsMul() * (p.throttleUntil > S.gameTime ? INCIDENT.throttle : 1);
 }
 function computeProd() {
   const cnt = TIERS.map(() => 0);
@@ -2070,6 +2194,8 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
+  // 8 → 9 : phase 7 (incidents, PRA, alimentation secourue)
+  8: d => { d.incident = d.incident || null; d.links = d.links || []; d.nextLinkId = d.nextLinkId || 1; return d; },
   // 7 → 8 : les certifications deviennent propres à chaque datacenter (les anciennes sont recopiées dans chacun)
   7: d => { const old = d.certs || {}; for (const p of d.places || []) if (['microdc', 'tier3', 'hyper'].includes(p.type)) p.certs = p.certs || JSON.parse(JSON.stringify(old));
     delete d.certs; return d; },
@@ -2501,7 +2627,7 @@ function checkDays() {
 }
 function onNewDay() {
   S.sec.rep = Math.min(100, S.sec.rep + SECURITY.repRegenPerDay);
-  opsDay(); clientsDay(); certsDay();
+  opsDay(); clientsDay(); certsDay(); incidentsDay();
   if (!S.machines.length) return;
   if (Math.random() < 1 / CVE.meanDays) publishCve();
   // CVE légendaires
@@ -2607,7 +2733,7 @@ function vmState() {
   return { all, up, used: Math.min(all, clientVms()) };
 }
 // cluster : pendant un redémarrage planifié (patch), les VM migrent à chaud ; attaque partielle = dégradé mais en ligne
-const nodeUpForClients = m => !inTransit(m) && (!isDown(m) || m.downWhy === 'partial' || (m.downWhy === 'reboot' && hasUp('corosync')));
+const nodeUpForClients = m => !inTransit(m) && (!isDown(m) || m.downWhy === 'partial' || m.downWhy === 'failover' || (m.downWhy === 'reboot' && hasUp('corosync')));
 // Placement des VM clients : on remplit les nœuds dans l'ordre (VM non placées = client en panne).
 // Un client qui exige une certification ne va que dans les datacenters qui l'ont ; ces clients sont placés en premier.
 const certOkNode = (m, cert) => !cert || hasCert(cert, placeById(m.place));
@@ -2677,6 +2803,7 @@ function offerBlocks(o) {
   if (o.cert && !hasCert(o.cert)) b.push(t('cl_need_cert', { c: t('cert_' + o.cert) }));
   else { const f = freeVms(o.cert); if (f < o.vms) b.push(o.cert ? t('cl_need_vm_cert', { n: o.vms - f, c: t('cert_' + o.cert) }) : t('cl_need_vm', { n: o.vms - f })); }
   if (CLIENTS.sla[o.sla].ha && !hasUp('pveha')) b.push(t('cl_need_ha'));
+  if (CLIENTS.sla[o.sla].ha && !S.links.length) b.push(t('cl_need_pra'));
   return b;
 }
 function acceptOffer(id) {
@@ -2722,7 +2849,7 @@ function clientsTick(dt) {
 }
 // Un nœud tombe : avec la HA, ses VM redémarrent ailleurs (quelques minutes d'interruption)
 function pveNodeDown(m, why) {
-  if (why === 'reboot' || why === 'partial' || !S.clients.list.length || !hasUp('pveha')) return;
+  if (why === 'reboot' || why === 'partial' || why === 'failover' || !S.clients.list.length || !hasUp('pveha')) return;
   const map = placeClientVms();
   for (const c of S.clients.list) if ((map[c.id] || []).some(x => x[0] === m)) c.down += PVE.haRestartMin;
 }
@@ -2777,6 +2904,8 @@ function certReqs(c, p) {
   for (const x of r.sec || []) add(hasSec(x), t('sec_' + x));
   for (const x of r.rs || []) add(hasRs(x), t('req_rs', { r: t('rs_' + x) }));
   for (const x of r.up || []) add(hasUp(x), t('up_' + x));
+  if (r.power) add(powerLvl(p) >= r.power, t('req_power', { l: t('pw_' + POWER[r.power].id) }));
+  if (r.pra) add(linksOf(p).length, t('req_pra'));
   if (r.debian) add((S.sec.debian || 0) >= r.debian, 'Debian ' + debName(DEBIAN[r.debian]));
   return out;
 }
@@ -2823,6 +2952,172 @@ const certKwhMul = p => CERTS.reduce((m, c) => m * (hasCert(c.id, p) && c.kwhMul
 const certCount = () => dcPlaces().reduce((a, p) => a + CERTS.filter(c => hasCert(c.id, p)).length, 0);
 
 /* =====================================================================
+   === SYSTEM: alimentation secourue ===
+   ===================================================================== */
+const powerLvl = p => p.power || 0;
+const powerCost = p => POWER[powerLvl(p) + 1] ? Math.ceil(POWER[powerLvl(p) + 1].cost * opsScale(p)) : 0;
+function upgradePower(p) { const c = powerCost(p); if (!c || S.money < c) { sfx('error'); return false; } S.money -= c; p.power = powerLvl(p) + 1; sfx('upgrade'); G.bill = billEstimate(); Save.soon(); return true; }
+
+/* =====================================================================
+   === SYSTEM: PRA (liens entre datacenters) ===
+   ===================================================================== */
+const isDc = p => p && CERT.dcTypes.includes(p.type);
+function placeKm(a, b) {
+  const r1 = regionById(a.region), r2 = regionById(b.region); if (!r1 || !r2 || r1 === r2) return 30;
+  const R = 6371, rad = Math.PI / 180, dLat = (r2.lat - r1.lat) * rad, dLon = (r2.lon - r1.lon) * rad;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(r1.lat * rad) * Math.cos(r2.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(x)));
+}
+const linkCost = (a, b) => Math.ceil(PRA.base + PRA.perKm * placeKm(a, b));
+const linkMonthly = l => PRA.monthlyBase + PRA.monthlyPerKm * placeKm(placeById(l.a), placeById(l.b));
+const canSync = (a, b) => placeKm(a, b) <= PRA.syncKm;
+const linksOf = p => S.links.filter(l => l.a === p.id || l.b === p.id);
+const linkOther = (l, p) => placeById(l.a === p.id ? l.b : l.a);
+const linkTested = l => !!l.tested && S.gameTime - l.tested < PRA.testedDays * TIME.daySec;
+const failoverChance = l => Math.min(0.99, PRA.ok[linkTested(l) ? 1 : 0] + PRA.drpOk * staffPower('drp'));
+const linkRto = l => PRA.rto[l.mode] * (staffOf('drp').length ? PRA.drpRto : 1);
+function addLink(aId, bId, mode) {
+  const a = placeById(aId), b = placeById(bId);
+  if (!isDc(a) || !isDc(b) || a === b || S.links.some(l => (l.a === aId && l.b === bId) || (l.a === bId && l.b === aId))) return null;
+  if (mode === 'sync' && !canSync(a, b)) return null;
+  const c = linkCost(a, b); if (S.money < c) { sfx('error'); return null; }
+  S.money -= c;
+  const l = { id: S.nextLinkId++, a: aId, b: bId, mode, tested: 0 };
+  S.links.push(l); sfx('evolve'); G.bill = billEstimate(); Save.soon();
+  if (!G.silent) toast(t('pra_linked', { a: placeName(a), b: placeName(b) }));
+  return l;
+}
+function removeLink(l) { S.links.splice(S.links.indexOf(l), 1); G.bill = billEstimate(); Save.soon(); }
+// partenaire de bascule disponible : un datacenter relié, allumé, sans incident en cours
+function praTarget(p) {
+  const ok = linksOf(p).filter(l => { const o = linkOther(l, p); return o && !o.off && !(S.incident && S.incident.pl === o.id); });
+  return ok.sort((x, y) => failoverChance(y) - failoverChance(x))[0] || null;
+}
+const drillCost = () => Math.max(PRA.drillMin, Math.ceil(PRA.drillIncomeSec * Math.max(0, incomePerSec())));
+function startDrill(l) {
+  const c = drillCost(); if (l.drillEnd || S.money < c) { sfx('error'); return false; }
+  S.money -= c; l.drillEnd = S.gameTime + PRA.drillDays * TIME.daySec; sfx('install'); Save.soon(); return true;
+}
+function finishDrill(l) {
+  delete l.drillEnd;
+  const a = placeById(l.a), b = placeById(l.b);
+  if (Math.random() < failoverChance(l)) {
+    l.tested = S.gameTime; S.ti += PRA.drillTi; S.sec.rep = Math.min(100, S.sec.rep + PRA.drillRep);
+    S.stats.drills = (S.stats.drills || 0) + 1;
+    if (!G.silent) { sfx('milestone'); toast(t('pra_drill_ok', { a: placeName(a), b: placeName(b) })); }
+  } else {
+    // l'exercice raté révèle des problèmes
+    for (const p of [a, b]) if (p) { p.tech = Math.min(OPS.debtMax, (p.tech || 0) + PRA.drillDebt); finishCheckup(p); }
+    if (!G.silent) { sfx('alarm'); toast(t('pra_drill_fail', { a: placeName(a), b: placeName(b) })); }
+  }
+}
+
+/* =====================================================================
+   === SYSTEM: incidents ===
+   ===================================================================== */
+const incById = id => INCIDENTS.find(x => x.id === id);
+const incPayCost = inc => Math.max(INCIDENT.payMin * opsScale(placeById(inc.pl)), Math.ceil(incById(inc.type).pay * Math.max(0, incomePerSec())));
+function incidentChance(p, I) {
+  let k = 1;
+  if (I.id === 'heat') k *= Math.max(0, 1 - INCIDENT.coolPerLvl * lvl('freecool'));
+  if (I.id === 'intrusion') k *= 1 - physDef(p);
+  if (I.id === 'hwbatch') k *= 1 + INCIDENT.debtMul * (p.tech || 0);
+  return k;
+}
+// choix possibles pour un incident en cours
+function incidentChoices(inc) {
+  const I = incById(inc.type), p = placeById(inc.pl), out = [];
+  if (I.out[1] > 0 && praTarget(p)) out.push('pra');
+  out.push('pay');
+  if (I.throttle) out.push('throttle');
+  out.push('wait');
+  return out;
+}
+function newIncident(type, pid) {
+  if (S.incident) return null;
+  const cands = S.places.filter(p => !p.off && machinesIn(p.id).length);
+  let p = pid ? placeById(pid) : null, I = type ? incById(type) : null;
+  if (!p) {
+    const pool = [];
+    for (const q of cands) for (const J of INCIDENTS) if ((!I || I === J) && (!J.dc || isDc(q))) pool.push([q, J, (INCIDENT.perDay[q.type] || 0.01) * J.w * incidentChance(q, J)]);
+    const tot = pool.reduce((a, x) => a + x[2], 0); if (!tot) return null;
+    let r = Math.random() * tot; const pick = pool.find(x => (r -= x[2]) < 0) || pool[0]; p = pick[0]; I = pick[1];
+  }
+  if (!p || !I) return null;
+  const inc = { type: I.id, pl: p.id, out: rnd(I.out[0], I.out[1]), end: S.gameTime + INCIDENT.timerDays * TIME.daySec, at: S.gameTime };
+  S.stats.incidents = (S.stats.incidents || 0) + 1;
+  // réglé tout seul : alimentation secourue, équipe, sécurité physique
+  let auto = null;
+  if (I.id === 'power') { const pw = POWER[powerLvl(p)]; inc.chain = Math.random() < INCIDENT.chainFail;
+    if (pw.absorb && (!inc.chain || pw.chain)) auto = 'inc_auto_power'; else if (pw.halve) inc.out *= 0.5; }
+  if (I.auto === 'dctech' && staffOf('dctech').length) auto = 'inc_auto_dctech';
+  if (I.auto === 'phys' && physLvl(p) >= 4) auto = 'inc_auto_phys';
+  if (I.auto === 'soc' && staffOf('soc').length && staffOf('ciso').length) auto = 'inc_auto_soc';
+  if (auto) { S.stats.incAuto = (S.stats.incAuto || 0) + 1; if (!G.silent) toast(I.icon + ' ' + t(auto, { i: t('inc_' + I.id + '_t'), p: placeName(p) })); return null; }
+  S.incident = inc;
+  // le responsable PRA bascule tout seul quand c'est possible
+  if (staffOf('drp').length && incidentChoices(inc).includes('pra')) { resolveIncident('pra', true); return null; }
+  if (!G.silent) { sfx('alarm'); vib(FX.vibCrit); shake(); }
+  return inc;
+}
+function incidentsDay() {
+  if (S.incident && S.gameTime >= S.incident.end) resolveIncident('wait', true);
+  for (const l of S.links) if (l.drillEnd && S.gameTime >= l.drillEnd) finishDrill(l);
+  if (S.incident || S.monthIndex < INCIDENT.freeMonths) return;
+  let tot = 0;
+  for (const p of S.places) if (!p.off && machinesIn(p.id).length) for (const I of INCIDENTS) if (!I.dc || isDc(p)) tot += (INCIDENT.perDay[p.type] || 0.01) * I.w / 12 * incidentChance(p, I);
+  if (Math.random() < tot) newIncident();
+}
+function placeOutage(p, days, why) { for (const m of machinesIn(p.id)) downMachine(m, days, why); }
+function destroyMachines(p, share) {
+  const ms = machinesIn(p.id), n = Math.min(ms.length, Math.max(share > 0 ? 1 : 0, Math.round(ms.length * share))), gone = [];
+  for (let k = 0; k < n; k++) { const m = ms.splice(Math.floor(Math.random() * ms.length), 1)[0]; S.machines.splice(S.machines.indexOf(m), 1); gone.push(m); }
+  const refund = placeType(p).ins ? gone.reduce((a, m) => a + (m.spent || 0), 0) * INCIDENT.insurance : 0;
+  if (refund) earn(refund);
+  S.stats.machinesLost = (S.stats.machinesLost || 0) + gone.length;
+  machinesChanged();
+  return { n: gone.length, refund };
+}
+// choice : pra | pay | throttle | wait
+function resolveIncident(choice, auto) {
+  const inc = S.incident; if (!inc) return false;
+  const I = incById(inc.type), p = placeById(inc.pl);
+  if (!p) { S.incident = null; return false; }
+  if (!incidentChoices(inc).includes(choice)) choice = 'wait';
+  if (choice === 'pay') { const c = incPayCost(inc); if (S.money < c) { if (!auto) { sfx('error'); return false; } choice = 'wait'; } else S.money -= c; }
+  S.incident = null;
+  let msg = '';
+  if (choice === 'pra') {
+    const l = praTarget(p);
+    if (l && Math.random() < failoverChance(l)) {
+      placeOutage(p, inc.out, 'failover');
+      const map = placeClientVms();
+      for (const c of S.clients.list) if ((map[c.id] || []).some(x => x[0].place === p.id)) { c.down += linkRto(l); c.sat = Math.max(0, c.sat - PRA.rpoSat[l.mode]); }
+      S.stats.failovers = (S.stats.failovers || 0) + 1;
+      msg = t('inc_res_pra', { p: placeName(linkOther(l, p)), m: Math.round(linkRto(l)) });
+      if (I.dmg) { const d = destroyMachines(p, I.dmg); msg += ' ' + t('inc_res_dmg', { n: d.n }); }
+    } else { msg = t('inc_res_pra_fail') + ' '; choice = 'wait'; }
+  }
+  if (choice === 'pay') { if (I.out[1] > 0) placeOutage(p, inc.out * INCIDENT.payOut, 'incident'); msg = t('inc_res_pay'); }
+  if (choice === 'throttle') { p.throttleUntil = S.gameTime + inc.out * TIME.daySec; msg = t('inc_res_throttle', { d: fmtDays(inc.out) }); }
+  if (choice === 'wait') {
+    if (I.out[1] > 0) placeOutage(p, inc.out, 'incident');
+    const parts = [];
+    if (I.out[1] > 0) parts.push(t('inc_res_out', { d: fmtDays(inc.out) }));
+    if (I.dmg) { const d = destroyMachines(p, I.dmg); parts.push(t('inc_res_dmg', { n: d.n }) + (d.refund ? ' ' + t('inc_res_ins', { v: money(d.refund) }) : '')); }
+    if (I.steal) { const d = destroyMachines(p, 0.0001); parts.push(t('inc_res_steal', { n: d.n })); }
+    if (I.leak) { const k = staffOf('dpo').length ? CLIENTS.dpoLeak : 1, map = placeClientVms();
+      for (const c of S.clients.list) if ((map[c.id] || []).some(x => x[0].place === p.id)) c.sat = Math.max(0, c.sat - (CLIENTS.satLeak + CLIENTS.satLeakSens) * k);
+      certBreach(p); S.sec.rep = Math.max(0, S.sec.rep - 5); parts.push(t('inc_res_leak')); }
+    if (I.part) { const ms = machinesIn(p.id); for (const m of ms) if (Math.random() < I.part) downMachine(m, inc.out * 2, 'hardware'); }
+    msg = (msg || '') + parts.join(' ');
+  }
+  if (!G.silent) toast(I.icon + ' ' + t('inc_' + I.id + '_t') + ' · ' + placeName(p) + ' — ' + msg);
+  machinesChanged(); G.bill = billEstimate(); Save.soon();
+  return true;
+}
+
+/* =====================================================================
    === SYSTEM: ops (sauvegardes, check-ups, dette technique, sécurité physique) ===
    ===================================================================== */
 const opsScale = p => OPS.scale[p.type] || 1;
@@ -2837,7 +3132,7 @@ const fixCost = (p, is) => Math.max(OPS.fixMin, Math.ceil(OPS.fixIncomeSec * Mat
 const maintCost = p => OPS.maintPerMachine * machinesIn(p.id).length * opsScale(p);
 function placeOpsCosts(p) {
   const n = machinesIn(p.id).length;
-  return { backup: BACKUPS[backupLvl(p)].perMachine * n, maint: p.maint ? maintCost(p) : 0, phys: PHYS[physLvl(p)].monthly * opsScale(p) };
+  return { backup: BACKUPS[backupLvl(p)].perMachine * n, maint: (p.maint ? maintCost(p) : 0) + POWER[powerLvl(p)].monthly * opsScale(p), phys: PHYS[physLvl(p)].monthly * opsScale(p) };
 }
 function upgradePhys(p) { const c = physCost(p); if (!c || S.money < c) { sfx('error'); return false; } S.money -= c; p.phys = physLvl(p) + 1; sfx('upgrade'); G.bill = billEstimate(); Save.soon(); return true; }
 function upgradeBackup(p) { const c = backupCost(p); if (!c || S.money < c) { sfx('error'); return false; } S.money -= c; p.backup = backupLvl(p) + 1; p.testedAt = 0; sfx('upgrade'); G.bill = billEstimate(); Save.soon(); return true; }
@@ -2931,7 +3226,7 @@ function tick(dtReal) {
   const frozen = tutOn();   // tuto : le temps de jeu n'avance qu'avec les étapes
   if (!frozen) S.gameTime += dt;
   computeProd();
-  if (!frozen) { advance(dt); clientsTick(dt); checkDays(); checkMonth(); launchAttacks(dt); sampleUptime(); }
+  if (!frozen) { advance(dt); clientsTick(dt); if (S.incident && S.gameTime >= S.incident.end) resolveIncident('wait', true); checkDays(); checkMonth(); launchAttacks(dt); sampleUptime(); }
   for (const pid in G.checkups) if (performance.now() - G.checkups[pid].start >= OPS.checkSec * 1000) {
     const pl = placeById(pid); if (!pl) { delete G.checkups[pid]; continue; }
     const f = finishCheckup(pl); sfx(f.length ? 'alarm' : 'buy');
@@ -3300,6 +3595,13 @@ function geoSvg(key) {
     const r = regionById(id); if (!vis.includes(r) || id === HOME_REGION) continue;
     const [x, y] = g.f(r.lon, r.lat);
     svg.append(sv('path', { d: `M${hx} ${hy}L${x} ${y}`, stroke: '#22e6ff88', 'stroke-width': 1, fill: 'none', class: 'fiber' }));
+  }
+  // liens PRA entre datacenters
+  for (const l of S.links) {
+    const a = placeById(l.a), b = placeById(l.b), ra = a && regionById(a.region), rb = b && regionById(b.region);
+    if (!ra || !rb || ra === rb || !vis.includes(ra) || !vis.includes(rb)) continue;
+    const [x1, y1] = g.f(ra.lon, ra.lat), [x2, y2] = g.f(rb.lon, rb.lat), cx = (x1 + x2) / 2, cy = Math.min(y1, y2) - Math.hypot(x2 - x1, y2 - y1) * 0.2;
+    svg.append(sv('path', { d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`, stroke: '#ff3df0', 'stroke-width': 1.4, 'stroke-dasharray': '2 3', fill: 'none', class: 'pralink' }));
   }
   // regroupe les épingles trop proches (lisibilité au dézoom)
   const pins = [];
@@ -3708,7 +4010,7 @@ VIEWS.energy = () => {
     h('div', { class: 'h2' }, t('en_by_cat')), h('div', { class: 'card' }, cats),
     h('div', { class: 'h2' }, t('en_by_place')), places,
     h('div', { class: 'h2' }, '⚡ ' + t('en_upgrades')), upgradeCards('energy', rows),
-    h('div', { class: 'card dim', style: 'font-size:12px' }, ['en_ups:7'].map(x => { const [k, n] = x.split(':'); return h('div', null, '🔒 ' + t(k) + ' — ' + t('en_later', { n })); })));
+    h('div', { class: 'card dim', style: 'font-size:12px' }, h('div', null, '🔋 ' + t('en_ups_info'))));
   const base = G.live; G.live = () => { base(); liveBase(); };
   requestAnimationFrame(() => drawBillChart(cv));
   return el;
@@ -4004,7 +4306,7 @@ VIEWS.ops = () => {
   add.push(h('div', { class: 'h2' }, '🔐 ' + t('ops_phys')),
     secCard('🔐', t('phys_' + PHYS[pl].id) + ' · ' + t('ops_phys_def', { v: Math.round(physDef(p) * 100) }),
       np ? t('ops_upgrade_to', { x: t('phys_' + np.id) }) + ' : ' + t('ops_phys_def', { v: Math.round(np.def * 100) }) + (np.monthly ? ' · ' + t('pl_month', { v: money(np.monthly * opsScale(p)) }) : '') : t('sec_dist_max'), phBtn));
-  add.push(h('div', { class: 'card dim', style: 'font-size:12px' }, '🔒 ' + t('ops_pra_soon')));
+  add.push(powerSection(p, rows), praSection(p, rows));
   const av = h('div', { class: 'up-name' }), avl = h('div', { class: 'up-desc' }), avh = h('div', { class: 'up-desc' }), avBar = h('i');
   rows.push(() => {
     const a = G.avail == null ? 1 : G.avail, lost = S.followers * arpu() * (1 - a);
@@ -4217,6 +4519,99 @@ function vmSection(m, live, rebuild) {
 }
 
 /* =====================================================================
+   === UI: incidents ===
+   ===================================================================== */
+const fmtDays = d => d < 1 ? Math.max(1, Math.round(d * 24)) + ' h' : t('days_n', { n: +d.toFixed(1) });
+function incChoiceInfo(inc, ch) {
+  const I = incById(inc.type), p = placeById(inc.pl), d = fmtDays(inc.out);
+  if (ch === 'pra') { const l = praTarget(p); return { lbl: '🔁 ' + t('inc_c_pra'), desc: t('inc_d_pra', { p: placeName(linkOther(l, p)), m: Math.round(linkRto(l)), c: Math.round(failoverChance(l) * 100) }) + (I.dmg ? ' ' + t('inc_d_dmg_still') : ''), cls: '' }; }
+  if (ch === 'pay') return { lbl: '💸 ' + t('inc_c_pay') + ' — ' + money(incPayCost(inc)), desc: I.out[1] > 0 ? t('inc_d_pay', { d: fmtDays(inc.out * INCIDENT.payOut) }) : t('inc_d_pay0'), cls: 'gold', pay: true };
+  if (ch === 'throttle') return { lbl: '🐢 ' + t('inc_c_throttle'), desc: t('inc_d_throttle', { d }), cls: 'cy' };
+  const parts = [];
+  if (I.out[1] > 0) parts.push(t('inc_d_out', { d }));
+  if (I.dmg) parts.push(t('inc_d_dmg', { v: Math.round(I.dmg * 100) }));
+  if (I.steal) parts.push(t('inc_d_steal'));
+  if (I.leak) parts.push(t('inc_d_leak'));
+  if (I.part) parts.push(t('inc_d_part'));
+  return { lbl: '⏳ ' + t('inc_c_wait'), desc: parts.join(' · '), cls: 'red' };
+}
+function openIncident() {
+  const inc = S.incident; if (!inc || G.incOpen) return;
+  const I = incById(inc.type), p = placeById(inc.pl);
+  const timer = h('i'), left = h('b', { class: 'red' }), live = [];
+  const btns = incidentChoices(inc).map(ch => {
+    const info = incChoiceInfo(inc, ch);
+    const b = h('button', { class: 'btn inc-ch ' + info.cls, onclick: () => { if (resolveIncident(ch)) { Modal.close(rec); G.incOpen = false; refreshOps(); } } },
+      h('b', null, info.lbl), h('small', null, info.desc));
+    if (info.pay) live.push(() => { b.disabled = S.money < incPayCost(inc); });
+    return b;
+  });
+  const rec = Modal.open({ cls: 'incident', title: I.icon + ' ' + t('inc_' + I.id + '_t'), body: [
+    h('div', { class: 'up-desc' }, '📍 ' + placeName(p)), h('p', null, t('inc_' + I.id)),
+    h('div', { class: 'row' }, h('span', { class: 'grow up-desc' }, t('inc_timer')), left), h('div', { class: 'bar', style: 'visibility:visible' }, timer),
+    h('div', { class: 'inc-choices' }, btns)], buttons: [{ label: t('inc_later'), cls: 'cy', onClick: () => { G.incOpen = false; } }] });
+  G.incOpen = true;
+  rec.live = () => {
+    if (S.incident !== inc) { Modal.close(rec); G.incOpen = false; return; }
+    const r = clamp((inc.end - S.gameTime) / (INCIDENT.timerDays * TIME.daySec), 0, 1);
+    timer.style.width = r * 100 + '%'; timer.style.background = 'var(--red)';
+    setText(left, fmtClock(Math.max(0, inc.end - S.gameTime) / G.speed)); live.forEach(f => f());
+  };
+  rec.live();
+}
+// bandeau d'incident en bas de l'écran (au-dessus de la navigation)
+function updateIncidentBar() {
+  let bar = $('#incbar');
+  const inc = S.incident;
+  if (!inc || tutOn()) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = h('button', { id: 'incbar', onclick: () => openIncident() }); document.body.append(bar); G.incBarKey = null; }
+  const I = incById(inc.type), p = placeById(inc.pl);
+  setText(bar, I.icon + ' ' + t('inc_' + I.id + '_t') + ' · ' + (p ? placeName(p) : '') + ' · ⏱ ' + fmtClock(Math.max(0, inc.end - S.gameTime) / G.speed) + ' — ' + t('inc_decide'));
+  if (G.incSeen !== inc.at && !Modal.count() && !$('.announce') && !G.silent) { G.incSeen = inc.at; openIncident(); }
+}
+
+/* === UI: PRA (dans Ops) === */
+function openNewLink(p) {
+  const others = dcPlaces().filter(q => q !== p && !S.links.some(l => (l.a === p.id && l.b === q.id) || (l.b === p.id && l.a === q.id)));
+  const rec = Modal.open({ title: '🔁 ' + t('pra_new_t'), body: [h('p', { class: 'up-desc' }, t('pra_new_desc')),
+    others.length ? others.map(q => {
+      const km = placeKm(p, q), c = linkCost(p, q), sync = canSync(p, q);
+      return h('div', { class: 'card' }, h('div', { class: 'up-name' }, placeType(q).icon + ' ' + placeName(q)),
+        h('div', { class: 'up-desc' }, t('pra_km', { k: fmt(km), v: money(c), m: money(PRA.monthlyBase + PRA.monthlyPerKm * km) })),
+        h('div', { class: 'btns', style: 'margin-top:6px' },
+          sync ? h('button', { class: 'btn sm', disabled: S.money < c, onclick: () => { if (addLink(p.id, q.id, 'sync')) { Modal.close(rec); refreshOps(); } } }, '⚡ ' + t('pra_sync')) : null,
+          h('button', { class: 'btn sm cy', disabled: S.money < c, onclick: () => { if (addLink(p.id, q.id, 'async')) { Modal.close(rec); refreshOps(); } } }, '🐢 ' + t('pra_async'))),
+        sync ? null : h('div', { class: 'up-desc dim' }, t('pra_too_far', { k: PRA.syncKm })));
+    }) : h('div', { class: 'card dim' }, t('pra_no_other'))], buttons: [{ label: t('close'), cls: 'cy' }] });
+}
+function praSection(p, rows) {
+  if (!isDc(p)) return [];
+  const cards = linksOf(p).map(l => {
+    const o = linkOther(l, p), st = h('div', { class: 'up-desc' }), drill = h('button', { class: 'btn sm', onclick: () => { if (startDrill(l)) refreshOps(); } });
+    rows.push(() => {
+      setText(st, (linkTested(l) ? '✅ ' + t('pra_tested', { d: fmtDur((PRA.testedDays * TIME.daySec - (S.gameTime - l.tested)) / G.speed) }) : '⚠️ ' + t('pra_untested')) + ' · ' + t('pra_ok', { c: Math.round(failoverChance(l) * 100) }));
+      if (l.drillEnd) { setText(drill, '⏳ ' + t('pra_drilling', { p: Math.floor(clamp(1 - (l.drillEnd - S.gameTime) / (PRA.drillDays * TIME.daySec), 0, 1) * 100) })); drill.disabled = true; drill.classList.add('cert-run'); drill.style.setProperty('--p', clamp(1 - (l.drillEnd - S.gameTime) / (PRA.drillDays * TIME.daySec), 0, 1) * 100 + '%'); }
+      else { setText(drill, '🎯 ' + t('pra_drill', { v: money(drillCost()) })); drill.disabled = S.money < drillCost(); drill.classList.remove('cert-run'); }
+    });
+    return h('div', { class: 'card', style: 'border-left:3px solid var(--mag)' },
+      h('div', { class: 'up-name' }, '🔗 ' + placeName(o), h('span', { class: 'lvl' }, t('pra_mode_' + l.mode))),
+      h('div', { class: 'up-desc' }, t('pra_rpo_rto', { rpo: l.mode === 'sync' ? '0' : '≈15 min', rto: Math.round(linkRto(l)) + ' min', k: fmt(placeKm(p, o)), m: money(linkMonthly(l)) })), st,
+      h('div', { class: 'btns', style: 'margin-top:8px' }, drill,
+        h('button', { class: 'btn sm red', onclick: () => confirmBox(t('pra_remove_q', { p: placeName(o) }), () => { removeLink(l); refreshOps(); }, true) }, '✕')));
+  });
+  return [h('div', { class: 'h2' }, '🔁 ' + t('pra_title')), h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('pra_help')), cards,
+    h('button', { class: 'btn', style: 'width:100%; margin-bottom:10px', disabled: dcPlaces().length < 2, onclick: () => openNewLink(p) }, '➕ ' + (dcPlaces().length < 2 ? t('pra_need_two') : t('pra_add')))];
+}
+function powerSection(p, rows) {
+  const lv = powerLvl(p), nx = POWER[lv + 1];
+  const btn = nx ? h('button', { class: 'btn sm', onclick: () => { if (upgradePower(p)) refreshOps(); } }) : null;
+  rows.push(() => { if (btn) { const c = powerCost(p); setText(btn, money(c)); btn.disabled = S.money < c; btn.classList.toggle('ready', !btn.disabled); } });
+  return [h('div', { class: 'h2' }, '🔋 ' + t('pw_title')),
+    secCard('🔋', t('pw_' + POWER[lv].id) + (POWER[lv].monthly ? ' · ' + t('pl_month', { v: money(POWER[lv].monthly * opsScale(p)) }) : ''),
+      nx ? t('ops_upgrade_to', { x: t('pw_' + nx.id) }) + ' : ' + t('pwd_' + nx.id) : t('sec_dist_max'), btn)];
+}
+
+/* =====================================================================
    === UI: tutorial ===
    ===================================================================== */
 // Pendant le tuto, le temps est figé : chaque étape correspond à un jour en jeu (day),
@@ -4377,6 +4772,7 @@ VIEWS.stats = () => {
     ['st_money', money(S.money)], ['st_total', money(S.totalMoney)], ['st_clicks', fmt(S.clicks)], ['st_crits', fmt(S.crits)],
     ['st_combo', '×' + (1 + S.bestCombo * CLICK.comboStep).toFixed(2)], ['st_play', fmtDur(S.playTime)], ['st_date', gameDate(S.gameTime)],
     ['st_company', S.company ? S.company.name : '—'], ['st_clients', S.clients.list.length + ' / ' + (S.stats.clients || 0)], ['st_cl_income', t('pl_month', { v: money(clientsIncomeSec() * MONTH_SEC) })],
+    ['st_incidents', (S.stats.incidents || 0) + ' (' + (S.stats.incAuto || 0) + ')'], ['st_failovers', (S.stats.failovers || 0) + ' / ' + (S.stats.drills || 0)],
     ['st_certs', CERTS.map(c => [c, dcPlaces().filter(p => hasCert(c.id, p)).length]).filter(x => x[1]).map(x => t('cert_' + x[0].id) + (x[1] > 1 ? ' ×' + x[1] : '')).join(', ') || '—']
   ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
   G.live();
@@ -4499,6 +4895,8 @@ function openAdmin() {
       h('select', { class: 'txt', id: 'adm-atk' }, ATTACKS.map(A => h('option', { value: A.id }, t('atk_' + A.id)))),
       h('button', { class: 'btn sm red', onclick: () => { const A = ATTACKS.find(x => x.id === $('#adm-atk').value); if (!resolveAttack(A, 'success')) toast(t('sec_no_machine')); } }, '🚨 ' + t('adm_attack')),
       h('button', { class: 'btn sm cy', onclick: () => { const c = publishCve(); toast(c.id); } }, '🐞 ' + t('adm_cve')),
+      h('select', { class: 'txt', id: 'adm-inc' }, INCIDENTS.map(I => h('option', { value: I.id }, I.icon + ' ' + t('inc_' + I.id + '_t')))),
+      h('button', { class: 'btn sm red', onclick: () => { S.incident = null; const i = newIncident($('#adm-inc').value); Modal.closeAll(); G.incOpen = false; if (!i) toast(t('sec_no_machine')); } }, '🔥 ' + t('adm_incident')),
       h('button', { class: 'btn sm cy', onclick: () => { const L = LEGENDS[Math.floor(Math.random() * LEGENDS.length)]; S.legends[L.id] = true; const c = publishCve({ pkg: L.pkg, kind: L.kind, cvss: L.cvss, legend: L.id }); Modal.closeAll(); legendAlert(c); } }, '☠️ ' + t('adm_cve_legend'))),
     h('div', { class: 'h2' }, t('adm_speed')), speedBox,
     h('div', { class: 'h2' }, t('adm_internal')), internals,
@@ -4698,7 +5096,7 @@ async function runSelfTest() {
       if (offerBlocks(o).length || !acceptOffer(o.id)) return { ok: false, info: 'signature' };
       computeProd(); if (!(machineFps(n1) < fps0) || !(clientsIncomeSec() > 0)) return { ok: false, info: 'VM louées' };
       const m0 = S.money; advance(10); if (!(S.money - m0 >= clientsIncomeSec() * 10 * 0.999)) return { ok: false, info: 'revenus' };
-      const bank = newOffer({ seg: 'bank', vms: 2, sla: 3, cert: 'iso27001' }); if (offerBlocks(bank).length !== 2) return { ok: false, info: 'prérequis offre' };
+      const bank = newOffer({ seg: 'bank', vms: 2, sla: 3, cert: 'iso27001' }); if (offerBlocks(bank).length !== 3) return { ok: false, info: 'prérequis offre' };
       // panne sans HA : violation de SLA à la fin du mois
       const c = S.clients.list[0], sat0 = c.sat;
       downMachine(n1, 1, 'hardware'); clientsTick(10);
@@ -4710,12 +5108,39 @@ async function runSelfTest() {
       const dc2 = buyPlace('microdc', 'lille'); if (certReady(iso, dc2)) return { ok: false, info: 'prérequis par datacenter' };
       if (!certReady(iso, dc) || !startAudit('iso27001', dc)) return { ok: false, info: 'audit' };
       S.gameTime += iso.days * TIME.daySec + 1; certsDay(); if (!hasCert('iso27001', dc) || hasCert('iso27001', dc2) || !(billEstimate().audit > 0)) return { ok: false, info: 'obtention' };
-      if (offerBlocks(bank).length !== 1) return { ok: false, info: 'offre certifiée' };
+      if (offerBlocks(bank).length !== 2) return { ok: false, info: 'offre certifiée' };
       // un nœud dans le datacenter non certifié ne sert pas au client exigeant
       const n2 = buyMachine(6, dc2.id); if (freeVms('iso27001') !== freeVms(null) - n2.vms) return { ok: false, info: 'placement certifié' };
       loseCert('iso27001', dc, 'breach'); if (hasCert('iso27001', dc)) return { ok: false, info: 'perte' };
       return { ok: true, info: money(clientsIncomeSec() * MONTH_SEC) + '/mois' };
     } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+  });
+  await test('test_incidents', () => {
+    const saved = S, rnd0 = Math.random; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e13; S.monthIndex = 0; computeDefense();
+    try {
+      const a = buyPlace('microdc', 'paris'), b = buyPlace('microdc', 'lille'), far = buyPlace('microdc', 'madrid'); foundCompany('T', '#39ff88');
+      for (let k = 0; k < 4; k++) { buyMachine(5, a.id); buyMachine(5, b.id); }
+      // courant : absorbé par le groupe électrogène
+      upgradePower(a); upgradePower(a); Math.random = () => 0.9;
+      if (newIncident('power', a.id) || S.incident) return { ok: false, info: 'groupe électrogène' };
+      // incendie sans PRA : attendre = arrêt + machines détruites
+      const n0 = machinesIn(a.id).length; const inc = newIncident('fire', a.id);
+      if (!inc || incidentChoices(inc).includes('pra') || !resolveIncident('wait') || !(machinesIn(a.id).length < n0) || !machinesIn(a.id).every(isDown)) return { ok: false, info: 'incendie' };
+      // PRA : synchrone proche, impossible loin
+      if (addLink(a.id, far.id, 'sync') || !addLink(a.id, b.id, 'sync') || !(billEstimate().net > 0)) return { ok: false, info: 'lien' };
+      for (const m of S.machines) m.downUntil = 0;
+      const inc2 = newIncident('fiber', a.id); if (!incidentChoices(inc2).includes('pra')) return { ok: false, info: 'choix PRA' };
+      Math.random = () => 0.01; resolveIncident('pra');
+      if (!machinesIn(a.id).every(m => m.downWhy === 'failover') || (S.stats.failovers || 0) !== 1) return { ok: false, info: 'bascule' };
+      // exercice : réussite = lien testé
+      const l = S.links[0]; if (!startDrill(l)) return { ok: false, info: 'exercice' };
+      S.gameTime = l.drillEnd + 1; incidentsDay(); if (!linkTested(l) || failoverChance(l) <= PRA.ok[0]) return { ok: false, info: 'exercice testé' };
+      // délai écoulé : « attendre » appliqué tout seul
+      for (const m of S.machines) m.downUntil = 0;
+      Math.random = () => 0.9; const inc3 = newIncident('heat', b.id); S.gameTime = inc3.end + 1; incidentsDay();
+      if (S.incident || !machinesIn(b.id).some(isDown)) return { ok: false, info: 'minuteur' };
+      return { ok: true, info: S.stats.incidents + ' incidents' };
+    } finally { Math.random = rnd0; S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
   });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
@@ -4747,6 +5172,7 @@ function frame(now) {
   if (now - G.lastLive > 100) {
     G.lastLive = now;
     try { updateTutorial(); } catch (e) { if (S.tut) S.tut.active = false; }
+    try { updateIncidentBar(); } catch (e) {}
     if (!S.company && !G.companyOpen && !G.silent && !tutOn() && !Modal.count() && !$('.announce') && S.places.some(p => p.type === COMPANY.unlock)) openCompany();
     if (G.placeDirty && !Modal.count()) { G.placeDirty = false; refreshPlace(); }
     if (G.live) try { G.live(); } catch (e) { G.live = null; }
