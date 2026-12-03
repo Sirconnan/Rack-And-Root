@@ -11,7 +11,16 @@
 6. Télécharge le nouvel APK (artefact ou Release, voir `BUILD_APK_SANS_COMMANDE.md`, étape 5).
 7. Ouvre-le et touche **Mettre à jour** : il s'installe **par-dessus** l'ancien, ta partie est conservée.
 
-Pour une Release : crée un nouveau tag à chaque fois (`v0.2.0`, `v0.3.0`…).
+Pour une Release : crée un nouveau tag à chaque fois (`v1.0.1`, `v1.1.0`…) : un tag déjà utilisé ne relance pas de Release.
+
+## Quand je te livre un nouveau zip du projet
+
+Le plus souvent, seul le jeu change (`rack-and-root.html`) : la méthode ci-dessus suffit.
+Si je te dis que des fichiers du projet ont changé (`.github/workflows/build-apk.yml`, `scripts/…`, `package.json`) :
+
+1. Décompresse le nouveau `rack-and-root-android.zip`.
+2. Sur GitHub, ouvre le fichier concerné → icône **crayon** (Edit) → sélectionne tout le texte et remplace-le par le contenu du nouveau fichier → **Commit changes**.
+3. Ne touche jamais à `keystore/debug.keystore.b64` ni à l'`appId` de `capacitor.config.json`.
 
 ## Pourquoi la partie est conservée
 

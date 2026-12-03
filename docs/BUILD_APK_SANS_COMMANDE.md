@@ -19,7 +19,7 @@ D'abord, décompresse `rack-and-root-android.zip` (sur PC : clic droit → Extra
 
 1. Sur la page du dépôt vide, clique sur le lien **uploading an existing file**.
 2. Ouvre le dossier `rack-and-root-android` décompressé.
-3. Sélectionne **tout son contenu** (`docs`, `keystore`, `resources`, `scripts`, `www`, `package.json`, `capacitor.config.json`, `README.md`, `.gitignore`) et **glisse-le** dans la page. Les sous-dossiers sont conservés.
+3. Sélectionne **tout son contenu** (`docs`, `keystore`, `resources`, `scripts`, `www`, `package.json`, `capacitor.config.json`, `README.md`, `CHANGELOG.md`, `.gitignore`) et **glisse-le** dans la page. Les sous-dossiers sont conservés.
 4. En bas, clique **Commit changes**.
 5. Le dossier caché `.github` est presque toujours ignoré par le glisser-déposer : crée-le à l'étape 3.
 
@@ -27,7 +27,7 @@ D'abord, décompresse `rack-and-root-android.zip` (sur PC : clic droit → Extra
 
 L'upload mobile met tous les fichiers dans le dossier où tu te trouves. Astuce : on crée d'abord chaque dossier, puis on téléverse dedans.
 
-1. Sur le dépôt : **Add file** → **Upload files** → choisis `package.json`, `capacitor.config.json`, `README.md` → **Commit changes**.
+1. Sur le dépôt : **Add file** → **Upload files** → choisis `package.json`, `capacitor.config.json`, `README.md`, `CHANGELOG.md` → **Commit changes**.
 2. Pour chaque dossier (`www`, `scripts`, `resources`, `keystore`, `docs`) :
    1. **Add file** → **Create new file**.
    2. Dans le nom, tape par exemple `www/vide.txt` (le `/` crée le dossier), écris `x` dans le contenu, **Commit changes**.
@@ -63,12 +63,12 @@ Le commit de l'étape 3 lance déjà la compilation. Pour la relancer à la main
 
 1. Onglet **Actions** → clique sur la dernière exécution réussie.
 2. En bas, section **Artifacts** → **rack-and-root-apk**. Un fichier `.zip` se télécharge.
-3. Décompresse-le : tu obtiens `rack-and-root-0.1.0-debug.apk`.
+3. Décompresse-le : tu obtiens `rack-and-root-1.0.0-debug.apk`.
 
 **Méthode « Release » (APK direct, sans zip)** :
 
 1. Sur la page du dépôt, à droite : **Releases** → **Create a new release**.
-2. **Choose a tag** → tape `v0.1.0` → **Create new tag**.
+2. **Choose a tag** → tape `v1.0.0` → **Create new tag**.
 3. **Publish release**.
 4. Attends la fin de la compilation (onglet Actions), puis reviens sur la release : l'APK est dans **Assets**.
 
