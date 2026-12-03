@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 1.1.2 — Le jeu en plusieurs fichiers
+- `www/index.html` + `www/assets/css/style.css` + 12 scripts dans `www/assets/js/` au lieu d'un seul fichier de 500 Ko.
+- Rien ne change en jeu : écrans, calculs et prix identiques à la 1.1.1, sauvegardes compatibles.
+- La compilation vérifie maintenant que tous les fichiers du jeu sont présents et dit lesquels manquent.
+- Licences : `LICENSE-MIT` et `LICENSE-GPL` (double licence), auteurs dans `AUTHORS`.
+
 ## 1.1.1 — Nettoyage et optimisation
 - Code nettoyé sans changer le jeu : écrans provisoires des phases de développement, écran d'accueil jamais affiché, textes et styles inutilisés retirés.
 - Code répété regroupé en fonctions communes (paiements, cartes d'achat, lignes de stats, cartes du monde, auto-tests).

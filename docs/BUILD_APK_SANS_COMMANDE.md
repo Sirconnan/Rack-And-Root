@@ -28,12 +28,12 @@ D'abord, décompresse `rack-and-root-android.zip` (sur PC : clic droit → Extra
 L'upload mobile met tous les fichiers dans le dossier où tu te trouves. Astuce : on crée d'abord chaque dossier, puis on téléverse dedans.
 
 1. Sur le dépôt : **Add file** → **Upload files** → choisis `package.json`, `capacitor.config.json`, `README.md`, `CHANGELOG.md` → **Commit changes**.
-2. Pour chaque dossier (`www`, `scripts`, `resources`, `keystore`, `docs`) :
+2. Pour chaque dossier (`www`, `www/assets/css`, `www/assets/js`, `scripts`, `resources`, `keystore`, `docs`) :
    1. **Add file** → **Create new file**.
    2. Dans le nom, tape par exemple `www/vide.txt` (le `/` crée le dossier), écris `x` dans le contenu, **Commit changes**.
    3. Ouvre le dossier `www` dans la liste, puis **Add file** → **Upload files**, choisis les fichiers de ce dossier → **Commit changes**.
 3. Contenu attendu :
-   - `www/index.html` (le jeu)
+   - `www/index.html` et `www/assets/` (le jeu) : `www/assets/css/style.css` et les 12 fichiers de `www/assets/js/`
    - `scripts/prepare-web.mjs`, `scripts/make-assets.mjs`, `scripts/patch-android.mjs`
    - `resources/icon.svg`
    - `keystore/debug.keystore.b64`
@@ -63,12 +63,12 @@ Le commit de l'étape 3 lance déjà la compilation. Pour la relancer à la main
 
 1. Onglet **Actions** → clique sur la dernière exécution réussie.
 2. En bas, section **Artifacts** → **rack-and-root-apk**. Un fichier `.zip` se télécharge.
-3. Décompresse-le : tu obtiens `rack-and-root-1.1.1-debug.apk`.
+3. Décompresse-le : tu obtiens `rack-and-root-1.1.2-debug.apk`.
 
 **Méthode « Release » (APK direct, sans zip)** :
 
 1. Sur la page du dépôt, à droite : **Releases** → **Create a new release**.
-2. **Choose a tag** → tape `v1.1.1` → **Create new tag**.
+2. **Choose a tag** → tape `v1.1.2` → **Create new tag**.
 3. **Publish release**.
 4. Attends la fin de la compilation (onglet Actions), puis reviens sur la release : l'APK est dans **Assets**.
 
@@ -97,7 +97,7 @@ Attention : debug et release ont des **signatures différentes**. Passer de l'un
 | Symptôme | Cause probable | Solution |
 |---|---|---|
 | L'onglet Actions ne montre pas « Build APK » | Le fichier du workflow est mal placé | Il doit être exactement `.github/workflows/build-apk.yml` (avec le point). |
-| Croix rouge à « Vérifier les fichiers du jeu » | `www/index.html` ou `package.json` manquant | Vérifie l'arborescence (étape 2). `www/rack-and-root.html` est aussi accepté. |
+| Croix rouge à « Vérifier les fichiers du jeu » | Un fichier du jeu manque ou n'est pas dans le bon dossier | Ouvre l'étape : le message liste les fichiers manquants (ex. `assets/js/main.js`). Ils doivent être dans `www/assets/js/`. |
 | Croix rouge à « Installer les dépendances » | Panne réseau passagère | **Re-run jobs**. Si ça persiste, envoie-moi le message d'erreur. |
 | Croix rouge à « Compiler l'APK » | Erreur Gradle | Ouvre l'étape, copie les 30 dernières lignes rouges, envoie-les moi. |
 | « Générer les icônes » en orange | Conversion de l'icône ratée | Sans gravité : l'APK est compilé avec l'icône par défaut. Signale-le moi. |

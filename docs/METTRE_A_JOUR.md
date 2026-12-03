@@ -1,21 +1,44 @@
 # Mettre à jour le jeu (nouvelle version livrée dans le chat)
 
+Depuis la 1.1.2, le jeu n'est plus un seul fichier mais un petit dossier :
+
+```
+www/
+├── index.html
+└── assets/
+    ├── css/style.css
+    └── js/   (12 fichiers .js)
+```
+
+Je te livre `rack-and-root-web.zip` (exactement ce contenu) et je te dis **quels fichiers ont changé** : souvent, seuls un ou deux `.js` bougent.
+
 ## Dans l'APK (via GitHub)
 
 1. **Exporte ta sauvegarde** dans le jeu (Paramètres → Exporter). Juste par sécurité.
-2. Télécharge le nouveau `rack-and-root.html` depuis le chat.
-3. Sur GitHub, ouvre le dossier **`www`** de ton dépôt.
-4. **Add file** → **Upload files** → choisis `rack-and-root.html` (pas besoin de le renommer) → **Commit changes**.
-   Le workflow le copie automatiquement en `www/index.html`.
-5. La compilation démarre seule (onglet **Actions**). Attends la coche verte.
-6. Télécharge le nouvel APK (artefact ou Release, voir `BUILD_APK_SANS_COMMANDE.md`, étape 5).
-7. Ouvre-le et touche **Mettre à jour** : il s'installe **par-dessus** l'ancien, ta partie est conservée.
+2. Décompresse `rack-and-root-web.zip` (app Fichiers → toucher le zip → Extraire).
+3. Sur GitHub, pour chaque fichier modifié, ouvre **son dossier** puis **Add file** → **Upload files** → choisis le fichier → **Commit changes** :
+   - `index.html` → dossier **`www`**
+   - `style.css` → dossier **`www/assets/css`**
+   - les `.js` → dossier **`www/assets/js`**
 
-Pour une Release : crée un nouveau tag à chaque fois (`v1.0.1`, `v1.1.0`…) : un tag déjà utilisé ne relance pas de Release.
+   Sur téléphone, GitHub dépose les fichiers **dans le dossier ouvert** : vérifie bien où tu es avant d'envoyer.
+4. La compilation démarre seule (onglet **Actions**). Attends la coche verte. Si un fichier manque ou est mal rangé, l'étape « Vérifier les fichiers du jeu » le dit en rouge.
+5. Télécharge le nouvel APK (artefact ou Release, voir `BUILD_APK_SANS_COMMANDE.md`, étape 5).
+6. Ouvre-le et touche **Mettre à jour** : il s'installe **par-dessus** l'ancien, ta partie est conservée.
+
+Pour une Release : crée un nouveau tag à chaque fois (`v1.1.2`, `v1.1.3`…) : un tag déjà utilisé ne relance pas de Release.
+
+### Passage de la 1.1.1 à la 1.1.2 (une seule fois)
+
+1. **`.gitignore`** (à la racine) : crayon (Edit), remplace la ligne `assets/` par `/assets/` → **Commit changes**. Sinon le dossier `www/assets/` risque d'être ignoré.
+2. **`scripts/prepare-web.mjs`** : crayon (Edit), remplace tout par le contenu du nouveau fichier du zip du projet → **Commit changes**. Il vérifie que tous les fichiers du jeu sont là.
+3. Envoie le nouveau `index.html` dans `www` (il remplace l'ancien). Supprime `www/rack-and-root.html` s'il existe : ouvre-le → **⋯** → **Delete file**.
+4. Crée les dossiers : **Add file** → **Create new file** → nom `www/assets/css/vide.txt`, contenu `x` → **Commit changes**. Pareil avec `www/assets/js/vide.txt`.
+5. Envoie `style.css` dans `www/assets/css` et les 12 `.js` dans `www/assets/js` (tu peux tous les sélectionner d'un coup).
+6. Supprime les deux `vide.txt`.
 
 ## Quand je te livre un nouveau zip du projet
 
-Le plus souvent, seul le jeu change (`rack-and-root.html`) : la méthode ci-dessus suffit.
 Si je te dis que des fichiers du projet ont changé (`.github/workflows/build-apk.yml`, `scripts/…`, `package.json`) :
 
 1. Décompresse le nouveau `rack-and-root-android.zip`.
@@ -35,15 +58,16 @@ Le numéro de version interne (`versionCode`) augmente tout seul à chaque compi
 
 ## Dans le navigateur
 
-Remplace simplement l'ancien `rack-and-root.html` par le nouveau, **au même endroit et avec le même nom**, puis rouvre-le de la même façon. Si ta partie n'apparaît pas : Paramètres → **Importer** ton dernier export.
+Voir `JOUER_DANS_LE_NAVIGATEUR.md`. Remplace le dossier entier par le nouveau, **au même endroit**. Si ta partie n'apparaît pas : Paramètres → **Importer** ton dernier export.
 
 ## Si ça ne marche pas
 
 | Problème | Solution |
 |---|---|
+| Croix rouge à « Vérifier les fichiers du jeu » | Le message liste les fichiers manquants : envoie-les dans le bon dossier (`www/assets/js/…`). |
+| Page noire au lancement de l'APK | Un `.js` est d'une ancienne version : renvoie tous les fichiers de `rack-and-root-web.zip`. |
 | « Application non installée » | Signature différente (clé supprimée ou APK release vs debug). Exporte la sauvegarde, désinstalle, réinstalle, importe. |
 | L'APK installé montre encore l'ancienne version | Tu as téléchargé un ancien artefact : prends celui de la **dernière** exécution. |
-| `www/index.html` et `www/rack-and-root.html` coexistent | Normal : `rack-and-root.html` est prioritaire et écrase `index.html` à chaque compilation. |
 | Sauvegarde refusée après mise à jour | Elle est peut-être corrompue : le jeu essaie la copie de secours automatiquement. Sinon, importe ton export. |
 
 **Avant toute désinstallation : exporte ta sauvegarde.**

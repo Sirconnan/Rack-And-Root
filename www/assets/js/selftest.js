@@ -1,0 +1,279 @@
+// Rack & Root · Copyright (c) 2026 Medrick Mariet · SPDX-License-Identifier: MIT OR GPL-3.0-only
+// selftest.js — auto-tests (panneau admin)
+'use strict';
+
+/* =====================================================================
+   === SYSTEM: selftest ===
+   ===================================================================== */
+// Bac à sable des auto-tests : partie neuve et silencieuse, la vraie partie est remise ensuite
+function sandbox(money, fn) {
+  const saved = S, rnd = Math.random, nl = G.noLocks;
+  G.silent = true; S = defaultState(); S.tut.active = false; S.money = money; computeDefense();
+  try { return fn(); } finally { S = saved; Math.random = rnd; G.noLocks = nl; G.silent = false; G.buff = null; computeDefense(); computeProd(); G.bill = billEstimate(); }
+}
+async function runSelfTest() {
+  const out = [], nl0 = G.noLocks; G.noLocks = true;   // les bacs à sable achètent n'importe quel palier ; test_unlock remet les verrous
+  const test = async (key, fn) => { let ok = false, info = ''; try { const r = await fn(); ok = r === true || (r && r.ok); info = r && r.info || ''; } catch (e) { info = String(e && e.message || e); } out.push({ key, ok, info }); };
+  await test('test_i18n', () => {
+    const fr = Object.keys(I18N.fr), en = Object.keys(I18N.en);
+    const miss = fr.filter(k => !(k in I18N.en)).map(k => 'en:' + k).concat(en.filter(k => !(k in I18N.fr)).map(k => 'fr:' + k));
+    const empty = fr.filter(k => !I18N.fr[k] || !I18N.en[k]);
+    // rendu « à blanc » de toutes les vues dans les deux langues pour détecter les clés utilisées mais absentes
+    const saveLang = S.settings.lang, saveView = G.view, saveLive = G.live;
+    for (const L of ['fr', 'en']) { S.settings.lang = L; for (const id in VIEWS) { G.view = id; try { VIEWS[id](); G.live && G.live(); } catch (e) { miss.push('render:' + id); } }
+      ['offline_title', 'offline_desc', 'remind_title', 'remind_desc'].forEach(k => t(k)); }
+    S.settings.lang = saveLang; G.view = saveView; G.live = saveLive; showView(saveView);
+    const all = miss.concat(empty, [...I18N_MISSING]);
+    return { ok: all.length === 0, info: all.length ? all.slice(0, 6).join(', ') : fr.length + ' clés' };
+  });
+  await test('test_save', () => {
+    const str = Save.exportString(), back = Save.parseImport(str);
+    const a = JSON.stringify(S), b = JSON.stringify(back);
+    const json = JSON.stringify(Save.wrap(S)); const back2 = Save.parseImport(json);
+    return { ok: a === b && JSON.stringify(back2) === a, info: (str.length / 1024).toFixed(1) + ' Ko' };
+  });
+  await test('test_migrate', () => {
+    const old = { money: 42, upgrades: { kb: 3 } };
+    const v1 = { money: 7, settings: { lang: 'en' } };
+    const st1 = Save.unwrap({ game: GAME_ID, version: 1, data: v1, sum: checksum(JSON.stringify(v1)) });
+    if (!(Array.isArray(st1.machines) && st1.places[0].id === 'home' && st1.settings.lang === 'en')) return false;
+    const w = { game: GAME_ID, version: 0, data: old, sum: checksum(JSON.stringify(old)) };
+    const st = Save.unwrap(w);
+    let corrupted = false; try { Save.unwrap(Object.assign({}, w, { sum: 'bad' })); } catch (e) { corrupted = true; }
+    return st.money === 42 && st.upgrades.kb === 3 && st.settings.volume === defaultState().settings.volume && corrupted;
+  });
+  await test('test_cost', () => {
+    for (const u of UPGRADES) { const n = u.max || 60; for (let i = 0; i + 1 < n; i++) if (!(upCost(u, i + 1) > upCost(u, i))) return { ok: false, info: u.id + '@' + i }; }
+    return true;
+  });
+  await test('test_sha', async () => {
+    const ref = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+    const js = sha256js('abc'), nat = await sha256native('abc'), big = 'x'.repeat(1000);
+    const ok = js === ref && (nat === null || nat === ref) && (nat === null || (await sha256native(big)) === sha256js(big));
+    return { ok, info: nat === null ? 'JS seul' : 'JS + natif' };
+  });
+  await test('test_machines', () => {
+    for (const tr of TIERS) for (let n = 0; n < 60; n++) if (!(tr.base * Math.pow(MACHINE.costGrowth, n + 1) > tr.base * Math.pow(MACHINE.costGrowth, n))) return { ok: false, info: tr.id };
+    for (let i = 1; i < TIERS.length; i++) if (!(TIERS[i].base > TIERS[i - 1].base && TIERS[i].size >= TIERS[i - 1].size)) return { ok: false, info: 'tiers ' + i };
+    // scénario complet dans un état bac à sable
+    return sandbox(1e9, () => {
+      const m = buyMachine(0);
+      if (!m || m.place !== 'home') return { ok: false, info: 'achat' };
+      let guard = 0; while (!allMaxed(m) && guard++ < 50) MACHINE_UPS.forEach(u => buyMachineUp(m, u.id));
+      for (let k = 1; k < MACHINE_UPS[0].max; k++) { const u = MACHINE_UPS[0]; if (!(u.growth > 1)) return { ok: false, info: 'mup growth' }; }
+      if (!evolveMachine(m) || m.tier !== 1 || m.host !== hostDefault(1, m.id) || machineBonus(m) !== 0) return { ok: false, info: 'évolution' };
+      renameMachine(m, '  Mon-Serveur  '); if (m.host !== 'mon-serveur' || renameMachine(m, 'bad name!')) return { ok: false, info: 'renommage' };
+      for (let k = 0; k < 9; k++) buyMachine(0);
+      if (placeFree(S.places[0]) !== 0 || S.machines.filter(x => !x.place).length !== 1) return { ok: false, info: 'stock ' + placeFree(S.places[0]) };
+      const nR = G.prod.cnt[0], expMul = Math.pow(MILESTONES.mult, MILESTONES.counts.filter(c => nR >= c).length);
+      if (G.prod.mul[0] !== expMul) return { ok: false, info: 'jalon' };
+      const before = S.money, v = sellMachine(m);
+      if (!(v > 0 && S.money === before + v)) return { ok: false, info: 'vente' };
+      return { ok: true, info: S.machines.length + ' machines' };
+    });
+  });
+  await test('test_offline', () => {
+    const P = 123, c = churnRate(), a = arpu(), T = 3600;
+    const ex = flowStep(10, P, c, a, T);
+    let F = 10, mny = 0; const dt = 0.05;
+    for (let x = 0; x < T; x += dt) { mny += a * F * dt; F += (P - c * F) * dt; }
+    const errF = Math.abs(ex.F - F) / F, errM = Math.abs(ex.money - mny) / mny;
+    return { ok: errF < 0.01 && errM < 0.01, info: 'écart ' + (Math.max(errF, errM) * 100).toFixed(2) + ' %' };
+  });
+  await test('test_bills', () => {
+    return sandbox(1e7, () => {
+      const m = buyMachine(0); computeProd();
+      const exp = 5 * PLACE.hoursPerMonth / 1000 * PLACE_TYPES.home.kwh;
+      if (Math.abs(placeCosts(S.places[0]).elec - exp) > 1e-6) return { ok: false, info: 'élec' };
+      const room = buyPlace('room', 'lyon'); if (!room || mapUnlocked() !== 2) return { ok: false, info: 'lieu/carte' };
+      buyMachine(3, room.id);
+      if (!moveMachine(m, room.id) || !inTransit(m) || machineFps(m) !== 0) return { ok: false, info: 'déménagement' };
+      S.money = -1; G.monthBatch = []; S.monthIndex = BILLS.freeMonths + 1; onNewMonth(); // découvert : pas encore de coupure
+      if (room.off || S.debt.since == null) return { ok: false, info: 'découvert' };
+      S.money = -1; S.monthIndex++; onNewMonth();
+      if (!room.off || placeCosts(room).total !== 0) return { ok: false, info: 'coupure' };
+      S.money = 10; if (!restorePlace(room) || room.off) return { ok: false, info: 'rallumage' };
+      S.money = 1e9; const loc = buyPlace('local', 'nantes'); if (!loc || placeCap(loc) !== 0 || !buyRack(loc) || placeCap(loc) !== PLACE_TYPES.local.rackSlots) return { ok: false, info: 'baies' };
+      return { ok: true, info: money(billEstimate().total) };
+    });
+  });
+  await test('test_geo', () => {
+    for (const r of REGIONS) {
+      const pol = r.zone === 'fr' ? ['france'] : r.zone === 'eu' ? GEO_VIEWS.europe.polys : GEO_VIEWS.world.polys;
+      if (!pol.some(n => inPoly(r.lon, r.lat, GEO_POLYS[n]))) return { ok: false, info: r.id };
+      if (!I18N.fr['reg_' + r.id] || !I18N.en['reg_' + r.id]) return { ok: false, info: 'nom ' + r.id };
+    }
+    for (const k in GEO_VIEWS) { const g = geoView(k); if (!g.land) return { ok: false, info: k }; }
+    return { ok: true, info: REGIONS.length + ' régions' };
+  });
+  await test('test_security', () => {
+    return sandbox(1e9, () => {
+      const A = ATTACKS.find(a => a.id === 'sshbrute');
+      if (resolveAttack(A)) return { ok: false, info: 'attaque sans machine' };
+      const m = buyMachine(0); computeProd();
+      const p0 = successChance(A, m);
+      buySec('fail2ban'); buySec('sshkeys'); buyFirewall(0);
+      const p1 = successChance(A, m);
+      if (!(p1 < p0 * 0.5)) return { ok: false, info: 'défense ' + p0.toFixed(2) + '→' + p1.toFixed(2) };
+      const e = resolveAttack(A, 'success'); if (!e || !isDown(m) || S.sec.log.length !== 1) return { ok: false, info: 'réussite' };
+      const ti0 = S.ti; resolveAttack(A, 'blocked'); if (!(S.ti > ti0)) return { ok: false, info: 'TI' };
+      S.ti = 100; if (!buyResearch('tifeed') || !hasRs('tifeed') || S.ti !== 80) return { ok: false, info: 'recherche' };
+      // CVE : publication, aggravation, correctif, fermeture
+      const c = publishCve({ pkg: 'openssh-server', kind: 'rce', cvss: 9.8, zero: false });
+      m.downUntil = 0;
+      S.gameTime = c.exploitAt + 1; const pv = successChance(A, m);
+      if (!(pv > p1)) return { ok: false, info: 'CVE sans effet' };
+      if (patchMachines(c, cveAffected(c))) return { ok: false, info: 'patch sans scanner' };
+      const m2 = buyMachine(0); if (cveAffected(c).includes(m2)) return { ok: false, info: 'installation à jour' };
+      buySec('debsecan');
+      if (!patchMachines(c, cveAffected(c)) || c.status !== 'patched') return { ok: false, info: 'patch' };
+      return { ok: true, info: Math.round(p0 * 100) + ' % → ' + Math.round(p1 * 100) + ' %' };
+    });
+  });
+  await test('test_ops', () => {
+    return sandbox(1e9, () => {
+      const m = buyMachine(0), home = S.places[0];
+      const sa = hire('sysadmin'); if (!sa || salaryTotal() !== ROLES[0].salary || billEstimate().salary !== salaryTotal()) return { ok: false, info: 'embauche' };
+      if (!train(sa) || sa.lvl !== 1) return { ok: false, info: 'formation' };
+      hire('neteng'); buyFirewall(0);
+      if (!(G.def.net.d > FIREWALL.levels[0].def.net)) return { ok: false, info: 'ingé réseau' };
+      home.tech = 60; const f = finishCheckup(home); if (!f.length || !home.issues.length) return { ok: false, info: 'check-up' };
+      const t0 = home.tech; if (!fixIssue(home, home.issues[0]) || !(home.tech < t0)) return { ok: false, info: 'réparation' };
+      if (!upgradeBackup(home) || restoreChance(home) !== BACKUPS[1].restore[0]) return { ok: false, info: 'sauvegarde' };
+      startRestoreTest(home); S.gameTime += OPS.testDays * TIME.daySec + 1; for (let k = 0; k < 20 && !backupTested(home); k++) { finishRestoreTest(home, true); }
+      if (!backupTested(home)) return { ok: false, info: 'test restauration' };
+      const A = ATTACKS.find(a => a.id === 'theft'), p0 = successChance(A, m); upgradePhys(home); upgradePhys(home);
+      if (!(successChance(A, m) < p0)) return { ok: false, info: 'sécu physique' };
+      const n0 = S.patchN; const c = publishCve({ pkg: 'openssh-server', kind: 'rce', cvss: 9, zero: false }); buySec('debsecan');
+      const u0 = patchUnit(); patchMachines(c, cveAffected(c)); if (!(S.patchN === n0 + 1 && patchUnit() > u0)) return { ok: false, info: 'prix patch' };
+      S.monthIndex = 0; S.gameTime = MONTH_SEC + 1; G.monthBatch = []; checkMonth(); if (S.patchN !== 0) return { ok: false, info: 'remise à zéro' };
+      return { ok: true, info: S.staff.length + ' employés' };
+    });
+  });
+  await test('test_clients', () => {
+    return sandbox(1e13, () => {
+      const dc = buyPlace('microdc', 'lyon'); if (!dc || hasCompany()) return { ok: false, info: 'micro-DC' };
+      if (!foundCompany('  Root & Co  ', '#22e6ff') || S.company.name !== 'Root & Co' || companyInitials(S.company.name) !== 'RC' || companySlug() !== 'root-co') return { ok: false, info: 'entreprise' };
+      const n1 = buyMachine(6, dc.id); if (!n1 || n1.vms !== PVE.vmStart || !(machineFps(n1) > 0)) return { ok: false, info: 'nœud' };
+      while (n1.vms < vmCap()) if (!buyVm(n1)) return { ok: false, info: 'VM' };
+      if (buyVm(n1)) return { ok: false, info: 'capacité VM' };
+      const fps0 = machineFps(n1);
+      const o = newOffer({ seg: 'startup', vms: 3, sla: 1, cert: null, months: 2 });
+      if (offerBlocks(o).length || !acceptOffer(o.id)) return { ok: false, info: 'signature' };
+      computeProd(); if (!(machineFps(n1) < fps0) || !(clientsIncomeSec() > 0)) return { ok: false, info: 'VM louées' };
+      const m0 = S.money; advance(10); if (!(S.money - m0 >= clientsIncomeSec() * 10 * 0.999)) return { ok: false, info: 'revenus' };
+      const bank = newOffer({ seg: 'bank', vms: 2, sla: 3, cert: 'iso27001' }); if (offerBlocks(bank).length !== 3) return { ok: false, info: 'prérequis offre' };
+      // panne sans HA : violation de SLA à la fin du mois
+      const c = S.clients.list[0], sat0 = c.sat;
+      downMachine(n1, 1, 'hardware'); clientsTick(10);
+      if (!(c.down > 0)) return { ok: false, info: 'indispo' };
+      const mm = S.money; clientsMonth(); if (!(c.sat < sat0 && S.money < mm && c.down === 0)) return { ok: false, info: 'SLA' };
+      // certification : prérequis, audit, obtention, perte
+      const iso = certById('iso27001'); if (certReady(iso, dc) || startAudit('iso27001', dc)) return { ok: false, info: 'audit sans prérequis' };
+      hire('ciso'); ['mfa', 'auditd', 'cis'].forEach(buySec); while (physLvl(dc) < 2) upgradePhys(dc); while (backupLvl(dc) < 2) upgradeBackup(dc);
+      const dc2 = buyPlace('microdc', 'lille'); if (certReady(iso, dc2)) return { ok: false, info: 'prérequis par datacenter' };
+      if (!certReady(iso, dc) || !startAudit('iso27001', dc)) return { ok: false, info: 'audit' };
+      S.gameTime += iso.days * TIME.daySec + 1; certsDay(); if (!hasCert('iso27001', dc) || hasCert('iso27001', dc2) || !(billEstimate().audit > 0)) return { ok: false, info: 'obtention' };
+      if (offerBlocks(bank).length !== 2) return { ok: false, info: 'offre certifiée' };
+      // un nœud dans le datacenter non certifié ne sert pas au client exigeant
+      const n2 = buyMachine(6, dc2.id); if (freeVms('iso27001') !== freeVms(null) - n2.vms) return { ok: false, info: 'placement certifié' };
+      loseCert('iso27001', dc, 'breach'); if (hasCert('iso27001', dc)) return { ok: false, info: 'perte' };
+      return { ok: true, info: money(clientsIncomeSec() * MONTH_SEC) + '/mois' };
+    });
+  });
+  await test('test_incidents', () => {
+    return sandbox(1e13, () => {
+      S.monthIndex = 0;
+      const a = buyPlace('microdc', 'paris'), b = buyPlace('microdc', 'lille'), far = buyPlace('microdc', 'madrid'); foundCompany('T', '#39ff88');
+      for (let k = 0; k < 4; k++) { buyMachine(5, a.id); buyMachine(5, b.id); }
+      // courant : absorbé par le groupe électrogène
+      upgradePower(a); upgradePower(a); Math.random = () => 0.9;
+      if (newIncident('power', a.id) || S.incident) return { ok: false, info: 'groupe électrogène' };
+      // incendie sans PRA : attendre = arrêt + machines détruites
+      const n0 = machinesIn(a.id).length; const inc = newIncident('fire', a.id);
+      if (!inc || incidentChoices(inc).includes('pra') || !resolveIncident('wait') || !(machinesIn(a.id).length < n0) || !machinesIn(a.id).every(isDown)) return { ok: false, info: 'incendie' };
+      // PRA : synchrone proche, impossible loin
+      if (addLink(a.id, far.id, 'sync') || !addLink(a.id, b.id, 'sync') || !(billEstimate().net > 0)) return { ok: false, info: 'lien' };
+      for (const m of S.machines) m.downUntil = 0;
+      const inc2 = newIncident('fiber', a.id); if (!incidentChoices(inc2).includes('pra')) return { ok: false, info: 'choix PRA' };
+      Math.random = () => 0.01; resolveIncident('pra');
+      if (!machinesIn(a.id).every(m => m.downWhy === 'failover') || (S.stats.failovers || 0) !== 1) return { ok: false, info: 'bascule' };
+      // exercice : réussite = lien testé
+      const l = S.links[0]; if (!startDrill(l)) return { ok: false, info: 'exercice' };
+      S.gameTime = l.drillEnd + 1; incidentsDay(); if (!linkTested(l) || failoverChance(l) <= PRA.ok[0]) return { ok: false, info: 'exercice testé' };
+      // délai écoulé : « attendre » appliqué tout seul
+      for (const m of S.machines) m.downUntil = 0;
+      Math.random = () => 0.9; const inc3 = newIncident('heat', b.id); S.gameTime = inc3.end + 1; incidentsDay();
+      if (S.incident || !machinesIn(b.id).some(isDown)) return { ok: false, info: 'minuteur' };
+      return { ok: true, info: S.stats.incidents + ' incidents' };
+    });
+  });
+  await test('test_ach', () => {
+    return sandbox(1e6, () => {
+      const ids = new Set(ACHIEVEMENTS.map(a => a.id)); if (ids.size !== ACHIEVEMENTS.length) return { ok: false, info: 'doublon' };
+      for (const a of ACHIEVEMENTS) if (!I18N.fr['ach_' + a.id + '_t'] || !I18N.en['ach_' + a.id + '_d']) return { ok: false, info: 'texte ' + a.id };
+      S.clicks = 1; checkAchievements(); if (!S.ach.hello || !(globalFpsMul() > 1)) return { ok: false, info: 'hello' };
+      const rpi = buyMachine(0), d0 = defenseParts('ddos').length;
+      renameMachine(rpi, '  Proxy-Rasp '); if (!eggMachine('proxy') || defenseParts('ddos').length !== d0 + 1 || !S.ach.proxy) return { ok: false, info: 'proxy-rasp' };
+      renameMachine(rpi, 'deb-rpi-01'); if (eggMachine('proxy')) return { ok: false, info: 'proxy retiré' };
+      S.money = 1e9; const pc = buyMachine(2); const c0 = clickValue(); renameMachine(pc, 'po-mmariet');
+      if (!(clickValue() > c0 * 1.09) || !S.ach.founder) return { ok: false, info: 'po-mmariet' };
+      adminCmd('sudo make me a sandwich'); adminCmd('apt moo'); if (!S.ach.sandwich || !S.ach.moo) return { ok: false, info: 'console' };
+      const g0 = S.stats.golden || 0; goldReward(); if ((S.stats.golden || 0) !== g0 + 1) return { ok: false, info: 'paquet doré' };
+      return { ok: true, info: ACHIEVEMENTS.length + ' succès' };
+    });
+  });
+  await test('test_unlock', () => {
+    return sandbox(1e12, () => {
+      G.noLocks = false;
+      if (!buyMachine(0) || buyMachine(1)) return { ok: false, info: 'palier 2 verrouillé' };
+      if (buyUpgrade('alias') || !buyUpgrade('kb') || !buyUpgrade('alias')) return { ok: false, info: 'améliorations dans l\'ordre' };
+      if (buySec('zabbix') || !buySec('fail2ban') || !buySec('zabbix')) return { ok: false, info: 'sécurité dans l\'ordre' };
+      if (buyPlace('local', 'lyon') || !buyPlace('room', 'lyon') || !buyPlace('local', 'lyon')) return { ok: false, info: 'lieux dans l\'ordre' };
+      const m = S.machines[0]; for (const u of MACHINE_UPS) while (mupLvl(m, u.id) < u.max) buyMachineUp(m, u.id);
+      if (!evolveMachine(m) || !tierUnlocked(1) || tierUnlocked(2) || !buyMachine(1)) return { ok: false, info: 'évolution → palier débloqué' };
+      return { ok: true, info: 'ok' };
+    });
+  });
+  await test('test_endgame', () => {
+    return sandbox(1e30, () => {
+      if (endgameReady()) return { ok: false, info: 'prêt trop tôt' };
+      const H = ['paris', 'ashburn', 'tokyo', 'lagos', 'sydney'].map(r => buyPlace('hyper', r));
+      if (H.some(x => !x)) return { ok: false, info: 'campus' };
+      for (let i = 0; i < 5; i++) addLink(H[i].id, H[(i + 1) % 5].id, 'async');
+      if (!hyperMesh().ok) return { ok: false, info: 'maillage' };
+      removeLink(S.links[0]); if (hyperMesh().ok) return { ok: false, info: 'maillage cassé' };
+      addLink(H[0].id, H[1].id, 'async');
+      H[0].certs = { iso27001: { ok: true, next: 1e12 }, hds: { ok: true, next: 1e12 }, secnum: { ok: true, next: 1e12 } };
+      S.sec.items.soc = true; for (let i = 0; i < ENDGAME.socStaff; i++) hire('soc');
+      if (!endgameReady()) return { ok: false, info: endgameReqs().filter(r => !r.ok).map(r => r.k).join(',') };
+      const L = legacyGain(); if (!(L >= LEGACY.base)) return { ok: false, info: 'héritage' };
+      S.ngp.points = 10; if (!(globalFpsMul() >= 1 + LEGACY.prod * 10 - 1e-9)) return { ok: false, info: 'bonus héritage' };
+      return { ok: true, info: L + ' pts' };
+    });
+  });
+  await test('test_skills', () => {
+    return sandbox(1e6, () => {
+      if (learnSkill('angel')) return { ok: false, info: 'sans points' };
+      S.skills.pts = 30; const c0 = clickValue();
+      if (learnSkill('fibre') || !learnSkill('angel') || !learnSkill('fibre') || !(clickValue() >= c0 * 2 - 1e-9)) return { ok: false, info: 'ordre / clics' };
+      if (learnSkill('fibre') || S.skills.pts !== 28) return { ok: false, info: 'définitif' };
+      if (learnSkill('rootworld')) return { ok: false, info: 'finale verrouillée' };
+      ['loyal', 'unicorn', 'harden', 'intel', 'patch', 'zerotrust'].forEach(learnSkill);
+      if (!branchDone('eco') || !branchDone('sec') || !hasSec('fail2ban') || !skillOpen(skillById('rootworld'))) return { ok: false, info: 'branches' };
+      S.skills.pts += 5; const g0 = globalFpsMul(); if (!learnSkill('rootworld') || !(globalFpsMul() >= g0 * 2 - 1e-9)) return { ok: false, info: 'finale' };
+      return { ok: true, info: Object.keys(S.skills.own).length + ' compétences' };
+    });
+  });
+  await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
+  await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
+    fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5' && fmt(0.012, 'short') === '0.012' && fmt(0.5, 'short') === '0.5');
+  await test('test_storage', () => ({ ok: Save.ok, info: Save.ok ? '' : 'localStorage KO → export' }));
+  G.noLocks = nl0; G.hist.fill(0);   // les bacs à sable ne comptent pas dans le revenu affiché
+  return out;
+}
+function renderTests(box, res) {
+  const fails = res.filter(r => !r.ok).length;
+  box.replaceChildren(...res.map(r => h('div', { class: 'test-line' }, (r.ok ? '✅ ' : '❌ ') + t(r.key), r.info ? h('span', { class: 'dim' }, ' — ' + r.info) : null)),
+    h('div', { class: 'test-line ' + (fails ? 'red' : 'green') }, h('b', null, fails ? t('test_fail', { n: fails }) : t('test_all_ok'))));
+}

@@ -1,0 +1,278 @@
+// Rack & Root · Copyright (c) 2026 Medrick Mariet · SPDX-License-Identifier: MIT OR GPL-3.0-only
+// platform.js — plateforme (Capacitor / navigateur), audio, sauvegarde, export, admin
+'use strict';
+
+/* =====================================================================
+   === SYSTEM: platform (Capacitor / web) ===
+   ===================================================================== */
+const Native = (() => {
+  const C = window.Capacitor;
+  let isNative = false;
+  try { isNative = !!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform()); } catch (e) {}
+  const plugin = name => {
+    if (!isNative) return null;
+    try { return (C.Plugins && C.Plugins[name]) || (C.registerPlugin ? C.registerPlugin(name) : null); } catch (e) { return null; }
+  };
+  const call = async (name, method, arg) => {
+    const p = plugin(name);
+    if (!p || typeof p[method] !== 'function') return undefined;
+    try { return await p[method](arg); } catch (e) { return undefined; }
+  };
+  return { isNative, plugin, call };
+})();
+function vib(ms) {
+  if (!S.settings.vib) return;
+  if (Native.isNative) Native.call('Haptics', 'impact', { style: ms >= FX.vibCrit ? 'MEDIUM' : 'LIGHT' });
+  else try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {}
+}
+let wakeLock = null;
+async function applyKeepAwake() {
+  const on = S.settings.keepAwake;
+  if (Native.isNative && Native.plugin('KeepAwake')) { await Native.call('KeepAwake', on ? 'keepAwake' : 'allowSleep'); return; }
+  try {
+    if (on && navigator.wakeLock && !wakeLock && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { wakeLock = null; }
+}
+function nativeSetup() {
+  if (!Native.isNative) return;
+  Native.call('StatusBar', 'setBackgroundColor', { color: '#050807' });
+  Native.call('StatusBar', 'setStyle', { style: 'DARK' });
+  const app = Native.plugin('App');
+  try {
+    if (app && app.addListener) {
+      app.addListener('backButton', () => {
+        if (Modal.closeTop()) return;
+        if (MORE_VIEWS.some(v => v.id === G.view)) { showView('more'); return; }
+        if (G.view !== 'map') { showView('map'); return; }
+        Save.now();
+        if (typeof app.minimizeApp === 'function') app.minimizeApp(); else app.exitApp();
+      });
+      app.addListener('pause', () => Save.now());
+    }
+  } catch (e) {}
+}
+
+/* === SYSTEM: audio === */
+const Snd = (() => {
+  let ctx = null, master = null;
+  function ensure() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination); } catch (e) { ctx = null; }
+    return ctx;
+  }
+  function play(name) {
+    const vol = S.settings.volume / 100;
+    if (vol <= 0 || !SFX[name]) return;
+    const c = ensure(); if (!c) return;
+    master.gain.value = vol;
+    const t0 = c.currentTime + 0.005;
+    for (const n of SFX[name]) {
+      const o = c.createOscillator(), g = c.createGain(), st = t0 + (n.at || 0);
+      o.type = n.w || 'square'; o.frequency.setValueAtTime(n.f, st);
+      if (n.f2) o.frequency.exponentialRampToValueAtTime(n.f2, st + n.d);
+      g.gain.setValueAtTime(n.g, st); g.gain.exponentialRampToValueAtTime(0.0001, st + n.d);
+      o.connect(g); g.connect(master); o.start(st); o.stop(st + n.d + 0.02);
+    }
+  }
+  return { play, ensure };
+})();
+const sfx = name => { try { Snd.play(name); } catch (e) {} };
+
+/* =====================================================================
+   === SYSTEM: save ===
+   ===================================================================== */
+// Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
+const MIGRATIONS = {
+  // 12 → 13 : arbre de compétences (une victoire déjà obtenue rapporte ses points)
+  12: d => { d.skills = d.skills || { pts: d.storm && d.storm.done ? 5 : 0, own: {} }; return d; },
+  // 11 → 12 : phase 9 (fin du jeu, Renaissance)
+  11: d => { d.storm = d.storm || { done: false }; d.ngp = d.ngp || { n: 0, points: 0 }; d.legacyCompany = d.legacyCompany || null; return d; },
+  // 10 → 11 : déblocages progressifs ; une partie en cours garde ce qu'elle a déjà atteint
+  10: d => { const tiers = (d.machines || []).map(m => m.tier || 0), types = [...new Set((d.places || []).map(p => p.type).filter(x => x !== 'home'))];
+    d.unlock = d.unlock || { tier: Math.max(0, ...tiers), places: types }; return d; },
+  // 9 → 10 : phase 8 (succès, mini-tutos) — une partie déjà avancée ne revoit pas les tutos des onglets connus
+  9: d => { d.ach = d.ach || {}; d.flags = d.flags || {}; d.flags.tips = d.flags.tips || {};
+    if ((d.machines || []).length) for (const k of ['shop', 'security', 'ops', 'energy', 'place', 'team', 'vulnwatch', 'stats']) d.flags.tips[k] = true; return d; },
+  // 8 → 9 : phase 7 (incidents, PRA, alimentation secourue)
+  8: d => { d.incident = d.incident || null; d.links = d.links || []; d.nextLinkId = d.nextLinkId || 1; return d; },
+  // 7 → 8 : les certifications deviennent propres à chaque datacenter (les anciennes sont recopiées dans chacun)
+  7: d => { const old = d.certs || {}; for (const p of d.places || []) if (['microdc', 'tier3', 'hyper'].includes(p.type)) p.certs = p.certs || JSON.parse(JSON.stringify(old));
+    delete d.certs; return d; },
+  // 6 → 7 : phase 6 (entreprise, clients, certifications, VM Proxmox)
+  6: d => { d.company = d.company || null; d.clients = d.clients || { offers: [], list: [], next: null, nextId: 1, lost: 0 }; d.certs = d.certs || {};
+    for (const m of d.machines || []) if (m.tier === 6 && m.vms == null) m.vms = 2; return d; },
+  0: d => { d.settings = d.settings || {}; return d; },
+  1: d => { d.machines = d.machines || []; d.places = d.places || [{ id: 'home', type: 'home' }]; d.nextId = d.nextId || 1; return d; },
+  2: d => { (d.places || []).forEach(p => { p.region = p.region || HOME_REGION; p.racks = p.racks || 0; p.off = !!p.off; p.paid = p.paid || 0; });
+    d.bills = d.bills || []; d.debt = d.debt || { since: null }; return d; },
+  3: d => { d.cves = d.cves || []; return d; },
+  4: d => { d.staff = d.staff || []; d.patchN = d.patchN || 0; return d; },
+  5: d => { d.tut = d.tut || { active: false, step: 0, c0: 0 }; return d; }
+};
+const Save = (() => {
+  const store = (() => {
+    try { const k = SAVE.prefix + '__test'; localStorage.setItem(k, '1'); const ok = localStorage.getItem(k) === '1'; localStorage.removeItem(k); return ok; }
+    catch (e) { return false; }
+  })();
+  const get = k => { try { return localStorage.getItem(SAVE.prefix + k); } catch (e) { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(SAVE.prefix + k, v); return true; } catch (e) { return false; } };
+  const del = k => { try { localStorage.removeItem(SAVE.prefix + k); } catch (e) {} };
+  let slot = parseInt(get('slot'), 10); if (!(slot >= 0 && slot < SAVE.slots)) slot = 0;
+  let soonT = null;
+
+  function wrap(data) {
+    const json = JSON.stringify(data);
+    return { game: GAME_ID, version: SAVE_VERSION, app: APP_VERSION, ts: Date.now(), sum: checksum(json), data: JSON.parse(json) };
+  }
+  function unwrap(w) {
+    if (!isObj(w) || w.game !== GAME_ID || !isObj(w.data) || typeof w.version !== 'number') throw new Error('format');
+    if (w.version > SAVE_VERSION) throw new Error('future');
+    if (checksum(JSON.stringify(w.data)) !== w.sum) throw new Error('checksum');
+    let d = w.data, v = w.version;
+    while (v < SAVE_VERSION) { if (!MIGRATIONS[v]) throw new Error('migration'); d = MIGRATIONS[v](d); v++; }
+    return mergeDefaults(defaultState(), d);
+  }
+  function mergeDefaults(def, src) {
+    if (!isObj(src)) return def;
+    for (const k in src) {
+      if (isObj(def[k]) && isObj(src[k])) def[k] = mergeDefaults(def[k], src[k]);
+      else if (src[k] !== undefined) def[k] = src[k];
+    }
+    return def;
+  }
+  function readSlot(n) {
+    for (const key of ['slot' + n, 'slot' + n + '.bak']) {
+      const raw = get(key); if (!raw) continue;
+      try { return unwrap(JSON.parse(raw)); } catch (e) { /* on tente la sauvegarde de secours */ }
+    }
+    return null;
+  }
+  function now() {
+    S.lastSeen = Date.now(); S.savedAt = Date.now();
+    if (!store) return false;
+    const prev = get('slot' + slot);
+    if (prev) set('slot' + slot + '.bak', prev);
+    return set('slot' + slot, JSON.stringify(wrap(S)));
+  }
+  function soon() { clearTimeout(soonT); soonT = setTimeout(now, 400); }
+  function load() { S = readSlot(slot) || defaultState(); return S; }
+  function switchTo(n) { now(); slot = n; set('slot', String(n)); load(); }
+  function slotInfo(n) { if (n === slot) return S; return readSlot(n); }
+  function exportString() { return b64enc(JSON.stringify(wrap(S))); }
+  function parseImport(txt) {
+    txt = (txt || '').trim(); if (!txt) throw new Error('empty');
+    const json = txt[0] === '{' ? txt : b64dec(txt);
+    return unwrap(JSON.parse(json));
+  }
+  function resetSlot() { const keep = { settings: S.settings, admin: S.admin }; S = defaultState(); Object.assign(S, deepClone(keep)); now(); }
+  return { ok: store, get slot() { return slot; }, now, soon, load, switchTo, slotInfo, exportString, parseImport, wrap, unwrap, mergeDefaults, resetSlot, del };
+})();
+
+/* === SYSTEM: export / import === */
+async function shareOrDownload(json) {
+  const name = 'rack-and-root-save-' + new Date().toISOString().slice(0, 10) + '.json';
+  if (Native.isNative && Native.plugin('Filesystem') && Native.plugin('Share')) {
+    const r = await Native.call('Filesystem', 'writeFile', { path: name, data: json, directory: 'CACHE', encoding: 'utf8' });
+    if (r && r.uri) { await Native.call('Share', 'share', { title: 'Rack & Root', url: r.uri, dialogTitle: t('export_title') }); return; }
+  }
+  try {
+    const a = h('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: name });
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  } catch (e) { toast(t('copy_fail')); }
+}
+async function copyText(txt, ta) {
+  try { await navigator.clipboard.writeText(txt); toast(t('copied')); return; } catch (e) {}
+  try { ta.focus(); ta.select(); if (document.execCommand('copy')) { toast(t('copied')); return; } } catch (e) {}
+  toast(t('copy_fail'));
+}
+function openExport() {
+  const code = Save.exportString();
+  const ta = h('textarea', { readonly: true }, code);
+  S.lastExportPlay = S.playTime; Save.soon();
+  Modal.open({ title: t('export_title'), body: [h('p', null, t('export_desc')), ta], buttons: [
+    { label: t('copy'), cls: 'cy', keep: true, onClick: () => copyText(code, ta) },
+    { label: Native.isNative ? t('share') : t('download'), keep: true, onClick: () => shareOrDownload(JSON.stringify(Save.wrap(S), null, 1)) },
+    { label: t('close'), cls: 'sm' }
+  ] });
+}
+function openImport() {
+  const ta = h('textarea', { placeholder: '…' });
+  const file = h('input', { type: 'file', accept: '.json,application/json,text/plain', style: 'display:none' });
+  file.addEventListener('change', () => { const f = file.files && file.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { ta.value = rd.result; }; rd.readAsText(f); });
+  Modal.open({ title: t('import_title'), body: [h('p', null, t('import_desc')), ta, file], buttons: [
+    { label: t('import_file'), cls: 'cy', keep: true, onClick: () => file.click() },
+    { label: t('import'), keep: true, onClick: () => {
+      let st; try { st = Save.parseImport(ta.value); } catch (e) { sfx('error'); toast(t('import_bad')); return; }
+      confirmBox(t('import_confirm'), () => { S = st; S.lastSeen = Date.now(); Save.now(); Modal.closeAll(); applySettings(); renderAll(); toast(t('import_ok')); });
+    } },
+    { label: t('cancel'), cls: 'sm' }
+  ] });
+}
+
+/* =====================================================================
+   === SYSTEM: sha256 ===
+   ===================================================================== */
+const SHA_K = [], SHA_H = [];
+(() => { let n = 2, c = 0; const frac = x => ((x - Math.floor(x)) * 0x100000000) | 0;
+  while (c < 64) { let p = true; for (let f = 2; f * f <= n; f++) if (n % f === 0) { p = false; break; }
+    if (p) { if (c < 8) SHA_H[c] = frac(Math.pow(n, 1 / 2)); SHA_K[c] = frac(Math.pow(n, 1 / 3)); c++; } n++; } })();
+function sha256js(msg) {
+  const bytes = new TextEncoder().encode(msg), l = bytes.length, total = ((l + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(total); buf.set(bytes); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 4, (l * 8) >>> 0); dv.setUint32(total - 8, Math.floor(l * 8 / 0x100000000));
+  const H = SHA_H.slice(), W = new Int32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getInt32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = W[i - 15], b = W[i - 2];
+      W[i] = (W[i - 16] + (rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3)) + W[i - 7] + (rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10))) | 0;
+    }
+    let [a, b, c, d, e, f, g, k] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (k + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + W[i]) | 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      k = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + k) | 0;
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+async function sha256native(str) {
+  if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) return null;
+  try { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(d), x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return null; }
+}
+async function sha256(str) { return (await sha256native(str)) || sha256js(str); }
+
+/* =====================================================================
+   === SYSTEM: admin sequence ===
+   ===================================================================== */
+// Chaque action des Paramètres émet un jeton. Aucun retour visuel ni sonore pendant la saisie.
+function adminToken(tok) {
+  const now = Date.now();
+  G.tokens.push({ tok, at: now });
+  if (G.tokens.length > ADMIN.bufferMax) G.tokens.splice(0, G.tokens.length - ADMIN.bufferMax);
+  if (G.rec) { G.rec.cur.push({ tok, at: now }); renderRecBar(); return; }
+  if (S.admin.unlocked && tok === 'logo:hold') { openAdmin(); return; }
+  const len = S.admin.seqHash ? S.admin.seqLen : ADMIN.seqLen;
+  const target = S.admin.seqHash || ADMIN_SEQ_SHA256;
+  if (G.tokens.length < len) return;
+  const last = G.tokens.slice(-len);
+  if (last[last.length - 1].at - last[0].at > ADMIN.windowMs) return;
+  const str = last.map(x => x.tok).join('|');
+  sha256(str).then(hx => { if (hx === target) { G.tokens = []; unlockAdmin(); } });
+}
+function unlockAdmin() {
+  S.admin.unlocked = true; Save.now();
+  vib(FX.vibCrit); sfx('root');
+  const lines = ['$ sudo -i', '[sudo] password for admin: ********', 'Linux rack 6.12.0-amd64 #1 SMP Debian x86_64', 'root@rack:~# ./admin-panel'];
+  const el = h('div', { id: 'rootshell' }); document.body.append(el);
+  lines.forEach((l, i) => setTimeout(() => { el.textContent += l + '\n'; }, 180 * i));
+  setTimeout(() => { el.remove(); openAdmin(); }, 180 * lines.length + 450);
+}

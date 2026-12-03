@@ -77,7 +77,8 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ## 4. Mettre à jour le jeu
 
 ```bash
-cp ~/Téléchargements/rack-and-root.html www/index.html
+# rack-and-root-web.zip contient index.html et assets/
+rm -rf www/* && unzip -o ~/Téléchargements/rack-and-root-web.zip -d www/
 npm run build:debug
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```

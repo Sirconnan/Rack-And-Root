@@ -1,7 +1,10 @@
 {
   "name": "rack-and-root",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
+  "license": "MIT OR GPL-3.0-only",
+  "author": "Medrick Mariet",
+  "contributors": ["Claude (Anthropic) <noreply@anthropic.com>"],
   "description": "Rack & Root — idle game cybersécurité (Debian / Proxmox), empaqueté avec Capacitor",
   "engines": {
     "node": ">=22"

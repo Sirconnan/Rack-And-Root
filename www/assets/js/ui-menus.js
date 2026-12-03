@@ -1,0 +1,335 @@
+// Rack & Root · Copyright (c) 2026 Medrick Mariet · SPDX-License-Identifier: MIT OR GPL-3.0-only
+// ui-menus.js — interface : tutoriel, menu Plus, paramètres, admin
+'use strict';
+
+/* =====================================================================
+   === UI: tutorial ===
+   ===================================================================== */
+// Pendant le tuto, le temps est figé : chaque étape correspond à un jour en jeu (day),
+// et le jeu avance d'un coup quand on change de jour. Après le tuto, le temps reprend normalement.
+// target = élément mis en lumière (seul élément cliquable) · done = condition de passage · next = bouton « Suivant »
+// need = argent nécessaire : s'il manque, le tuto renvoie d'abord au terminal · ready = condition pour afficher « Suivant »
+const TUT_HOME = () => S.places[0];
+// where = vue où se trouve la cible (le tuto y ramène tout seul) · tgt = élément à toucher dans cette vue
+// modalOk = la cible est dans une fenêtre · need = argent nécessaire, vérifié AVANT d'envoyer vers l'onglet
+const tutCost = {
+  buy: () => tierCost(0),
+  ram: () => S.machines[0] ? mupCost(S.machines[0], MACHINE_UPS[0]) : 0,
+  sec: () => secItem('fail2ban').cost,
+  fix: () => { const p = TUT_HOME(), is = (p.issues || [])[0]; return fixCost(p, is ? ISSUES.find(x => x.id === is.id) : { w: 14 }); }
+};
+const TUTORIAL = [
+  { id:'goal', day:1, next:true },
+  { id:'tap', day:1, where:'map', tgt:'.tap', done: () => S.clicks - S.tut.c0 >= 10 },
+  { id:'shop', day:1, need: tutCost.buy, where:'shop', done: () => G.view === 'shop' },
+  { id:'buy', day:1, need: tutCost.buy, where:'shop', tgt:'[data-tut=buy_rpi]', done: () => S.machines.length > 0 },
+  { id:'followers', day:2, tgt:'#hud .hud-res.f', next:true },
+  { id:'place', day:2, need: tutCost.ram, where:'place', done: () => G.view === 'place' },
+  { id:'upgrade', day:3, need: tutCost.ram, where:'place', modalOk:true, tgt: () => Modal.count() ? '[data-tut=mup_ram]' : '.mach',
+    done: () => S.machines.some(m => Object.keys(m.ups || {}).length) },
+  { id:'security', day:4, need: tutCost.sec, where:'security', tgt: () => G.secTab !== 'def' ? '[data-tut=sectab_def]' : '[data-tut=sec_fail2ban]',
+    done: () => hasSec('fail2ban') || S.sec.fw[0] > 0 },
+  { id:'ops', day:5, need: tutCost.fix, where:'ops', tgt:'[data-tut=checkup]', done: () => !!G.checkups[TUT_HOME().id] || (S.stats.checkups || 0) > 0 },
+  { id:'scan', day:5, where:'ops', tgt: () => G.checkups[TUT_HOME().id] ? '.term' : '[data-tut=issues]', next:true, ready: () => !G.checkups[TUT_HOME().id] },
+  { id:'issues', day:5, need: tutCost.fix, where:'ops', tgt:'[data-tut=fix]', done: () => !(TUT_HOME().issues || []).length || (S.stats.issuesFixed || 0) > 0 },
+  { id:'energy', day:5, where:'energy', done: () => G.view === 'energy' },
+  { id:'energyinfo', day:5, where:'energy', tgt:'[data-tut=energy_card]', next:true },
+  { id:'bills', day:5, tgt:'#h-bill', next:true },
+  { id:'save', day:5, next:true },
+  { id:'end', day:5, next:true }
+];
+const NAV_INDEX = { map:1, shop:2, security:3, ops:4, more:5 };
+const CLOSE_SEL = '.modal-bg:last-child .modal > .btns .btn:last-child';
+// Chemin vers une vue : bouton de navigation, ou l'élément intermédiaire (maison sur la carte, tuile dans « Plus »)
+function tutPathTo(where) {
+  if (Modal.count()) return CLOSE_SEL;
+  if (where === 'place') return G.view === 'map' ? '.pin' : '#nav button:nth-child(1)';
+  if (where === 'energy') return G.view === 'more' ? '[data-tut=tile_energy]' : '#nav button:nth-child(5)';
+  return '#nav button:nth-child(' + NAV_INDEX[where] + ')';
+}
+function tutSelector(st, earn) {
+  if (earn) return G.view === 'map' && !Modal.count() ? '.tap' : tutPathTo('map');
+  if (st.where && G.view !== st.where) return tutPathTo(st.where);
+  if (Modal.count() && !st.modalOk) return CLOSE_SEL;
+  return typeof st.tgt === 'function' ? st.tgt() : st.tgt || null;
+}
+const tutOn = () => !!(S.tut && S.tut.active);
+// Fait passer les jours du tuto : le temps de jeu saute au début du jour de l'étape (revenus passifs compris)
+function tutGoDay(d) {
+  const target = (d - 1) * TIME.daySec, delta = target - S.gameTime;
+  if (delta <= 0) return;
+  S.gameTime = target; computeProd(); advance(delta, true);
+  S.dayIndex = Math.floor(S.gameTime / TIME.daySec);
+}
+function startTutorial() {
+  Modal.closeAll();
+  S.tut = { active: true, step: 0, c0: S.clicks };
+  Save.soon();
+  if (G.view !== 'map') showView('map');
+}
+function startTutorialResume() { if (S.tut.step === 0) S.tut.c0 = S.clicks; }
+function endTutorial() { S.tut.active = false; G.tutAsk = false; for (const k of ['shop', 'security', 'ops', 'energy', 'place']) S.flags.tips[k] = true; Save.soon(); const o = $('#tut'); if (o) o.remove(); G.tutKey = null; G.tutTarget = null; toast(t('tut_time_on')); }
+function tutNext() {
+  const prev = TUTORIAL[S.tut.step];
+  S.tut.step++; G.tutScrolled = null; G.tutAsk = false; G.tutLost = 0; sfx('upgrade');
+  // petits événements scénarisés
+  if (prev && prev.id === 'security' && installedMachines().length) { resolveAttack(ATTACKS.find(a => a.id === 'sshbrute'), 'blocked'); toast(t('tut_first_block')); }
+  const st = TUTORIAL[S.tut.step];
+  if (st) {
+    tutGoDay(st.day);
+    if (st.id === 'ops') { const p = TUT_HOME(); p.tech = Math.max(p.tech || 0, 26); }
+  }
+  if (S.tut.step >= TUTORIAL.length) endTutorial(); else Save.soon();
+}
+function updateTutorial() {
+  if (!tutOn()) { G.tutTarget = null; return; }
+  const st = TUTORIAL[S.tut.step]; if (!st) { endTutorial(); return; }
+  if (st.done && st.done()) { tutNext(); return; }
+  let o = $('#tut');
+  if (!o) { o = h('div', { id: 'tut' }, h('div', { class: 'tut-spot' }), h('div', { class: 'tut-bubble' })); document.body.append(o); }
+  const spot = o.firstChild, bub = o.lastChild;
+  // pas assez d'argent pour la prochaine action : retour au terminal
+  const need = st.need ? st.need() : 0, earn = need > 0 && S.money < need;
+  const sel = tutSelector(st, earn);
+  const el = sel ? document.querySelector(sel) : null, found = !!(el && el.getClientRects().length);
+  // filet de sécurité : si la cible reste introuvable 3 s, on propose de passer l'étape
+  if (found || st.next) G.tutLost = 0; else if (!G.tutLost) G.tutLost = performance.now();
+  const lost = !!G.tutLost && performance.now() - G.tutLost > 3000;
+  const showNext = (st.next && (!st.ready || st.ready())) || lost;
+  const key = S.tut.step + ':' + lang() + ':' + earn + ':' + showNext + ':' + !!G.tutAsk;
+  if (G.tutKey !== key) {
+    G.tutKey = key;
+    const id = earn ? 'earn' : st.id;
+    // confirmation « passer le tuto » directement dans la bulle (pas de fenêtre cachée sous le voile)
+    if (G.tutAsk) bub.replaceChildren(h('b', null, t('tut_skip')), h('p', { class: 'tut-txt' }, t('tut_skip_q')),
+      h('div', { class: 'btns' }, h('button', { class: 'btn sm red', onclick: () => { G.tutAsk = false; endTutorial(); } }, t('tut_skip_yes')),
+        h('button', { class: 'btn sm', onclick: () => { G.tutAsk = false; } }, t('tut_skip_no'))));
+    else bub.replaceChildren(...[h('div', { class: 'tut-step' }, t('tut_step', { d: st.day, a: S.tut.step + 1, b: TUTORIAL.length })),
+      h('b', null, t('tut_' + id + '_t')), h('p', { class: 'tut-txt' }, t('tut_' + id)),
+      earn ? h('p', { class: 'tut-earn gold' }) : null,
+      h('div', { class: 'btns' }, h('button', { class: 'btn sm cy', onclick: () => { G.tutAsk = true; } }, t('tut_skip')),
+        showNext && (!earn || lost) ? h('button', { class: 'btn sm', onclick: tutNext }, lost && !st.next ? t('tut_skip_step') : S.tut.step === TUTORIAL.length - 1 ? t('tut_go') : t('tut_next')) : null)].filter(Boolean));
+  }
+  if (earn) setText(bub.querySelector('.tut-earn'), t('tut_earn_left', { v: money(need - S.money), n: money(need) }));
+  const vh = innerHeight;
+  if (found) {
+    G.tutTarget = el;
+    let r = el.getBoundingClientRect();
+    const bh = bub.offsetHeight + 24, scroller = el.closest('#view, .modal');
+    // on fait défiler une fois par cible (sélecteur) pour l'amener au centre de l'écran
+    if (G.tutScrolled !== sel && scroller) {
+      G.tutScrolled = sel;
+      if (r.top < 70 || r.bottom > vh - 90) { scroller.scrollTop += r.top + r.height / 2 - vh / 2; r = el.getBoundingClientRect(); }
+    }
+    // la bulle va du côté où il y a le plus de place ; si elle ne tient nulle part, on fait défiler la cible sous la bulle
+    const above = r.top, below = vh - r.bottom;
+    if (bh > above && bh > below && scroller) { scroller.scrollTop += r.top - bh; r = el.getBoundingClientRect(); }
+    const pad = 6;
+    Object.assign(spot.style, { display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+    bub.style.top = (vh - r.bottom >= r.top ? Math.min(vh - bub.offsetHeight - 10, r.bottom + 14) : Math.max(10, r.top - bub.offsetHeight - 14)) + 'px';
+  } else {
+    G.tutTarget = null;
+    spot.style.display = 'none';
+    bub.style.top = Math.max(10, (vh - bub.offsetHeight) / 2) + 'px';
+  }
+}
+// Pendant le tuto, seuls l'élément mis en lumière, la bulle et les fenêtres ouvertes réagissent
+function tutBlocks(target) {
+  if (!tutOn() || !target || !target.closest) return false;
+  if (target.closest('.tut-bubble') || target.closest('.modal-bg')) return false;
+  const el = G.tutTarget;
+  return !(el && (el === target || el.contains(target)));
+}
+['pointerdown', 'click'].forEach(ev => document.addEventListener(ev, e => {
+  if (tutBlocks(e.target)) { e.preventDefault(); e.stopPropagation(); if (ev === 'click') { const b = $('.tut-bubble'); if (b) { b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); } } }
+}, true));
+
+/* === UI: plus === */
+function backBtn() { return h('button', { class: 'back', onclick: () => showView('more') }, '← ' + t('tab_more')); }
+VIEWS.more = () => h('div', null, S.company ? h('div', { class: 'card co-banner' }, companyLogo(34), h('b', { style: 'color:' + S.company.color }, S.company.name),
+  h('span', { class: 'up-desc grow', style: 'text-align:right' }, S.clients.list.length ? '🤝 ' + S.clients.list.length : '')) : null, h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', 'data-tut': 'tile_' + v.id, onclick: () => { sfx('blip'); G.placeBack = 'more'; showView(v.id); } },
+  h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.id === 'clients' && !clientsOn() ? h('small', { class: 'dim' }, '🔒') : null,
+  null))));
+VIEWS.stats = () => {
+  const box = h('div', { class: 'card' });
+  G.live = () => box.replaceChildren(...[
+    ['st_money', money(S.money)], ['st_total', money(S.totalMoney)], ['st_clicks', fmt(S.clicks)], ['st_crits', fmt(S.crits)],
+    ['st_combo', '×' + (1 + S.bestCombo * CLICK.comboStep).toFixed(2)], ['st_play', fmtDur(S.playTime)], ['st_date', gameDate(S.gameTime)],
+    ['st_company', S.company ? S.company.name : '—'], ['st_clients', S.clients.list.length + ' / ' + (S.stats.clients || 0)], ['st_cl_income', t('pl_month', { v: money(clientsIncomeSec() * MONTH_SEC) })],
+    ['st_ach', achCount() + ' / ' + ACHIEVEMENTS.length], ['st_golden', fmt(S.stats.golden || 0)],
+    ['st_incidents', (S.stats.incidents || 0) + ' (' + (S.stats.incAuto || 0) + ')'], ['st_failovers', (S.stats.failovers || 0) + ' / ' + (S.stats.drills || 0)],
+    ['st_certs', CERTS.map(c => [c, dcPlaces().filter(p => hasCert(c.id, p)).length]).filter(x => x[1]).map(x => t('cert_' + x[0].id) + (x[1] > 1 ? ' ×' + x[1] : '')).join(', ') || '—']
+  ].map(([k, v]) => kvRow(t(k), v)));
+  G.live();
+  return h('div', null, backBtn(), h('div', { class: 'h2' }, '📊 ' + t('view_stats')), box);
+};
+
+/* =====================================================================
+   === UI: settings ===
+   ===================================================================== */
+function logoSvg() {
+  const w = h('div');
+  w.innerHTML = '<svg viewBox="0 0 96 96" aria-hidden="true"><rect x="6" y="6" width="84" height="84" rx="18" fill="#08140f" stroke="#39ff88" stroke-width="3"/>' +
+    '<rect x="20" y="22" width="56" height="12" rx="3" fill="#0f2a1f" stroke="#22e6ff" stroke-width="1.5"/><rect x="20" y="40" width="56" height="12" rx="3" fill="#0f2a1f" stroke="#22e6ff" stroke-width="1.5"/>' +
+    '<circle cx="68" cy="28" r="2.5" fill="#39ff88"/><circle cx="68" cy="46" r="2.5" fill="#ffd447"/>' +
+    '<text x="48" y="80" text-anchor="middle" font-family="monospace" font-weight="800" font-size="20" fill="#39ff88">#_</text></svg>';
+  return w.firstChild;
+}
+function applySettings() {
+  document.body.classList.toggle('hc', !!S.settings.contrast);
+  document.documentElement.lang = lang();
+  applyKeepAwake();
+}
+function seg(options, current, onPick) {
+  return h('div', { class: 'seg' }, options.map(([val, label]) => h('button', { class: val === current ? 'on' : '', onclick: () => onPick(val) }, label)));
+}
+function sw(on, onToggle, label) { return h('button', { class: 'sw' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': label, onclick: onToggle }); }
+VIEWS.settings = () => {
+  const st = S.settings;
+  const rerender = () => { const y = $('#view').scrollTop; showView('settings'); $('#view').scrollTop = y; };
+  // logo : appui long 3 s
+  const logo = h('div', { class: 'logo-box', oncontextmenu: e => e.preventDefault() }, logoSvg(), h('div', { class: 'logo-name' }, 'RACK & ROOT'));
+  let holdT = null;
+  const endHold = () => { clearTimeout(holdT); holdT = null; };
+  logo.addEventListener('pointerdown', () => { endHold(); holdT = setTimeout(() => { holdT = null; adminToken('logo:hold'); }, ADMIN.holdMs); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => logo.addEventListener(ev, endHold));
+  // volume
+  const volVal = h('b', null, String(st.volume));
+  const range = h('input', { type: 'range', min: 0, max: 100, step: 1, value: st.volume, 'aria-label': t('set_volume') });
+  range.addEventListener('input', () => { st.volume = +range.value; setText(volVal, String(st.volume)); });
+  range.addEventListener('change', () => { st.volume = +range.value; Save.soon(); adminToken('vol:' + st.volume); sfx('blip'); });
+  const x = fn => () => { adminToken('x'); fn(); };
+  const saveAgo = h('div', { class: 'dim', style: 'font-size:12px; margin-top:6px' });
+  G.live = () => setText(saveAgo, t('saved_ago', { v: S.savedAt ? fmtDur((Date.now() - S.savedAt) / 1000) : t('never') }));
+  const slots = [];
+  for (let n = 0; n < SAVE.slots; n++) {
+    const info = Save.slotInfo(n), active = n === Save.slot;
+    slots.push(h('div', { class: 'slot' }, h('div', { class: 'grow' }, h('b', null, t('slot', { n: n + 1 })),
+      h('div', { class: 'dim', style: 'font-size:12px' }, active ? t('slot_active') + ' · ' + money(S.money) + ' · ' + fmtDur(S.playTime)
+        : info ? money(info.money) + ' · ' + fmtDur(info.playTime) : t('slot_empty'))),
+      active ? null : h('button', { class: 'btn sm cy', onclick: x(() => { Save.switchTo(n); applySettings(); G.view = 'settings'; renderAll(); toast(t('slot_loaded', { n: n + 1 })); }) },
+        info ? t('slot_load') : t('slot_new'))));
+  }
+  return h('div', null, backBtn(), logo,
+    Save.ok ? null : h('div', { class: 'card warn' }, t('storage_ko')),
+    S.company ? [h('div', { class: 'h2' }, t('co_section')), h('div', { class: 'card' }, h('div', { class: 'set-row' }, h('span', { class: 'row', style: 'gap:8px' }, companyLogo(28), h('b', { style: 'color:' + S.company.color }, S.company.name)),
+      h('button', { class: 'btn sm cy', onclick: x(() => openCompany(true)) }, '✏️ ' + t('co_edit'))))] : null,
+    h('div', { class: 'h2' }, t('set_display')),
+    h('div', { class: 'card' },
+      h('div', { class: 'set-row' }, h('span', null, '🌐 ' + t('set_lang')), seg([['fr', 'FR'], ['en', 'EN']], lang(), v => {
+        if (v === lang()) return; st.lang = v; Save.soon(); adminToken('lang'); applySettings(); renderAll(); })),
+      h('div', { class: 'set-row col' }, h('span', null, '🔢 ' + t('set_notation')), seg([['short', t('not_short')], ['sci', t('not_sci')]], st.notation, v => {
+        if (v === st.notation) return; st.notation = v; Save.soon(); adminToken('fmt:' + v); rerender(); })),
+      h('div', { class: 'set-row' }, h('span', null, '🌞 ' + t('set_contrast')), sw(st.contrast, x(() => { st.contrast = !st.contrast; Save.soon(); applySettings(); rerender(); }), t('set_contrast'))),
+      h('div', { class: 'set-row' }, h('span', null, '💡 ' + t('set_awake')), sw(st.keepAwake, x(() => { st.keepAwake = !st.keepAwake; Save.soon(); applySettings(); rerender(); }), t('set_awake')))),
+    h('div', { class: 'h2' }, t('set_sound')),
+    h('div', { class: 'card' },
+      h('div', { class: 'set-row' }, h('div', { class: 'vol' }, h('span', null, '🔊'), range, volVal)),
+      h('div', { class: 'set-row' }, h('span', null, '📳 ' + t('set_vib')), sw(st.vib, () => { st.vib = !st.vib; Save.soon(); adminToken('vib'); if (st.vib) vib(FX.vibBuy); rerender(); }, t('set_vib')))),
+    h('div', { class: 'h2' }, t('set_save')),
+    h('div', { class: 'card' }, slots,
+      h('div', { class: 'btns', style: 'margin-top:10px' },
+        h('button', { class: 'btn cy', onclick: x(openExport) }, '⬆ ' + t('export')),
+        h('button', { class: 'btn cy', onclick: x(openImport) }, '⬇ ' + t('import')),
+        h('button', { class: 'btn red', onclick: x(() => confirmBox(t('reset_q1'), () => confirmBox(t('reset_q2'), () => {
+          Save.resetSlot(); G.disp.money = S.money; G.disp.followers = 0; G.view = 'map'; renderAll(); startTutorial(); toast(t('reset_done')); }, true), true)) }, '🗑 ' + t('reset'))),
+      saveAgo),
+    h('div', { class: 'h2' }, t('set_misc')),
+    h('div', { class: 'card' }, h('button', { class: 'btn sm', onclick: x(startTutorial) }, '🎓 ' + t('set_intro'))),
+    h('button', { class: 'ver', onclick: () => adminToken('ver') }, t('version', { v: APP_VERSION }) + ' · ' + (Native.isNative ? 'APK' : 'web')));
+};
+
+/* =====================================================================
+   === UI: admin ===
+   ===================================================================== */
+function openAdmin() {
+  if (!S.admin.unlocked) return;
+  Modal.closeAll();
+  const results = h('div');
+  const internals = h('div');
+  const fillInternals = async () => internals.replaceChildren(...[
+    ['int_click', money(clickValue())], ['int_crit', Math.round(critChance() * 100) + ' %'], ['int_critmult', '×' + critMult()],
+    ['int_combo', comboMaxSteps()], ['int_speed', '×' + G.speed], ['int_platform', t(Native.isNative ? 'plat_native' : 'plat_web')],
+    ['int_storage', t(Save.ok ? 'yes' : 'no')], ['int_crypto', t((await sha256native('')) ? 'yes' : 'no')]
+  ].map(([k, v]) => kvRow(t(k), String(v))),
+    h('div', { class: 'up-desc', style: 'margin-top:8px' }, t('adm_probas')),
+    ...(() => { const m = installedMachines()[0]; return m ? ATTACKS.filter(A => A.era <= curEra()).map(A => kvRow(t('atk_' + A.id), Math.round(successChance(A, m) * 100) + ' %')) : [h('div', { class: 'dim' }, '—')]; })());
+  fillInternals();
+  const balance = h('div');
+  const fillBalance = () => {
+    const passive = incomePerSec(), clicks = Math.max(0, moneyRate() - passive);
+    const next = Object.keys(PLACE_TYPES).filter(k => k !== 'home' && regionsFor(k).length).map(k => ({ k, c: placeCost(k) })).filter(x => x.c > S.money).sort((a, b) => a.c - b.c)[0];
+    const rate = moneyRate() - G.bill.total / MONTH_SEC;
+    balance.replaceChildren(...[
+      ['bal_click', t('per_sec', { v: money(clicks) })], ['bal_follow', t('per_sec', { v: money(passive) })], ['bal_clients', t('per_sec', { v: money(clientsIncomeSec()) })],
+      ['bal_tier', S.unlock.tier + 1 < TIERS.length ? tierName(S.unlock.tier + 1) + ' · ' + t('locked_evolve', { p: tierName(S.unlock.tier) }) : '—'],
+      ['bal_bill', t('pl_month', { v: money(G.bill.total) })], ['bal_net', t('per_sec', { v: money(rate) })],
+      ['bal_next', next ? t('place_' + next.k) + ' · ' + (rate > 0 ? fmtDur((next.c - S.money) / rate) : '∞') : '—']
+    ].map(([k, v]) => kvRow(t(k), v)));
+  };
+  fillBalance();
+  const cheat = (label, fn) => h('button', { class: 'btn sm gold', onclick: () => { fn(); sfx('buy'); fillInternals(); } }, label);
+  const speedSeg = () => seg(ADMIN.speeds.map(s => [s, '×' + s]), G.speed, v => { G.speed = v; speedBox.replaceChildren(speedSeg()); fillInternals(); });
+  const speedBox = h('div', null, speedSeg());
+  const admRec = Modal.open({ cls: 'admin', title: t('adm_title'), body: [
+    h('button', { class: 'btn', style: 'width:100%', onclick: async () => renderTests(results, await runSelfTest()) }, '🧪 ' + t('adm_selftest')), results,
+    h('div', { class: 'h2' }, t('adm_cheats')),
+    h('div', { class: 'btns' }, ADMIN.cheatMoney.map(v => cheat('+' + money(v), () => earn(v))),
+      cheat('+' + fmt(ADMIN.cheatFollowers) + ' 👥', () => { S.followers += ADMIN.cheatFollowers; }),
+      cheat('+' + ADMIN.cheatTI + ' TI', () => { S.ti += ADMIN.cheatTI; }),
+      cheat('⏭ ' + t('adm_month'), () => { S.gameTime += MONTH_SEC; checkMonth(); })),
+    h('div', { class: 'btns', style: 'margin-top:8px' },
+      h('button', { class: 'btn sm ' + (G.godmode ? 'gold' : 'cy'), onclick: e => { G.godmode = !G.godmode; e.target.textContent = (G.godmode ? '☑ ' : '☐ ') + t('adm_god'); } }, (G.godmode ? '☑ ' : '☐ ') + t('adm_god')),
+      h('select', { class: 'txt', id: 'adm-atk' }, ATTACKS.map(A => h('option', { value: A.id }, t('atk_' + A.id)))),
+      h('button', { class: 'btn sm red', onclick: () => { const A = ATTACKS.find(x => x.id === $('#adm-atk').value); if (!resolveAttack(A, 'success')) toast(t('sec_no_machine')); } }, '🚨 ' + t('adm_attack')),
+      h('button', { class: 'btn sm cy', onclick: () => { const c = publishCve(); toast(c.id); } }, '🐞 ' + t('adm_cve')),
+      h('select', { class: 'txt', id: 'adm-inc' }, INCIDENTS.map(I => h('option', { value: I.id }, incTitle(I)))),
+      h('button', { class: 'btn sm red', onclick: () => { S.incident = null; const i = newIncident($('#adm-inc').value); Modal.closeAll(); G.incOpen = false; if (!i) toast(t('sec_no_machine')); } }, '🔥 ' + t('adm_incident')),
+      h('button', { class: 'btn sm cy', onclick: () => { const L = LEGENDS[Math.floor(Math.random() * LEGENDS.length)]; S.legends[L.id] = true; const c = publishCve({ pkg: L.pkg, kind: L.kind, cvss: L.cvss, legend: L.id }); Modal.closeAll(); legendAlert(c); } }, '☠️ ' + t('adm_cve_legend'))),
+    h('div', { class: 'h2' }, t('adm_speed')), speedBox,
+    h('div', { class: 'h2' }, t('adm_internal')), internals,
+    h('div', { class: 'h2' }, '⚖️ ' + t('adm_balance')), balance,
+    h('div', { class: 'h2' }, t('adm_seq')),
+    h('p', { class: 'dim' }, S.admin.seqHash ? t('adm_seq_custom', { n: S.admin.seqLen }) : t('adm_seq_def')),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn sm cy', onclick: startRecording }, '⏺ ' + t('adm_rec')),
+      S.admin.seqHash ? h('button', { class: 'btn sm cy', onclick: () => { S.admin.seqHash = null; S.admin.seqLen = 0; Save.now(); toast(t('adm_seq_restored')); Modal.closeAll(); } }, t('adm_seq_default')) : null,
+      h('button', { class: 'btn sm red', onclick: () => { S.admin.unlocked = false; Save.now(); Modal.closeAll(); toast(t('adm_locked')); } }, '🔒 ' + t('adm_lock'))),
+    h('div', { class: 'h2' }, '🧰 ' + t('adm_tools')),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn sm', onclick: openConsole }, '⌨️ ' + t('adm_console')),
+      h('button', { class: 'btn sm gold', onclick: () => confirmBox(t('adm_unlock_q'), () => { adminUnlockAll(); toast(t('con_unlocked')); }) }, '🔓 ' + t('adm_unlock_all')),
+      h('button', { class: 'btn sm cy', onclick: () => { ACHIEVEMENTS.forEach(x => unlockAch(x.id, true)); toast(t('con_ach_all')); } }, '🏆 ' + t('adm_ach_all')),
+      h('button', { class: 'btn sm red', onclick: () => { S.ach = {}; computeProd(); toast(t('con_ach_reset')); } }, '🗑 ' + t('adm_ach_reset')),
+      h('button', { class: 'btn sm cy', onclick: () => { Modal.closeAll(); startTutorial(); } }, '🎓 ' + t('adm_tuto')),
+      h('button', { class: 'btn sm gold', onclick: () => { Modal.closeAll(); spawnGolden(true); } }, '✨ ' + t('adm_golden')),
+      h('button', { class: 'btn sm red', onclick: () => { Modal.closeAll(); startStorm(true); } }, '🌪️ ' + t('adm_end')),
+      h('button', { class: 'btn sm gold', onclick: () => { Modal.closeAll(); showVictory(); } }, '🎬 ' + t('adm_victory')))
+  ], buttons: closeBtns() });
+  let at = 0; admRec.live = () => { if (++at % 10 === 0) fillBalance(); };
+}
+function startRecording() {
+  Modal.closeAll();
+  G.rec = { stage: 1, first: null, cur: [] };
+  if (G.view !== 'settings') showView('settings');
+  renderRecBar();
+}
+function renderRecBar() {
+  let bar = $('#recbar');
+  if (!G.rec) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = h('div', { id: 'recbar' }); document.body.append(bar); }
+  bar.replaceChildren(h('span', { class: 'dot' }), h('div', { class: 'grow' }, h('div', null, t(G.rec.stage === 1 ? 'rec_step1' : 'rec_step2')),
+    h('b', { class: 'cyan' }, t('rec_count', { n: G.rec.cur.length }))),
+    h('button', { class: 'btn sm', onclick: finishRecording }, t('rec_finish')),
+    h('button', { class: 'btn sm red', onclick: () => { G.rec = null; renderRecBar(); } }, '✕'));
+}
+async function finishRecording() {
+  const r = G.rec, seq = r.cur;
+  const okLen = seq.length >= ADMIN.recMin && seq.length <= ADMIN.recMax && seq[seq.length - 1].at - seq[0].at <= ADMIN.windowMs;
+  if (!okLen) { sfx('error'); toast(t('rec_badlen', { a: ADMIN.recMin, b: ADMIN.recMax })); r.cur = []; renderRecBar(); return; }
+  const str = seq.map(x => x.tok).join('|');
+  if (r.stage === 1) { r.first = str; r.stage = 2; r.cur = []; renderRecBar(); return; }
+  if (str !== r.first) { sfx('error'); toast(t('rec_mismatch')); G.rec = { stage: 1, first: null, cur: [] }; renderRecBar(); return; }
+  S.admin.seqHash = await sha256(str); S.admin.seqLen = seq.length; Save.now();
+  G.rec = null; G.tokens = []; renderRecBar(); sfx('root'); toast(t('rec_done'));
+}

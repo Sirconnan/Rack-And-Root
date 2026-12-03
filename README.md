@@ -1,6 +1,17 @@
-# Rack & Root — projet Android (Capacitor 8) · v1.1.1
+# Rack & Root — projet Android (Capacitor 8) · v1.1.2
 
-Idle game cybersécurité (Debian / Proxmox), en français et en anglais. Le jeu entier est `www/index.html` : un seul fichier, aussi jouable dans un navigateur.
+Idle game cybersécurité (Debian / Proxmox), en français et en anglais. Le jeu est dans `www/` :
+
+```
+www/
+├── index.html
+└── assets/
+    ├── css/style.css
+    └── js/   data.js, i18n.js, core.js, platform.js, systems.js, loop.js,
+              ui-base.js, ui-infra.js, ui-world.js, ui-menus.js, selftest.js, main.js
+```
+
+Les scripts sont chargés dans cet ordre par `index.html` (chacun utilise ceux d'avant). Aucune dépendance externe, aucune étape de compilation : c'est du HTML/CSS/JS tel quel.
 
 - **Jouer sans installer** : `docs/JOUER_DANS_LE_NAVIGATEUR.md`
 - **APK sans commande (GitHub Actions)** : `docs/BUILD_APK_SANS_COMMANDE.md` ← méthode principale
