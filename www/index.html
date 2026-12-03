@@ -232,9 +232,8 @@
  - D60 Tutoriel : « Passer le tuto » se confirme dans la bulle (Oui / Non) au lieu d'une
    fenêtre masquée par le voile ; défilement automatique vers chaque nouvelle cible
    (ex. fail2ban dans Sécurité → Défenses).
- - D77 VulnWatch « Me concerne » : CVE dont le paquet touche ou a touché une de nos machines
-       (corrigée ou non), y compris dans « Toutes » / « Fermées » ; plus les découvertes
-       maison qui ne nous concernent pas. Le filtre garde la position de défilement.
+ - D77 VulnWatch : filtre « Me concerne » retiré (demande joueur). Les CVE corrigées chez nous
+       gardent l'étiquette « Me concerne » dans « Toutes » / « Fermées ».
  - D76 Plus de pastille de notification sur VulnWatch (onglet Plus et tuile) : demande joueur.
  PHASE 7 (v0.7.0)
  - D72 Alimentation secourue par lieu (Ops) : onduleurs (coupure ÷2), groupe électrogène
@@ -647,7 +646,7 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.7.2';
+const APP_VERSION = '0.7.3';
 const SAVE_VERSION = 9;
 const GAME_ID = 'rack-and-root';
 const PHASE = 7;
@@ -4143,7 +4142,7 @@ VIEWS.vulnwatch = () => {
   const ours = () => S.cves.filter(c => c.status === 'open' && cveKnown(c) && cveAffected(c).length);
   const render = () => {
     let L = S.cves.filter(c => (f.st === 'all' || (f.st === 'open' ? c.status === 'open' : c.status !== 'open'))
-      && (f.sev === 'all' || cveSev(c) === f.sev) && (!f.pkg || c.pkg === f.pkg) && (!f.mine || cveMine(c))
+      && (f.sev === 'all' || cveSev(c) === f.sev) && (!f.pkg || c.pkg === f.pkg) 
       && (!f.q || (c.id + ' ' + c.pkg + ' ' + cveTitle(c)).toLowerCase().includes(f.q.toLowerCase())));
     L = L.slice().sort((a, b) => f.sort === 'score' ? b.cvss - a.cvss : b.pub - a.pub);
     list.replaceChildren(...(L.length ? L.map(c => {
@@ -4168,7 +4167,6 @@ VIEWS.vulnwatch = () => {
   const stSel = h('select', { class: 'txt', onchange: e => { f.st = e.target.value; render(); } }, ['open', 'all', 'closed'].map(k => h('option', { value: k, selected: f.st === k }, t('vw_status_' + k))));
   const pkSel = h('select', { class: 'txt', onchange: e => { f.pkg = e.target.value; render(); } }, h('option', { value: '' }, t('vw_pkg_all')), Object.keys(PACKAGES).map(k => h('option', { value: k, selected: f.pkg === k }, k)));
   const opts = h('div', { class: 'row', style: 'gap:8px; margin:8px 0' },
-    h('button', { class: 'btn sm ' + (f.mine ? '' : 'cy'), onclick: () => { f.mine = !f.mine; refreshKeep('vulnwatch'); } }, (f.mine ? '☑ ' : '☐ ') + t('vw_mine')),
     h('button', { class: 'btn sm cy', onclick: () => { f.sort = f.sort === 'date' ? 'score' : 'date'; showView('vulnwatch'); } }, '↕ ' + t(f.sort === 'date' ? 'vw_sort_date' : 'vw_sort_score')));
   const rssTxt = S.cves.slice(0, CVE.rssCount || 8).map(c => c.id + ' · ' + c.pkg + ' · CVSS ' + c.cvss.toFixed(1) + ' · ' + cveTitle(c)).join('   ◆   ') || t('vw_rss_empty');
   render();
