@@ -220,6 +220,15 @@
        terminal qui défile → réparer un problème (un peu de dette est ajoutée à
        la maison pour qu'il y ait quelque chose à trouver). Nouvelle partie
        Consommations (ouvrir l'onglet, puis lire la facture).
+ RETOURS JOUEUR (v0.5.3)
+ - D59 Tutoriel : l'argent nécessaire est vérifié AVANT d'envoyer vers l'onglet
+       concerné (boutique, maison, sécurité, ops). Chaque étape connaît la vue
+       où se trouve sa cible : si on n'y est pas (par ex. après être allé taper
+       sur le terminal), le tuto montre le chemin pour y revenir. Une fenêtre
+       ouverte par erreur est désignée par son bouton « Fermer ». Filet de
+       sécurité : si la cible reste introuvable 3 s, un bouton « Passer cette
+       étape » apparaît. La bulle se place du côté le plus dégagé et ne
+       recouvre plus la cible.
  - D22 La « saveur Debian » (dist-upgrade) est dans Sécurité → Défenses :
        bookworm → trixie → forky → duke, chaque version renforce tous les vecteurs.
 =====================================================================
@@ -477,7 +486,8 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 #tut{position:fixed; inset:0; z-index:78; pointer-events:none}
 .tut-spot{position:absolute; border-radius:12px; border:2px solid var(--gold); box-shadow:0 0 0 9999px #000a, 0 0 18px var(--gold); transition:all .25s; display:none}
 .tut-bubble{position:absolute; left:12px; right:12px; max-width:480px; margin:0 auto; pointer-events:auto; background:#0b1612; border:1px solid var(--gold);
-  border-radius:14px; padding:12px; box-shadow:0 10px 30px #000c; font-size:13.5px; line-height:1.4; transition:top .25s}
+  border-radius:14px; padding:10px 12px; box-shadow:0 10px 30px #000c; font-size:13px; line-height:1.35}
+.tut-bubble .btn{min-height:40px}
 .tut-bubble b{color:var(--gold); font-size:15px}
 .tut-bubble p{margin:6px 0 4px}
 .tut-step{font-size:10px; color:var(--dim); letter-spacing:.1em; text-transform:uppercase}
@@ -537,7 +547,7 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.5.3';
 const SAVE_VERSION = 6;
 const GAME_ID = 'rack-and-root';
 const PHASE = 5;
@@ -969,7 +979,7 @@ fr: {
   tut_issues_t:'Jour 5 · Réparer', tut_issues:'Voilà ce que le check-up a trouvé. Répare un problème : tu paies quelques secondes de revenus (ou, plus tard, tu confies le travail gratuitement à un sysadmin). Chaque réparation fait baisser la dette technique.',
   tut_energy_t:'Jour 5 · Tes consommations', tut_energy:'Ouvre Plus, puis Consommations : c\'est là que tu suis ce que coûte ton infra chaque mois.',
   tut_energyinfo_t:'Jour 5 · Lire ses factures', tut_energyinfo:'En haut : l\'estimation de la prochaine facture. Plus bas : l\'historique des 12 derniers mois (la dernière barre « ? » est la prévision), le détail par poste (électricité, internet, loyers, salaires…) et par lieu, avec le PUE et le prix du kWh. Les améliorations énergie (panneaux solaires, énergie verte) font baisser la note.',
-  tut_skip:'Passer le tuto', tut_skip_q:'Passer le tutoriel ? Tu pourras le relancer dans les Paramètres.', tut_next:'Suivant', tut_go:'C\'est parti !', tut_step:'Tutoriel · Jour {d} · {a}/{b}',
+  tut_skip_step:'Passer cette étape', tut_skip:'Passer le tuto', tut_skip_q:'Passer le tutoriel ? Tu pourras le relancer dans les Paramètres.', tut_next:'Suivant', tut_go:'C\'est parti !', tut_step:'Tutoriel · Jour {d} · {a}/{b}',
   tut_goal_t:'🎯 Ton objectif', tut_goal:'Tu démarres avec 42 $, une box fibre et un terminal. Le but : bâtir un hébergeur Debian, du Raspberry Pi aux datacenters du monde entier, sans te faire pirater. Pendant ce tuto, le temps est figé : chaque étape te fait avancer d\'un jour, sur tes 5 premiers jours. Ensuite, le temps reprend normalement, et les 2 premiers mois sont sans facture.',
   tut_tap_t:'Jour 1 · Tes premiers $', tut_tap:'Tape le terminal pour gagner des $. Tape vite pour monter le combo, et guette les coups critiques ×10. Tape 10 fois.',
   tut_shop_t:'Jour 1 · La boutique', tut_shop:'Ouvre la Boutique : c\'est là qu\'on achète machines et améliorations.',
@@ -1197,7 +1207,7 @@ en: {
   tut_issues_t:'Day 5 · Fix it', tut_issues:'Here is what the check found. Fix one issue: you pay a few seconds of income (or, later, hand the job to a sysadmin for free). Each fix lowers your technical debt.',
   tut_energy_t:'Day 5 · Your utilities', tut_energy:'Open More, then Utilities: that is where you track what your infra costs every month.',
   tut_energyinfo_t:'Day 5 · Reading your bills', tut_energyinfo:'At the top: the estimate of the next bill. Below: the last 12 months (the last "?" bar is the forecast), the detail by item (power, internet, rent, salaries…) and by site, with PUE and kWh price. Energy upgrades (solar panels, green energy) lower the bill.',
-  tut_skip:'Skip tutorial', tut_skip_q:'Skip the tutorial? You can restart it from Settings.', tut_next:'Next', tut_go:'Let\'s go!', tut_step:'Tutorial · Day {d} · {a}/{b}',
+  tut_skip_step:'Skip this step', tut_skip:'Skip tutorial', tut_skip_q:'Skip the tutorial? You can restart it from Settings.', tut_next:'Next', tut_go:'Let\'s go!', tut_step:'Tutorial · Day {d} · {a}/{b}',
   tut_goal_t:'🎯 Your goal', tut_goal:'You start with $42, a fiber box and a terminal. The goal: build a Debian hosting company, from a Raspberry Pi to datacenters worldwide, without getting hacked. During this tutorial time is frozen: each step moves you forward one day, over your first 5 days. Afterwards time runs normally, and the first 2 months have no bills.',
   tut_tap_t:'Day 1 · Your first $', tut_tap:'Tap the terminal to earn $. Tap fast to build the combo, and watch for ×10 critical hits. Tap 10 times.',
   tut_shop_t:'Day 1 · The shop', tut_shop:'Open the Shop: that\'s where you buy machines and upgrades.',
@@ -3555,29 +3565,49 @@ VIEWS.team = () => {
 // target = élément mis en lumière (seul élément cliquable) · done = condition de passage · next = bouton « Suivant »
 // need = argent nécessaire : s'il manque, le tuto renvoie d'abord au terminal · ready = condition pour afficher « Suivant »
 const TUT_HOME = () => S.places[0];
+// where = vue où se trouve la cible (le tuto y ramène tout seul) · tgt = élément à toucher dans cette vue
+// modalOk = la cible est dans une fenêtre · need = argent nécessaire, vérifié AVANT d'envoyer vers l'onglet
+const tutCost = {
+  buy: () => tierCost(0),
+  ram: () => S.machines[0] ? mupCost(S.machines[0], MACHINE_UPS[0]) : 0,
+  sec: () => secItem('fail2ban').cost,
+  fix: () => { const p = TUT_HOME(), is = (p.issues || [])[0]; return fixCost(p, is ? ISSUES.find(x => x.id === is.id) : { w: 14 }); }
+};
 const TUTORIAL = [
   { id:'goal', day:1, next:true },
-  { id:'tap', day:1, target: () => G.view === 'map' ? '.tap' : '#nav button:nth-child(1)', done: () => S.clicks - S.tut.c0 >= 10 },
-  { id:'shop', day:1, target:'#nav button:nth-child(2)', done: () => G.view === 'shop' },
-  { id:'buy', day:1, need: () => tierCost(0), target: () => G.view === 'shop' ? '[data-tut=buy_rpi]' : '#nav button:nth-child(2)', done: () => S.machines.length > 0 },
-  { id:'followers', day:2, target:'#hud .hud-res.f', next:true },
-  { id:'place', day:2, target: () => G.view === 'map' ? '.pin' : '#nav button:nth-child(1)', done: () => G.view === 'place' },
-  { id:'upgrade', day:3, need: () => S.machines[0] ? mupCost(S.machines[0], MACHINE_UPS[0]) : 0,
-    target: () => Modal.count() ? '[data-tut=mup_ram]' : G.view === 'place' ? '.mach' : G.view === 'map' ? '.pin' : '#nav button:nth-child(1)',
+  { id:'tap', day:1, where:'map', tgt:'.tap', done: () => S.clicks - S.tut.c0 >= 10 },
+  { id:'shop', day:1, need: tutCost.buy, where:'shop', done: () => G.view === 'shop' },
+  { id:'buy', day:1, need: tutCost.buy, where:'shop', tgt:'[data-tut=buy_rpi]', done: () => S.machines.length > 0 },
+  { id:'followers', day:2, tgt:'#hud .hud-res.f', next:true },
+  { id:'place', day:2, need: tutCost.ram, where:'place', done: () => G.view === 'place' },
+  { id:'upgrade', day:3, need: tutCost.ram, where:'place', modalOk:true, tgt: () => Modal.count() ? '[data-tut=mup_ram]' : '.mach',
     done: () => S.machines.some(m => Object.keys(m.ups || {}).length) },
-  { id:'security', day:4, need: () => secItem('fail2ban').cost,
-    target: () => Modal.count() ? '.modal .btn' : G.view !== 'security' ? '#nav button:nth-child(3)' : G.secTab !== 'def' ? '[data-tut=sectab_def]' : '[data-tut=sec_fail2ban]',
+  { id:'security', day:4, need: tutCost.sec, where:'security', tgt: () => G.secTab !== 'def' ? '[data-tut=sectab_def]' : '[data-tut=sec_fail2ban]',
     done: () => hasSec('fail2ban') || S.sec.fw[0] > 0 },
-  { id:'ops', day:5, target: () => G.view !== 'ops' ? '#nav button:nth-child(4)' : '[data-tut=checkup]', done: () => !!G.checkups[TUT_HOME().id] || (S.stats.checkups || 0) > 0 },
-  { id:'scan', day:5, target: () => G.checkups[TUT_HOME().id] ? '.term' : '[data-tut=issues]', next:true, ready: () => !G.checkups[TUT_HOME().id] },
-  { id:'issues', day:5, need: () => { const p = TUT_HOME(), is = (p.issues || [])[0]; return is ? fixCost(p, ISSUES.find(x => x.id === is.id)) : 0; },
-    target:'[data-tut=fix]', done: () => !(TUT_HOME().issues || []).length || (S.stats.issuesFixed || 0) > 0 },
-  { id:'energy', day:5, target: () => G.view === 'more' ? '[data-tut=tile_energy]' : '#nav button:nth-child(5)', done: () => G.view === 'energy' },
-  { id:'energyinfo', day:5, target:'[data-tut=energy_card]', next:true },
-  { id:'bills', day:5, target:'#h-bill', next:true },
+  { id:'ops', day:5, need: tutCost.fix, where:'ops', tgt:'[data-tut=checkup]', done: () => !!G.checkups[TUT_HOME().id] || (S.stats.checkups || 0) > 0 },
+  { id:'scan', day:5, where:'ops', tgt: () => G.checkups[TUT_HOME().id] ? '.term' : '[data-tut=issues]', next:true, ready: () => !G.checkups[TUT_HOME().id] },
+  { id:'issues', day:5, need: tutCost.fix, where:'ops', tgt:'[data-tut=fix]', done: () => !(TUT_HOME().issues || []).length || (S.stats.issuesFixed || 0) > 0 },
+  { id:'energy', day:5, where:'energy', done: () => G.view === 'energy' },
+  { id:'energyinfo', day:5, where:'energy', tgt:'[data-tut=energy_card]', next:true },
+  { id:'bills', day:5, tgt:'#h-bill', next:true },
   { id:'save', day:5, next:true },
   { id:'end', day:5, next:true }
 ];
+const NAV_INDEX = { map:1, shop:2, security:3, ops:4, more:5 };
+const CLOSE_SEL = '.modal-bg:last-child .modal > .btns .btn:last-child';
+// Chemin vers une vue : bouton de navigation, ou l'élément intermédiaire (maison sur la carte, tuile dans « Plus »)
+function tutPathTo(where) {
+  if (Modal.count()) return CLOSE_SEL;
+  if (where === 'place') return G.view === 'map' ? '.pin' : '#nav button:nth-child(1)';
+  if (where === 'energy') return G.view === 'more' ? '[data-tut=tile_energy]' : '#nav button:nth-child(5)';
+  return '#nav button:nth-child(' + NAV_INDEX[where] + ')';
+}
+function tutSelector(st, earn) {
+  if (earn) return G.view === 'map' && !Modal.count() ? '.tap' : tutPathTo('map');
+  if (st.where && G.view !== st.where) return tutPathTo(st.where);
+  if (Modal.count() && !st.modalOk) return CLOSE_SEL;
+  return typeof st.tgt === 'function' ? st.tgt() : st.tgt || null;
+}
 const tutOn = () => !!(S.tut && S.tut.active);
 // Fait passer les jours du tuto : le temps de jeu saute au début du jour de l'étape (revenus passifs compris)
 function tutGoDay(d) {
@@ -3596,7 +3626,7 @@ function startTutorialResume() { S.flags.welcomed = true; if (S.tut.step === 0) 
 function endTutorial() { S.tut.active = false; Save.soon(); const o = $('#tut'); if (o) o.remove(); G.tutKey = null; G.tutTarget = null; toast(t('tut_time_on')); }
 function tutNext() {
   const prev = TUTORIAL[S.tut.step];
-  S.tut.step++; G.tutScrolled = false; sfx('upgrade');
+  S.tut.step++; G.tutScrolled = false; G.tutLost = 0; sfx('upgrade');
   // petits événements scénarisés
   if (prev && prev.id === 'security' && installedMachines().length) { resolveAttack(ATTACKS.find(a => a.id === 'sshbrute'), 'blocked'); toast(t('tut_first_block')); }
   const st = TUTORIAL[S.tut.step];
@@ -3615,7 +3645,12 @@ function updateTutorial() {
   const spot = o.firstChild, bub = o.lastChild;
   // pas assez d'argent pour la prochaine action : retour au terminal
   const need = st.need ? st.need() : 0, earn = need > 0 && S.money < need;
-  const showNext = st.next && (!st.ready || st.ready());
+  const sel = tutSelector(st, earn);
+  const el = sel ? document.querySelector(sel) : null, found = !!(el && el.getClientRects().length);
+  // filet de sécurité : si la cible reste introuvable 3 s, on propose de passer l'étape
+  if (found || st.next) G.tutLost = 0; else if (!G.tutLost) G.tutLost = performance.now();
+  const lost = !!G.tutLost && performance.now() - G.tutLost > 3000;
+  const showNext = (st.next && (!st.ready || st.ready())) || lost;
   const key = S.tut.step + ':' + lang() + ':' + earn + ':' + showNext;
   if (G.tutKey !== key) {
     G.tutKey = key;
@@ -3624,21 +3659,21 @@ function updateTutorial() {
       h('b', null, t('tut_' + id + '_t')), h('p', { class: 'tut-txt' }, t('tut_' + id)),
       earn ? h('p', { class: 'tut-earn gold' }) : null,
       h('div', { class: 'btns' }, h('button', { class: 'btn sm cy', onclick: () => confirmBox(t('tut_skip_q'), endTutorial) }, t('tut_skip')),
-        showNext && !earn ? h('button', { class: 'btn sm', onclick: tutNext }, S.tut.step === TUTORIAL.length - 1 ? t('tut_go') : t('tut_next')) : null)].filter(Boolean));
+        showNext && (!earn || lost) ? h('button', { class: 'btn sm', onclick: tutNext }, lost && !st.next ? t('tut_skip_step') : S.tut.step === TUTORIAL.length - 1 ? t('tut_go') : t('tut_next')) : null)].filter(Boolean));
   }
   if (earn) setText(bub.querySelector('.tut-earn'), t('tut_earn_left', { v: money(need - S.money), n: money(need) }));
-  const sel = earn ? (G.view === 'map' && !Modal.count() ? '.tap' : Modal.count() ? '.modal .btn.cy:last-child' : '#nav button:nth-child(1)')
-    : typeof st.target === 'function' ? st.target() : st.target;
-  const el = sel ? document.querySelector(sel) : null;
   const vh = innerHeight;
-  if (el && el.getClientRects().length) {
+  if (found) {
     G.tutTarget = el;
     let r = el.getBoundingClientRect();
-    if (!G.tutScrolled && (r.top < 60 || r.bottom > vh - 80) && el.closest('#view, .modal')) { el.scrollIntoView({ block: 'center' }); G.tutScrolled = true; r = el.getBoundingClientRect(); }
+    const bh = bub.offsetHeight + 24, scroller = el.closest('#view, .modal');
+    if (!G.tutScrolled && (r.top < 60 || r.bottom > vh - 80) && scroller) { el.scrollIntoView({ block: 'center' }); G.tutScrolled = true; r = el.getBoundingClientRect(); }
+    // la bulle va du côté où il y a le plus de place ; si elle ne tient nulle part, on fait défiler la cible sous la bulle
+    const above = r.top, below = vh - r.bottom;
+    if (bh > above && bh > below && scroller) { scroller.scrollTop += r.top - bh; r = el.getBoundingClientRect(); }
     const pad = 6;
     Object.assign(spot.style, { display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
-    const below = r.top + r.height / 2 < vh / 2;
-    bub.style.top = below ? Math.min(vh - bub.offsetHeight - 10, r.bottom + 14) + 'px' : Math.max(10, r.top - bub.offsetHeight - 14) + 'px';
+    bub.style.top = (vh - r.bottom >= r.top ? Math.min(vh - bub.offsetHeight - 10, r.bottom + 14) : Math.max(10, r.top - bub.offsetHeight - 14)) + 'px';
   } else {
     G.tutTarget = null;
     spot.style.display = 'none';
