@@ -372,6 +372,44 @@ function buyMachineUp(m, uid) {
   machinesChanged();
   return true;
 }
+// Améliorations en lot d'un lieu (v1.1.8) : toutes les étapes restantes (machine × amélioration × niveau),
+// triées par prix. Le coût d'une amélioration monte à chaque niveau, donc l'ordre croissant respecte les niveaux.
+// Cache par lieu, refait seulement quand les machines ou leurs niveaux changent.
+const bulkCache = new Map();
+function bulkSteps(pid) {
+  const ms = machinesIn(pid);
+  let key = ms.length + ':' + S.stats.upgradesBought;
+  for (const m of ms) key += ',' + m.id + '.' + m.tier;
+  const hit = bulkCache.get(pid); if (hit && hit.key === key) return hit;
+  const steps = [];
+  for (const m of ms) for (const u of MACHINE_UPS) {
+    const base = TIERS[m.tier].base * u.costFactor;
+    for (let L = mupLvl(m, u.id); L < u.max; L++) steps.push({ m, u, L, c: Math.ceil(base * Math.pow(u.growth, L)) });
+  }
+  steps.sort((x, y) => x.c - y.c);
+  const sum = []; let acc = 0; for (const st of steps) sum.push(acc += st.c);
+  const r = { key, steps, sum }; bulkCache.set(pid, r); return r;
+}
+// Ce que l'argent actuel permet : n améliorations pour cost $ (le plus grand préfixe abordable)
+function bulkPlan(pid) {
+  const { steps, sum } = bulkSteps(pid), money = S.money;
+  let lo = 0, hi = sum.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (sum[mid] <= money) lo = mid + 1; else hi = mid; }
+  return { n: lo, cost: lo ? sum[lo - 1] : 0, left: steps.length, next: steps.length ? steps[0].c : 0 };
+}
+function bulkUpgrade(pid) {
+  const plan = bulkPlan(pid); if (!plan.n) { sfx('error'); return null; }
+  const { steps } = bulkSteps(pid); let n = 0, cost = 0;
+  for (let i = 0; i < plan.n; i++) {
+    const { m, u, L, c } = steps[i];
+    if (mupLvl(m, u.id) !== L || !(S.money >= c)) break;
+    S.money -= c; m.spent = (m.spent || 0) + c;
+    m.ups[u.id] = L + 1; S.stats.upgradesBought++; n++; cost += c;
+  }
+  if (!n) return null;
+  sfx('upgrade'); vib(FX.vibTap); machinesChanged();
+  return { n, cost };
+}
 function evolveCheck(m) {
   const next = m.tier + 1;
   if (next >= TIERS.length) return { ok: false, msg: t('m_evolve_top') };

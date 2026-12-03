@@ -277,6 +277,11 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
        plein écran (viewport-fit=cover + status-bar-style black-translucent). Une autre web app du
        joueur, en « black » avec le même viewport, n'a pas les bandes → index.html passe en « black ».
        Les marges de sécurité (--sat, --sab) restent gérées par le CSS.
+ - D101 « Tout améliorer » par lieu (v1.1.8, demande joueur) : toutes les étapes restantes
+       (machine × amélioration × niveau) triées par prix, on achète le plus grand préfixe abordable
+       (les prix montent à chaque niveau, donc l'ordre des niveaux est respecté). Liste en cache,
+       refaite quand machines ou niveaux changent. N'évolue pas les machines (bouton à part).
+       Max par ville : local 2, micro-DC / Tier III / hyperscale 1 ; l'existant est conservé.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

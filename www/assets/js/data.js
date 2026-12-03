@@ -5,7 +5,7 @@
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.1.7';
+const APP_VERSION = '1.1.8';
 const SAVE_VERSION = 13;
 const GAME_ID = 'rack-and-root';
 
@@ -128,13 +128,13 @@ const HOME_REGION = 'paris';
 // (v1.1.6 : transit dès la salle louée puis dégressif 1 → 4 → 3 → 2 → 1, au lieu de 0 → 20 qui faisait passer
 //  la facture internet de 800 $ à plus de 100K $ en arrivant dans le local)
 // rent = loyer / mois · cost = prix d'achat (frais d'entrée si loué) · ins = assurance / mois · water = $ par kWh IT
-// rackSlots / racksIncl / rackCost = baies à acheter · zone = régions possibles (fr | eu | world) · perRegion = max par région
+// rackSlots / racksIncl / rackCost = baies à acheter · zone = régions possibles (fr | eu | world) · perRegion = max par ville (v1.1.8 : local 2, micro-DC / Tier III / hyperscale 1)
 const PLACE_TYPES = {
   home:    { icon:'🏠', slots:10,   maxTier:2, kwh:20, pue:1.0, net:100,  netPerFps:0,  rent:0,    cost:0,     ins:0,     water:0 },
   room:    { icon:'🏢', slots:30,   maxTier:3, kwh:16, pue:1.3, net:800,  netPerFps:1,  rent:3000, cost:2e4,   ins:0,     water:0,   zone:'fr' },
-  local:   { icon:'🏭', slots:80,   maxTier:4, kwh:14, pue:1.5, net:5000, netPerFps:4,  rent:0,    cost:8e5, ins:1e4,   water:0,   zone:'fr',    rackSlots:40, racksIncl:0,  rackCost:1e5 },
-  microdc: { icon:'🏬', slots:200,  maxTier:6, kwh:12, pue:1.6, net:5e4,  netPerFps:3,  rent:0,    cost:2.5e7,   ins:2e5,   water:2,   zone:'eu',    rackSlots:40, racksIncl:1,  rackCost:1e6 },
-  tier3:   { icon:'🏛️', slots:1000, maxTier:6, kwh:10, pue:1.4, net:1e6,  netPerFps:2,  rent:0,    cost:3e9,   ins:5e6,   water:1.5, zone:'world', rackSlots:40, racksIncl:5,  rackCost:2e7 },
+  local:   { icon:'🏭', slots:80,   maxTier:4, kwh:14, pue:1.5, net:5000, netPerFps:4,  rent:0,    cost:8e5, ins:1e4,   water:0,   zone:'fr',    rackSlots:40, racksIncl:0,  rackCost:1e5, perRegion:2 },
+  microdc: { icon:'🏬', slots:200,  maxTier:6, kwh:12, pue:1.6, net:5e4,  netPerFps:3,  rent:0,    cost:2.5e7,   ins:2e5,   water:2,   zone:'eu',    rackSlots:40, racksIncl:1,  rackCost:1e6, perRegion:1 },
+  tier3:   { icon:'🏛️', slots:1000, maxTier:6, kwh:10, pue:1.4, net:1e6,  netPerFps:2,  rent:0,    cost:3e9,   ins:5e6,   water:1.5, zone:'world', rackSlots:40, racksIncl:5,  rackCost:2e7, perRegion:1 },
   hyper:   { icon:'🌐', slots:5000, maxTier:6, kwh:8,  pue:1.2, net:1e7,  netPerFps:1,  rent:0,    cost:1.5e11,ins:1e8,   water:1,   zone:'world', rackSlots:40, racksIncl:25, rackCost:3e8, perRegion:1 }
 };
 const PLACE = { costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:720, pueMin:1.05, detailedMax:30 };

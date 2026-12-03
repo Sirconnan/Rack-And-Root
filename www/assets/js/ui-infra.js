@@ -66,13 +66,14 @@ function placeCards(rows) {
     const lines = [t('pl_slots', { n: pt.slots }) + ' · ' + t('pl_maxtier', { t: tierName(pt.maxTier) }),
       pt.rent ? t('pl_rent', { v: money(pt.rent) }) : t('pl_buy_info'), t('pl_zone_' + pt.zone)];
     if (pt.rackSlots) lines.push(t('pl_rack_info', { n: pt.rackSlots, i: pt.racksIncl }));
+    if (pt.perRegion) lines.push(t('pl_per_region', { n: pt.perRegion }));
     rows.push(() => {
       const c = placeCost(k), regs = regionsFor(k).length;
       setText(own, placesOfType(k).length ? t('pl_owned', { n: placesOfType(k).length }) : '');
       const lock = !placeUnlocked(k);
       setText(btn, money(c)); btn.disabled = S.money < c || !regs || lock;
       setBar(bar, regs && !lock ? S.money / c : -1, btn);
-      setText(miss, lock ? '🔒 ' + t('locked_place', { p: t('place_' + placePrev(k)) }) : missTxt(c));
+      setText(miss, lock ? '🔒 ' + t('locked_place', { p: t('place_' + placePrev(k)) }) : !regs ? t('pl_regions_full') : missTxt(c));
     });
     return h('div', { class: 'card' }, upRow(pt.icon, [t('place_' + k), own], [lines.map(l => h('div', { class: 'up-desc' }, l)), miss], btn),
       h('div', { class: 'bar' }, bar));
@@ -157,6 +158,8 @@ VIEWS.place = () => {
   } else rack = compactRacks(p);
   const stock = S.machines.filter(m => !m.place);
   const back = G.placeBack || 'more';
+  const upAllBtn = machinesIn(p.id).length ? h('button', { class: 'btn sm', style: 'width:100%; margin-top:8px', onclick: () => {
+    const r = bulkUpgrade(p.id); if (r) { toast(t('pl_up_all_done', { n: r.n, v: money(r.cost) })); refreshPlace(); } } }) : null;
   const rackBtn = racksLeft(p) > 0 ? h('button', { class: 'btn sm gold', style: 'width:100%; margin-top:8px', onclick: () => { if (buyRack(p)) refreshPlace(); } }) : null;
   G.live = () => {
     refs.forEach(f => f());
@@ -165,6 +168,11 @@ VIEWS.place = () => {
     const c = placeCosts(p);
     stats.replaceChildren(...[t('place_slots', { u: placeUsed(p.id), n: cap }), t('place_prod', { v: t('per_sec', { v: fmt(c.fps) }) }),
       t('place_power', { v: t('watts', { v: fmt(c.kw * 1000) }) }), t('pl_month', { v: money(c.total) })].map(x => h('span', null, x)));
+    if (upAllBtn) {
+      const b = bulkPlan(p.id);
+      setText(upAllBtn, !b.left ? t('pl_up_all_max') : b.n ? t('pl_up_all', { n: b.n, v: money(b.cost) }) : t('pl_up_all_next', { v: money(b.next) }));
+      upAllBtn.disabled = !b.n;
+    }
     if (rackBtn) { const rc = rackCost(p); setText(rackBtn, t('pl_buy_rack', { n: pt.rackSlots, v: money(rc) })); rackBtn.disabled = S.money < rc; }
   };
   return h('div', null,
@@ -172,7 +180,7 @@ VIEWS.place = () => {
     S.places.length > 1 ? h('div', { class: 'chips' }, S.places.map(pl => h('button', { class: (pl.id === p.id ? 'on' : '') + (pl.off ? ' off' : ''),
       onclick: () => { G.placeId = pl.id; refreshPlace(); } }, placeType(pl).icon + ' ' + (pl.type === 'home' ? t('place_home') : regionName(pl.region))))) : null,
     h('div', { class: 'card' }, upRow(pt.icon, placeName(p), sub),
-      h('div', { class: 'bar' }, slotBar), stats, rackBtn),
+      h('div', { class: 'bar' }, slotBar), stats, upAllBtn, rackBtn),
     p.off ? h('div', { class: 'card warn' }, h('div', null, '🔌 ' + t('pl_off')), h('button', { class: 'btn sm', style: 'margin-top:8px', onclick: () => { if (restorePlace(p)) { toast(t('pl_restored', { p: placeName(p) })); refreshPlace(); } } }, t('pl_restore'))) : null,
     cap === 0 ? h('div', { class: 'card warn' }, t('pl_need_rack')) : null,
     rack,

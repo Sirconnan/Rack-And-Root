@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 1.1.8 — Tout améliorer, max par ville
+- Nouveau bouton « ⚡ Tout améliorer » dans chaque lieu : il améliore toutes les machines du lieu d'un coup, en commençant par les améliorations les moins chères, tant que ton argent suffit. Le bouton affiche à l'avance le nombre d'améliorations et le prix total.
+- Maximum par ville : 2 locaux, 1 micro-datacenter, 1 Tier III, 1 hyperscale (déjà le cas). Les lieux déjà achetés au-delà de cette limite sont conservés.
+- Nouvel auto-test « Tout améliorer, max par ville » (22 tests).
+
 ## 1.1.7 — iPhone
 - Web app sur iPhone : barre d'état iOS en mode « black » au lieu de « black-translucent ». Le mode plein écran sous l'heure et la batterie déclenche un bug d'iOS (bandes noires en haut et en bas) ; le mode normal, comme sur d'autres web apps, l'évite. Il faut supprimer l'icône et la réinstaller depuis Safari.
 

@@ -261,6 +261,22 @@ async function runSelfTest() {
       return { ok: !bad.length && !noTxt.length, info: bad.length || noTxt.length ? 'coûts ' + bad + ' · textes ' + noTxt : TUTORIAL.length + ' étapes' };
     });
   });
+  await test('test_bulk', () => {
+    return sandbox(1e7, () => {
+      const pid = S.places[0].id, a = buyMachine(0, pid), b = buyMachine(1, pid);
+      const plan = bulkPlan(pid), m0 = S.money, r = bulkUpgrade(pid);
+      if (!r || r.n !== plan.n || r.cost !== plan.cost || Math.abs(m0 - S.money - r.cost) > 1e-6) return { ok: false, info: 'plan ≠ achat' };
+      if (!allMaxed(a) || !allMaxed(b) || bulkPlan(pid).left !== 0) return { ok: false, info: 'pas tout au max' };
+      // budget limité : les moins chères d'abord, jamais d'argent négatif
+      const c = buyMachine(1, pid); S.money = MACHINE_UPS.reduce((x, u) => x + mupCost(c, u), 0) * 1.5;
+      const r2 = bulkUpgrade(pid); if (!r2 || S.money < 0 || allMaxed(c)) return { ok: false, info: 'budget' };
+      // max par ville : 2 locaux, 1 micro-DC / Tier III / hyperscale
+      S.money = 1e15; const city = regionsFor('local')[0].id;
+      const ok = buyPlace('local', city) && buyPlace('local', city) && !regionsFor('local').some(x => x.id === city)
+        && buyPlace('microdc', city) && !regionsFor('microdc').some(x => x.id === city);
+      return { ok: !!ok, info: ok ? r.n + ' + ' + r2.n + ' améliorations' : 'max par ville' };
+    });
+  });
   await test('test_skills', () => {
     return sandbox(1e6, () => {
       if (learnSkill('angel')) return { ok: false, info: 'sans points' };
