@@ -235,6 +235,12 @@
  - D77 VulnWatch : filtre « Me concerne » retiré (demande joueur). Les CVE corrigées chez nous
        gardent l'étiquette « Me concerne » dans « Toutes » / « Fermées ».
  - D76 Plus de pastille de notification sur VulnWatch (onglet Plus et tuile) : demande joueur.
+ - D84 Achats progressifs (demande joueur) : chaque amélioration (par catégorie), chaque mesure de
+       sécurité (par groupe) et chaque type de lieu exige d'avoir acheté le précédent de sa
+       liste. Un palier de machine se débloque en faisant évoluer une machine du palier
+       précédent (ses 4 améliorations au max) ; le Raspberry Pi est toujours en vente.
+       Les éléments verrouillés restent visibles avec « 🔒 Nécessite : … ». Les anciennes
+       sauvegardes gardent les paliers et lieux déjà atteints.
  PHASE 8 (v0.8.0)
  - D78 74 succès en 10 catégories (dont 8 secrets « ??? »), +1 % de production chacun (cumul
        additif). Vérifiés chaque seconde, toast doré animé au déblocage. « 24 h sans attaque »
@@ -693,8 +699,8 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.8.0';
-const SAVE_VERSION = 10;
+const APP_VERSION = '0.8.1';
+const SAVE_VERSION = 11;
 const GAME_ID = 'rack-and-root';
 const PHASE = 8;
 
@@ -1301,6 +1307,8 @@ fr: {
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
+  locked_evolve:'Fais évoluer un {p} (ses 4 améliorations au max, dans sa fiche) pour débloquer ce palier.', locked_place:'Achète d\'abord : {p}',
+  unlock_tier_t:'Nouveau palier débloqué !', unlock_tier:'{t} est maintenant en vente dans la boutique.',
   ach_unlocked:'Succès débloqué', ach_total:'{n} / {m} succès', ach_secret:'Succès secret', ach_help:'Chaque succès donne +{v} % de production, pour toujours.',
   achc_click:'Clics', achc_eco:'Économie', achc_machines:'Machines', achc_places:'Lieux', achc_sec:'Sécurité', achc_ops:'Ops', achc_clients:'Clients', achc_certs:'Certifications', achc_fun:'Bonus', achc_secret:'Secrets',
   egg_proxy_lines:'root@{h}:~# apt install --legendary nginx\nRéveil du proxy originel…\n[ OK ] reverse-proxy légendaire en ligne\n[ OK ] DDoS : −5 % de réussite sur tout le parc\n✨ Ce Raspberry Pi a vu naître Internet. Respect.',
@@ -1635,7 +1643,7 @@ fr: {
   rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
   rec_mismatch:'Les deux séquences diffèrent. Recommence.', rec_badlen:'Il faut entre {a} et {b} actions en moins de 60 s.',
   rec_finish:'Terminer', rec_count:'{n} actions',
-  test_ach:'Succès, easter eggs, paquet doré', test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
+  test_unlock:'Déblocages progressifs', test_ach:'Succès, easter eggs, paquet doré', test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
   test_fmt:'Formatage des nombres', test_migrate:'Migration de sauvegarde', test_hash:'Constante de la combinaison', test_storage:'Stockage local',
   test_all_ok:'✅ Tous les tests passent', test_fail:'❌ {n} test(s) en échec',
   int_click:'Valeur du clic', int_crit:'Chance critique', int_critmult:'Multiplicateur critique', int_combo:'Combo max (paliers)',
@@ -1654,6 +1662,8 @@ en: {
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
+  locked_evolve:'Evolve a {p} (all 4 upgrades maxed, in its sheet) to unlock this tier.', locked_place:'Buy first: {p}',
+  unlock_tier_t:'New tier unlocked!', unlock_tier:'{t} is now on sale in the shop.',
   ach_unlocked:'Achievement unlocked', ach_total:'{n} / {m} achievements', ach_secret:'Secret achievement', ach_help:'Each achievement gives +{v}% output, forever.',
   achc_click:'Clicks', achc_eco:'Economy', achc_machines:'Machines', achc_places:'Sites', achc_sec:'Security', achc_ops:'Ops', achc_clients:'Clients', achc_certs:'Certifications', achc_fun:'Bonus', achc_secret:'Secrets',
   egg_proxy_lines:'root@{h}:~# apt install --legendary nginx\nAwakening the original proxy…\n[ OK ] legendary reverse proxy online\n[ OK ] DDoS: −5% success across the fleet\n✨ This Raspberry Pi saw the Internet being born. Respect.',
@@ -1985,7 +1995,7 @@ en: {
   rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
   rec_mismatch:'The two sequences differ. Start over.', rec_badlen:'You need {a} to {b} actions within 60 s.',
   rec_finish:'Finish', rec_count:'{n} actions',
-  test_ach:'Achievements, easter eggs, golden packet', test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
+  test_unlock:'Progressive unlocks', test_ach:'Achievements, easter eggs, golden packet', test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
   test_fmt:'Number formatting', test_migrate:'Save migration', test_hash:'Combination constant', test_storage:'Local storage',
   test_all_ok:'✅ All tests pass', test_fail:'❌ {n} test(s) failing',
   int_click:'Tap value', int_crit:'Crit chance', int_critmult:'Crit multiplier', int_combo:'Max combo (steps)',
@@ -2084,7 +2094,7 @@ function defaultState() {
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
-    flags: { welcomed: false, firstBill: false, tips: {} }, ach: {},
+    flags: { welcomed: false, firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] },
     lastExportPlay: 0, lastSeen: Date.now(), created: Date.now(), savedAt: 0
   };
 }
@@ -2129,7 +2139,16 @@ function advance(dt, offline) {
 function offlineCapSec() { return TIME.offlineCapH * 3600; }
 function earn(v) { S.money += v; S.totalMoney += v; G.hist[G.histIdx] += v; }
 function moneyRate() { let s = 0; for (const v of G.hist) s += v; return s / CLICK.rateWindowS; }
-const upLocked = u => (u.nodes && pveNodes().length < u.nodes) || (u.req && !hasUp(u.req));
+// Achats progressifs : chaque élément exige le précédent de sa liste (G.noLocks : auto-tests, outils)
+const PLACE_ORDER = ['room', 'local', 'microdc', 'tier3', 'hyper'];
+const tierUnlocked = k => G.noLocks || k <= S.unlock.tier;
+const placePrev = type => PLACE_ORDER[PLACE_ORDER.indexOf(type) - 1] || null;
+const placeUnlocked = type => G.noLocks || !placePrev(type) || S.unlock.places.includes(placePrev(type));
+function upPrev(u) { const L = UPGRADES.filter(x => x.cat === u.cat), i = L.indexOf(u); return i > 0 ? L[i - 1] : null; }
+function secPrev(it) { const L = SEC_ITEMS.filter(x => x.grp === it.grp), i = L.indexOf(it); return i > 0 ? L[i - 1] : null; }
+const upPrevMissing = u => { const q = upPrev(u); return !G.noLocks && q && lvl(q.id) < 1 ? q : null; };
+const secPrevMissing = it => { const q = secPrev(it); return !G.noLocks && q && !hasSec(q.id) ? q : null; };
+const upLocked = u => !!upPrevMissing(u) || (u.nodes && pveNodes().length < u.nodes) || (u.req && !hasUp(u.req));
 function canBuy(u) { return !(u.max && lvl(u.id) >= u.max) && !upLocked(u) && S.money >= upCost(u, lvl(u.id)); }
 function buyUpgrade(id) {
   const u = UPGRADES.find(x => x.id === id);
@@ -2180,8 +2199,9 @@ function checkMapLevel() {
 }
 function buyPlace(type, region) {
   const c = placeCost(type);
-  if (S.money < c || !regionsFor(type).some(r => r.id === region)) { sfx('error'); return null; }
+  if (S.money < c || !placeUnlocked(type) || !regionsFor(type).some(r => r.id === region)) { sfx('error'); return null; }
   S.money -= c;
+  if (!S.unlock.places.includes(type)) S.unlock.places.push(type);
   const p = { id: 'p' + S.nextPlaceId++, type, region, racks: 0, off: false, paid: c };
   S.places.push(p); S.stats.placesBought++;
   sfx('evolve'); vib(FX.vibCrit);
@@ -2306,7 +2326,7 @@ function installMachine(m, pid) {
   return true;
 }
 function buyMachine(tier, pid) {
-  if (tier > maxTierAvailable()) return null;
+  if (tier > maxTierAvailable() || !tierUnlocked(tier)) return null;
   const cost = tierCost(tier);
   if (S.money < cost) { sfx('error'); return null; }
   S.money -= cost;
@@ -2350,6 +2370,7 @@ function evolveMachine(m) {
   S.money -= ch.cost; m.spent = (m.spent || 0) + ch.cost;
   if (m.host === hostDefault(m.tier, m.id)) m.host = hostDefault(ch.next, m.id);
   m.tier = ch.next; m.ups = {}; S.stats.evolved++; freshInstall(m);
+  if (m.tier > S.unlock.tier) { S.unlock.tier = m.tier; if (!G.silent) setTimeout(() => announce(TIERS[m.tier].icon, t('unlock_tier_t'), t('unlock_tier', { t: tierName(m.tier) })), 300); }
   if (isPve(m)) m.vms = Math.max(m.vms || 0, PVE.vmStart);
   sfx('evolve'); vib(FX.vibCrit);
   if (!G.silent) { toast(t('m_evolved', { host: m.host, t: tierName(m.tier) })); particles(innerWidth / 2, innerHeight / 2, FX.critParticles, ['#ffd447', '#22e6ff', '#39ff88']); }
@@ -2456,6 +2477,9 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
+  // 10 → 11 : déblocages progressifs ; une partie en cours garde ce qu'elle a déjà atteint
+  10: d => { const tiers = (d.machines || []).map(m => m.tier || 0), types = [...new Set((d.places || []).map(p => p.type).filter(x => x !== 'home'))];
+    d.unlock = d.unlock || { tier: Math.max(0, ...tiers), places: types }; return d; },
   // 9 → 10 : phase 8 (succès, mini-tutos) — une partie déjà avancée ne revoit pas les tutos des onglets connus
   9: d => { d.ach = d.ach || {}; d.flags = d.flags || {}; d.flags.tips = d.flags.tips || {};
     if ((d.machines || []).length) for (const k of ['shop', 'security', 'ops', 'energy', 'place', 'team', 'vulnwatch', 'stats']) d.flags.tips[k] = true; return d; },
@@ -2680,7 +2704,7 @@ function tiAdd() { return RESEARCH.reduce((a, r) => a + (hasRs(r.id) && r.tiAdd 
 function secChanged() { computeDefense(); G.bill = billEstimate(); Save.soon(); }
 function buySec(id) {
   const it = secItem(id);
-  if (!it || hasSec(id) || (it.req && !hasSec(it.req)) || S.money < it.cost) { sfx('error'); return false; }
+  if (!it || hasSec(id) || (it.req && !hasSec(it.req)) || secPrevMissing(it) || S.money < it.cost) { sfx('error'); return false; }
   S.money -= it.cost; S.sec.items[id] = true;
   sfx('upgrade'); vib(FX.vibBuy); if (!G.silent) toast(t('toast_bought', { name: t('sec_' + id) }));
   secChanged(); return true;
@@ -3441,7 +3465,7 @@ function adminCmd(line) {
   }
 }
 function adminUnlockAll() {
-  earn(1e18); S.ti += 1e5; S.sec.rep = 100;
+  earn(1e18); S.ti += 1e5; S.sec.rep = 100; S.unlock.tier = TIERS.length - 1; S.unlock.places = PLACE_ORDER.slice();
   for (const r of RESEARCH) S.sec.research[r.id] = true;
   if (!S.company) foundCompany('Root & Co', COMPANY.colors[1]);
   computeDefense(); computeProd(); G.bill = billEstimate(); Save.soon();
@@ -4070,7 +4094,7 @@ function upgradeCards(cat, rows) {
       setText(lv, u.max === 1 ? '' : t('level', { v: L }));
       setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || lock || S.money < c;
       setBar(bar, maxed || lock ? -1 : S.money / c, btn);
-      setText(miss, maxed ? '' : lock ? '🔒 ' + (u.req && !hasUp(u.req) ? t('sec_req', { r: t('up_' + u.req) }) : t('pve_need_nodes', { n: u.nodes, h: pveNodes().length }))
+      setText(miss, maxed ? '' : lock ? '🔒 ' + (upPrevMissing(u) ? t('sec_req', { r: t('up_' + upPrevMissing(u).id) }) : u.req && !hasUp(u.req) ? t('sec_req', { r: t('up_' + u.req) }) : t('pve_need_nodes', { n: u.nodes, h: pveNodes().length }))
         : S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
     });
     return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, u.icon),
@@ -4082,7 +4106,10 @@ function machineCards(rows) {
   const maxT = maxTierAvailable(), out = [];
   TIERS.forEach((tr, i) => {
     if (i > maxT + 1) return;
-    if (i === maxT + 1) { out.push(h('div', { class: 'card soon dim' }, h('div', null, tr.icon + ' ' + tierName(i)), h('div', null, t('locked_bigger')))); return; }
+    if (out.locked) return;
+    if (i === maxT + 1 || !tierUnlocked(i)) { out.locked = true;
+      out.push(h('div', { class: 'card soon dim' }, h('div', null, '🔒 ' + tr.icon + ' ' + tierName(i)),
+        h('div', null, !tierUnlocked(i) ? t('locked_evolve', { p: tierName(i - 1) }) : t('locked_bigger')))); return; }
     const btn = h('button', { class: 'btn sm', 'data-tut': 'buy_' + tr.id, onclick: () => buyMachine(i) });
     const bar = h('i'), miss = h('div', { class: 'up-desc' }), own = h('span', { class: 'lvl' }), ms = h('div', { class: 'up-desc' }), where = h('div', { class: 'up-desc gold' });
     rows.push(() => {
@@ -4112,9 +4139,10 @@ function placeCards(rows) {
     rows.push(() => {
       const c = placeCost(k), regs = regionsFor(k).length;
       setText(own, placesOfType(k).length ? t('pl_owned', { n: placesOfType(k).length }) : '');
-      setText(btn, money(c)); btn.disabled = S.money < c || !regs;
-      setBar(bar, regs ? S.money / c : -1, btn);
-      setText(miss, S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+      const lock = !placeUnlocked(k);
+      setText(btn, money(c)); btn.disabled = S.money < c || !regs || lock;
+      setBar(bar, regs && !lock ? S.money / c : -1, btn);
+      setText(miss, lock ? '🔒 ' + t('locked_place', { p: t('place_' + placePrev(k)) }) : S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
     });
     return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, pt.icon),
       h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('place_' + k), own), lines.map(l => h('div', { class: 'up-desc' }, l)), miss), btn),
@@ -4290,7 +4318,7 @@ function openMachine(id) {
         h('span', { class: 'chip' }, '🐧 Debian ' + debName(debianCur())), h('span', { class: 'chip' }, p ? t('m_where', { p: placeName(p) }) : t('m_in_stock')),
         inTransit(m) ? h('span', { class: 'chip', style: 'color:var(--orange)' }, t('m_moving')) : null,
         isDown(m) ? h('span', { class: 'chip', style: 'color:var(--red)' }, t('m_down_' + (m.downWhy || 'attack'))) : null),
-      isPve(m) ? vmSection(m, live, build) : null,
+      ...(isPve(m) ? [vmSection(m, live, build)] : []),
       h('div', { class: 'h2' }, t('m_upgrades') + ' · ' + t('m_total', { v: Math.round(machineBonus(m) * 100) })), ...ups, evoBox,
       h('div', { class: 'btns', style: 'margin-top:12px' },
         p && S.places.length > 1 ? h('button', { class: 'btn sm', onclick: () => openMove(m, () => { Modal.close(rec); refreshPlace(); }) }, '🚚 ' + t('m_move')) : null,
@@ -4400,10 +4428,10 @@ function secItemCards(grp, rows) {
     const btn = h('button', { class: 'btn sm', 'data-tut': 'sec_' + it.id, onclick: () => { if (buySec(it.id)) showSecTab(); } });
     const note = h('div', { class: 'up-desc gold' });
     rows.push(() => {
-      const own = hasSec(it.id), locked = it.req && !hasSec(it.req);
+      const prev = !hasSec(it.id) && secPrevMissing(it), locked = (it.req && !hasSec(it.req)) || !!prev, own = hasSec(it.id);
       setText(btn, own ? '✓' : money(it.cost)); btn.disabled = own || locked || S.money < it.cost;
       btn.classList.toggle('ready', !btn.disabled);
-      setText(note, locked ? t('sec_req', { r: t('sec_' + it.req) }) : '');
+      setText(note, own ? '' : prev ? '🔒 ' + t('sec_req', { r: t('sec_' + prev.id) }) : locked ? '🔒 ' + t('sec_req', { r: t('sec_' + it.req) }) : '');
     });
     return secCard(({ mon: '📡', hard: '🔩' })[grp], t('sec_' + it.id), secItemDesc(it), btn, note);
   });
@@ -5434,7 +5462,7 @@ async function finishRecording() {
    === SYSTEM: selftest ===
    ===================================================================== */
 async function runSelfTest() {
-  const out = [];
+  const out = [], nl0 = G.noLocks; G.noLocks = true;   // les bacs à sable achètent n'importe quel palier ; test_unlock remet les verrous
   const test = async (key, fn) => { let ok = false, info = ''; try { const r = await fn(); ok = r === true || (r && r.ok); info = r && r.info || ''; } catch (e) { info = String(e && e.message || e); } out.push({ key, ok, info }); };
   await test('test_i18n', () => {
     const fr = Object.keys(I18N.fr), en = Object.keys(I18N.en);
@@ -5651,10 +5679,23 @@ async function runSelfTest() {
       return { ok: true, info: ACHIEVEMENTS.length + ' succès' };
     } finally { S = saved; G.silent = false; G.buff = null; computeDefense(); computeProd(); G.bill = billEstimate(); }
   });
+  await test('test_unlock', () => {
+    const saved = S, nl = G.noLocks; G.silent = true; G.noLocks = false; S = defaultState(); S.tut.active = false; S.money = 1e12; computeDefense();
+    try {
+      if (!buyMachine(0) || buyMachine(1)) return { ok: false, info: 'palier 2 verrouillé' };
+      if (buyUpgrade('alias') || !buyUpgrade('kb') || !buyUpgrade('alias')) return { ok: false, info: 'améliorations dans l\'ordre' };
+      if (buySec('zabbix') || !buySec('fail2ban') || !buySec('zabbix')) return { ok: false, info: 'sécurité dans l\'ordre' };
+      if (buyPlace('local', 'lyon') || !buyPlace('room', 'lyon') || !buyPlace('local', 'lyon')) return { ok: false, info: 'lieux dans l\'ordre' };
+      const m = S.machines[0]; for (const u of MACHINE_UPS) while (mupLvl(m, u.id) < u.max) buyMachineUp(m, u.id);
+      if (!evolveMachine(m) || !tierUnlocked(1) || tierUnlocked(2) || !buyMachine(1)) return { ok: false, info: 'évolution → palier débloqué' };
+      return { ok: true, info: 'ok' };
+    } finally { S = saved; G.silent = false; G.noLocks = nl; computeDefense(); computeProd(); G.bill = billEstimate(); }
+  });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
     fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5' && fmt(0.012, 'short') === '0.012' && fmt(0.5, 'short') === '0.5');
   await test('test_storage', () => ({ ok: Save.ok, info: Save.ok ? '' : 'localStorage KO → export' }));
+  G.noLocks = nl0;
   return out;
 }
 function renderTests(box, res) {
