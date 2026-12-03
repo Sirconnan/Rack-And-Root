@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 1.1.4 — Application web installable
+- La version web s'installe comme une application (PWA) : icône sur l'écran d'accueil, plein écran, marche hors ligne. Bouton « Installer l'application » dans Paramètres (Android, PC), marche à suivre sur iPhone.
+- Mises à jour de la version web d'un seul bloc, avec sauvegarde avant rechargement.
+- Aperçu des liens partagés (Open Graph, X) pour https://idle.marietm.fr/ avec l'image `hero-photo.png`.
+- Nouvelles icônes (Android, iPhone, onglet du navigateur).
+- Le journal des décisions de développement quitte `index.html` pour `docs/DECISIONS.md`.
+- La compilation vérifie aussi le manifeste et le service worker (même numéro de version que le jeu).
+
 ## 1.1.3 — Format PC
 - Sur un écran large (PC, tablette en paysage) : la carte tient dans l'écran à côté du terminal, plus besoin de défiler ; le reste du jeu est centré.
 - Le tutoriel fonctionne sur PC : sa bulle se place à côté de ce qu'il faut toucher.

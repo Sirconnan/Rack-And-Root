@@ -54,6 +54,32 @@ function nativeSetup() {
   } catch (e) {}
 }
 
+/* === SYSTEM: application installable (PWA) === */
+// Version web en https uniquement (pas dans l'APK, ni en fichier local, ni dans un aperçu en cadre) :
+// service worker (hors ligne + mises à jour) et invitation à installer l'application.
+const Pwa = { prompt: null, standalone: false, ios: false, on: false };
+function pwaSetup() {
+  Pwa.standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  Pwa.ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let framed = true; try { framed = window.top !== window; } catch (e) {}
+  if (Native.isNative || framed || !('serviceWorker' in navigator) || !window.isSecureContext || location.protocol === 'file:') return;
+  Pwa.on = true;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); Pwa.prompt = e; refreshKeep('settings'); });
+  addEventListener('appinstalled', () => { Pwa.prompt = null; toast(t('pwa_done')); refreshKeep('settings'); });
+  // une nouvelle version vient d'être installée : sauvegarde, puis rechargement unique
+  const hadSw = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadSw || G.swReload) return; G.swReload = true; Save.now(); location.reload(); });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // application installée : on demande au navigateur de ne pas effacer la sauvegarde pour gagner de la place
+  if (Pwa.standalone && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+async function pwaInstall() {
+  const p = Pwa.prompt; if (!p) return;
+  Pwa.prompt = null; p.prompt();
+  try { await p.userChoice; } catch (e) {}
+  refreshKeep('settings');
+}
+
 /* === SYSTEM: audio === */
 const Snd = (() => {
   let ctx = null, master = null;

@@ -8,14 +8,16 @@ Je te le livre sous forme de `rack-and-root-web.zip`.
 1. Décompresse `rack-and-root-web.zip` (clic droit → Extraire). Garde `index.html` et `assets/` **ensemble**, dans le même dossier.
 2. Double-clique sur `index.html` : il s'ouvre dans ton navigateur (Firefox, Chrome…). Le jeu marche hors ligne.
 
-## Sur téléphone
+## Sur téléphone : installer l'application web
 
-Depuis la 1.1.2, ouvrir le fichier depuis l'app Fichiers **ne marche plus de façon fiable** : Android donne la page au navigateur sans le dossier `assets/` à côté, et l'écran reste noir.
+Le jeu en ligne est à **https://idle.marietm.fr** (une fois mis en ligne, voir `HEBERGER_LA_VERSION_WEB.md`). Il s'installe comme une application :
 
-À la place :
+- **Android (Chrome)** : ouvre l'adresse, puis **Paramètres du jeu → Application → Installer l'application**. Ou menu **⋮** de Chrome → **Installer l'application**.
+- **iPhone (Safari)** : touche **Partager** (le carré avec une flèche), puis **Sur l'écran d'accueil**.
 
-- **L'APK** : le plus simple et la sauvegarde la plus fiable (voir `BUILD_APK_SANS_COMMANDE.md`).
-- **La page du jeu en ligne** : le lien que je te donne dans le chat à chaque version marche directement dans Chrome.
+L'icône Rack & Root arrive sur l'écran d'accueil : plein écran, et le jeu **marche hors ligne**. Quand une nouvelle version est en ligne, l'application se met à jour toute seule au lancement (elle sauvegarde, puis se recharge une fois).
+
+Ouvrir `index.html` depuis l'app Fichiers du téléphone **ne marche pas de façon fiable** (écran noir) : passe par l'adresse en ligne ou par l'APK.
 
 ## Les limites (à lire)
 

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#0d2a1f"/>
+      <stop offset="1" stop-color="#050807"/>
+    </radialGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="190" fill="none" stroke="#39ff88" stroke-width="28" filter="url(#glow)"/>
+  <g stroke="#22e6ff" stroke-width="16" fill="#0f2a1f">
+    <rect x="232" y="230" width="560" height="120" rx="26"/>
+    <rect x="232" y="400" width="560" height="120" rx="26"/>
+  </g>
+  <circle cx="712" cy="290" r="22" fill="#39ff88" filter="url(#glow)"/>
+  <circle cx="712" cy="460" r="22" fill="#ffd447" filter="url(#glow)"/>
+  <rect x="300" y="280" width="220" height="20" rx="10" fill="#17402f"/>
+  <rect x="300" y="450" width="160" height="20" rx="10" fill="#17402f"/>
+  <text x="512" y="800" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-weight="700" font-size="240" fill="#39ff88" filter="url(#glow)">#_</text>
+</svg>

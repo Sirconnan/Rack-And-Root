@@ -242,9 +242,13 @@ VIEWS.settings = () => {
         h('button', { class: 'btn red', onclick: x(() => confirmBox(t('reset_q1'), () => confirmBox(t('reset_q2'), () => {
           Save.resetSlot(); G.disp.money = S.money; G.disp.followers = 0; G.view = 'map'; renderAll(); startTutorial(); toast(t('reset_done')); }, true), true)) }, '🗑 ' + t('reset'))),
       saveAgo),
+    // version web : installer le jeu comme une application (Android/PC : bouton ; iPhone : marche à suivre)
+    Pwa.on && !Pwa.standalone && (Pwa.prompt || Pwa.ios) ? [h('div', { class: 'h2' }, t('pwa_section')),
+      h('div', { class: 'card' }, h('p', { class: 'up-desc' }, t(Pwa.prompt ? 'pwa_desc' : 'pwa_ios')),
+        Pwa.prompt ? h('button', { class: 'btn', style: 'margin-top:8px', onclick: x(pwaInstall) }, '📲 ' + t('pwa_install')) : null)] : null,
     h('div', { class: 'h2' }, t('set_misc')),
     h('div', { class: 'card' }, h('button', { class: 'btn sm', onclick: x(startTutorial) }, '🎓 ' + t('set_intro'))),
-    h('button', { class: 'ver', onclick: () => adminToken('ver') }, t('version', { v: APP_VERSION }) + ' · ' + (Native.isNative ? 'APK' : 'web')));
+    h('button', { class: 'ver', onclick: () => adminToken('ver') }, t('version', { v: APP_VERSION }) + ' · ' + (Native.isNative ? 'APK' : Pwa.standalone ? 'app' : 'web')));
 };
 
 /* =====================================================================

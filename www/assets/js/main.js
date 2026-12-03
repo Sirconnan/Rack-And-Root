@@ -28,6 +28,7 @@ function boot() {
   applySettings();
   renderAll();
   nativeSetup();
+  pwaSetup();
   document.addEventListener('keydown', e => { if (e.key === 'Escape') Modal.closeTop(); });
   startLoop();
   requestAnimationFrame(frame);

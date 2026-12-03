@@ -5,9 +5,12 @@ Depuis la 1.1.2, le jeu n'est plus un seul fichier mais un petit dossier :
 ```
 www/
 ├── index.html
+├── manifest.webmanifest   (depuis 1.1.4)
+├── sw.js                  (depuis 1.1.4)
 └── assets/
     ├── css/style.css
-    └── js/   (12 fichiers .js)
+    ├── js/   (12 fichiers .js)
+    └── img/  (icônes et images, depuis 1.1.4)
 ```
 
 Je te livre `rack-and-root-web.zip` (exactement ce contenu) et je te dis **quels fichiers ont changé** : souvent, seuls un ou deux `.js` bougent.
@@ -17,7 +20,8 @@ Je te livre `rack-and-root-web.zip` (exactement ce contenu) et je te dis **quels
 1. **Exporte ta sauvegarde** dans le jeu (Paramètres → Exporter). Juste par sécurité.
 2. Décompresse `rack-and-root-web.zip` (app Fichiers → toucher le zip → Extraire).
 3. Sur GitHub, pour chaque fichier modifié, ouvre **son dossier** puis **Add file** → **Upload files** → choisis le fichier → **Commit changes** :
-   - `index.html` → dossier **`www`**
+   - `index.html`, `sw.js`, `manifest.webmanifest` → dossier **`www`**
+   - les images → dossier **`www/assets/img`** (première fois : crée-le avec un fichier `vide.txt`, comme ci-dessous)
    - `style.css` → dossier **`www/assets/css`**
    - les `.js` → dossier **`www/assets/js`**
 
