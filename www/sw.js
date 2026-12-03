@@ -4,7 +4,7 @@
 // Le navigateur voit que ce fichier a changé, télécharge tous les fichiers dans un nouveau cache,
 // puis la page se recharge une fois (la partie est sauvegardée avant).
 'use strict';
-const VERSION = '1.1.4';
+const VERSION = '1.1.5';
 const CACHE = 'rack-and-root-' + VERSION;
 const FILES = [
   './',
@@ -42,10 +42,19 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
-// Fichiers du jeu : depuis le cache (instantané, hors ligne). Le reste : réseau, avec la page du jeu en secours hors ligne.
+// La page (index.html) : toujours le réseau d'abord, pour recevoir les en-têtes actuels du serveur
+// (CSP, etc.) ; la copie en cache ne sert que hors ligne. Une page gardée en cache avec d'anciens
+// en-têtes empêchait l'installation même après correction du serveur (v1.1.5).
+// Les autres fichiers du jeu : depuis le cache (instantané, hors ligne), sinon le réseau.
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  e.respondWith(caches.open(CACHE).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit ||
-    fetch(req).catch(() => req.mode === 'navigate' ? c.match('index.html') : Response.error()))));
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put('index.html', copy))); }
+      return res;
+    }).catch(() => caches.open(CACHE).then(c => c.match('index.html'))));
+    return;
+  }
+  e.respondWith(caches.open(CACHE).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req))));
 });

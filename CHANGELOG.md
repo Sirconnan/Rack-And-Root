@@ -1,5 +1,8 @@
 # Historique des versions
 
+## 1.1.5 — Installation sur téléphone
+- Version web : la page du jeu vient toujours du serveur quand il y a du réseau (la copie hors ligne ne sert plus qu'hors connexion). Un téléphone qui avait gardé la page avec d'anciens réglages du serveur ne pouvait pas installer l'application, même après correction du serveur ; il se met maintenant à jour tout seul.
+
 ## 1.1.4 — Application web installable
 - La version web s'installe comme une application (PWA) : icône sur l'écran d'accueil, plein écran, marche hors ligne. Bouton « Installer l'application » dans Paramètres (Android, PC), marche à suivre sur iPhone.
 - Mises à jour de la version web d'un seul bloc, avec sauvegarde avant rechargement.

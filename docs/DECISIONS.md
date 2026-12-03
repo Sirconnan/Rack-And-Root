@@ -264,6 +264,11 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
  - D97 Workflow GitHub sur Node 24 (avertissements « Node.js 20 is deprecated ») :
        checkout@v6, setup-node@v6, setup-java@v5, upload-artifact@v6, action-gh-release@v3.
        Aucun changement du jeu ni de l'APK.
+ - D98 sw.js (v1.1.5) : navigation en « réseau d'abord » (copie mise à jour dans le cache, servie
+       seulement hors ligne), le reste du jeu reste en « cache d'abord ». Cause : en 1.1.4 la page
+       était servie depuis le cache AVEC SES EN-TÊTES D'ORIGINE ; un téléphone venu avant l'ajout de
+       manifest-src dans la CSP d'Apache gardait une CSP qui bloque le manifeste (« Impossible
+       d'installer »), le PC venu après n'avait pas le problème. Le nouveau numéro force la mise à jour.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub
