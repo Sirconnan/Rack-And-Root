@@ -252,6 +252,15 @@ async function runSelfTest() {
       return { ok: true, info: L + ' pts' };
     });
   });
+  await test('test_tutorial', () => {
+    return sandbox(1e6, () => {
+      buyMachine(0, S.places[0].id); TUT_HOME().issues = [{ id: ISSUES[0].id }];
+      // chaque coût du tuto doit être un vrai prix (un NaN bloquait l'étape « réparer » en 1.1.2)
+      const bad = Object.entries(tutCost).filter(([, f]) => { const v = f(); return !(Number.isFinite(v) && v > 0); }).map(([k]) => k);
+      const noTxt = TUTORIAL.filter(st => !I18N.fr['tut_' + st.id] || !I18N.en['tut_' + st.id]).map(st => st.id);
+      return { ok: !bad.length && !noTxt.length, info: bad.length || noTxt.length ? 'coûts ' + bad + ' · textes ' + noTxt : TUTORIAL.length + ' étapes' };
+    });
+  });
   await test('test_skills', () => {
     return sandbox(1e6, () => {
       if (learnSkill('angel')) return { ok: false, info: 'sans points' };

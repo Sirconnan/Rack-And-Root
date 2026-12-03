@@ -16,7 +16,7 @@ const tutCost = {
   buy: () => tierCost(0),
   ram: () => S.machines[0] ? mupCost(S.machines[0], MACHINE_UPS[0]) : 0,
   sec: () => secItem('fail2ban').cost,
-  fix: () => { const p = TUT_HOME(), is = (p.issues || [])[0]; return fixCost(p, is ? ISSUES.find(x => x.id === is.id) : { w: 14 }); }
+  fix: () => { const p = TUT_HOME(), is = (p.issues || [])[0]; return fixCost(is ? ISSUES.find(x => x.id === is.id) : { w: 14 }); }
 };
 const TUTORIAL = [
   { id:'goal', day:1, next:true },
@@ -127,11 +127,19 @@ function updateTutorial() {
     const pad = 6;
     Object.assign(spot.style, { display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
     bub.style.top = (vh - r.bottom >= r.top ? Math.min(vh - bub.offsetHeight - 10, r.bottom + 14) : Math.max(10, r.top - bub.offsetHeight - 14)) + 'px';
+    tutBubbleX(bub, r.left + r.width / 2);
   } else {
     G.tutTarget = null;
     spot.style.display = 'none';
     bub.style.top = Math.max(10, (vh - bub.offsetHeight) / 2) + 'px';
+    tutBubbleX(bub, null);
   }
+}
+// Grand écran : bulle centrée horizontalement sur la cible. Téléphone : pleine largeur (réglée par le CSS).
+function tutBubbleX(bub, cx) {
+  if (cx == null || !isWide()) { bub.style.left = bub.style.right = bub.style.margin = ''; return; }
+  const w = bub.offsetWidth, x = clamp(cx - w / 2, 12, innerWidth - w - 12);
+  Object.assign(bub.style, { left: x + 'px', right: 'auto', margin: '0' });
 }
 // Pendant le tuto, seuls l'élément mis en lumière, la bulle et les fenêtres ouvertes réagissent
 function tutBlocks(target) {

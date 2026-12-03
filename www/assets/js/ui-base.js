@@ -281,7 +281,9 @@ function mapBox() {
   const draw = () => {
     const u = mapUnlocked(), lv = G.mapLevel == null ? u : clamp(G.mapLevel, 0, u);
     const name = lv === 1 ? regionName(HOME_REGION) : t('map_level_' + lv);
-    wrap.replaceChildren(...[mapSvg(lv), h('div', { class: 'map-label' }, ...(S.company ? [companyLogo(14), ' ' + S.company.name + ' · ' + name] : ['◉ ' + name])),
+    const svg = mapSvg(lv), vb = svg.viewBox.baseVal;
+    if (vb && vb.height) wrap.style.setProperty('--ar', vb.width / vb.height);   // sur PC, la carte garde ses proportions et tient dans l'écran
+    wrap.replaceChildren(...[svg, h('div', { class: 'map-label' }, ...(S.company ? [companyLogo(14), ' ' + S.company.name + ' · ' + name] : ['◉ ' + name])),
       u > 0 ? h('div', { class: 'map-zoom' },
         h('button', { 'aria-label': t('map_zoom_in'), disabled: lv <= 0, onclick: () => { G.mapLevel = lv - 1; sfx('blip'); draw(); } }, '+'),
         h('button', { 'aria-label': t('map_zoom_out'), disabled: lv >= u, onclick: () => { G.mapLevel = lv + 1; sfx('blip'); draw(); } }, '−')) : null].filter(Boolean));
@@ -317,6 +319,9 @@ function onTap(e) {
   const leds = btn.querySelectorAll('.tap-leds i'); leds.forEach((l, i) => l.classList.toggle('on', Math.random() < .5 || i === S.clicks % 3));
 }
 const VIEWS = {};
+// écran large (PC, tablette en paysage) : même requête que la mise en page « grand écran » du CSS
+const WIDE_MQ = '(min-width:900px) and (min-height:520px), (min-width:700px) and (min-height:480px) and (orientation:landscape)';
+const isWide = () => matchMedia(WIDE_MQ).matches;
 VIEWS.map = () => {
   const tap = h('button', { class: 'tap', 'aria-label': t('tap_hint'), onpointerdown: onTap, oncontextmenu: e => e.preventDefault() },
     h('div', { class: 'tap-screen' },
@@ -325,8 +330,8 @@ VIEWS.map = () => {
       h('div', { class: 'tap-foot' }, h('span', { id: 'tap-val' }), h('span', { id: 'tap-crit' }))),
     h('div', { class: 'tap-leds' }, h('i'), h('i'), h('i')));
   const comboBar = h('i'), comboTxt = h('b');
-  const el = h('div', null,
-    mapBox(), newsTicker(),
+  const el = h('div', { class: 'mapview' },
+    h('div', { class: 'map-cell' }, mapBox()), newsTicker(),
     h('div', { class: 'tap-zone' }, tap,
       h('div', { class: 'combo' }, h('div', { class: 'combo-txt' }, h('span', null, t('combo')), comboTxt), h('div', { class: 'bar' }, comboBar)),
       h('div', { class: 'tap-info dim' }, S.machines.length ? t('map_tap_home') : t('tap_hint'))));

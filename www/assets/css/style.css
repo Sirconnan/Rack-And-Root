@@ -310,8 +310,8 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 .storm-t{font-size:20px; font-weight:900; color:var(--red); text-shadow:0 0 12px #ff4d5e}
 .storm-phase{color:var(--gold); font-weight:700; margin:4px 0 8px}
 .storm-bar{height:10px; margin:6px 0 10px}
-.storm-map{position:relative; flex:1; display:flex; align-items:center}
-.storm-svg{width:100%; height:auto; display:block}
+.storm-map{position:relative; flex:1; display:flex; align-items:center; justify-content:center; container-type:size; min-height:0}
+.storm-svg{width:min(100cqw, 100cqh * var(--ar, 2)); height:auto; display:block}
 .storm-pin{fill:#39ff88; stroke:#fff; stroke-width:1; animation:pinpulse 1s infinite alternate}
 @keyframes pinpulse{from{opacity:.6}to{opacity:1}}
 .storm-layer{position:absolute; inset:0}
@@ -390,3 +390,31 @@ details.help p{margin:8px 0 0}
 #recbar{position:fixed; left:10px; right:10px; bottom:calc(var(--nav-h) + var(--sab) + 10px); z-index:65; background:#1a0716f0; border:1px solid var(--mag);
   border-radius:12px; padding:10px; display:flex; align-items:center; gap:8px; font-size:12px}
 #recbar .dot{width:10px; height:10px; border-radius:50%; background:var(--red); animation:blink 1s steps(1) infinite; flex:none}
+
+/* === UI: grand écran (PC) ===
+   Sur téléphone rien ne change. Sur un écran large (900 px, ou 700 px en paysage, avec assez de hauteur), le contenu
+   est centré et la carte tient dans l'écran à côté du terminal au lieu de forcer à défiler.
+   Même requête que WIDE_MQ (ui-base.js) : les garder identiques. */
+@media (min-width:900px) and (min-height:520px), (min-width:700px) and (min-height:480px) and (orientation:landscape){
+  :root{--col:980px}
+  #hud{padding-left:max(calc(var(--sal) + 10px), calc((100% - 1600px) / 2)); padding-right:max(calc(var(--sar) + 10px), calc((100% - 1600px) / 2))}
+  #view{padding-left:max(calc(var(--sal) + 16px), calc((100% - var(--col)) / 2)); padding-right:max(calc(var(--sar) + 16px), calc((100% - var(--col)) / 2))}
+  #nav{justify-content:center}
+  #nav button{flex:0 1 170px}
+  #nav button:hover:not(.on){color:var(--text)}
+  .more-grid{grid-template-columns:repeat(4,1fr)}
+  .btn:hover:not([disabled]){background:#39ff8822}
+  .tile:hover{border-color:var(--green)}
+  /* carte + terminal côte à côte, sur toute la hauteur disponible */
+  #view:has(> .mapview){padding-left:max(calc(var(--sal) + 16px), calc((100% - 1600px) / 2)); padding-right:max(calc(var(--sar) + 16px), calc((100% - 1600px) / 2))}
+  .mapview{display:grid; grid-template-columns:minmax(0,1fr) clamp(230px, 30%, 320px); grid-template-rows:minmax(0,1fr) auto; column-gap:22px; height:100%; min-height:440px}
+  .map-cell{grid-column:1; grid-row:1 / span 2; min-height:0; container-type:size; display:flex; align-items:center; justify-content:center}
+  .map-cell .map-wrap{width:min(100cqw, 100cqh * var(--ar, 1.6)); height:min(100cqh, 100cqw / var(--ar, 1.6))}
+  .map-cell .map-wrap svg{width:100%; height:100%}
+  .mapview > .ticker{grid-column:2; grid-row:2; margin-bottom:0}
+  .mapview > .tap-zone{grid-column:2; grid-row:1; justify-content:center; padding:0}
+  .mapview .tap, .mapview .combo{width:min(290px, 100%)}
+  /* écrans plein écran : contenu centré */
+  #storm{padding-left:max(12px, calc((100% - 1400px) / 2)); padding-right:max(12px, calc((100% - 1400px) / 2))}
+  #victory{padding-left:max(14px, calc((100% - 900px) / 2)); padding-right:max(14px, calc((100% - 900px) / 2))}
+}

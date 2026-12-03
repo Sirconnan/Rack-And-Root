@@ -63,12 +63,12 @@ Le commit de l'étape 3 lance déjà la compilation. Pour la relancer à la main
 
 1. Onglet **Actions** → clique sur la dernière exécution réussie.
 2. En bas, section **Artifacts** → **rack-and-root-apk**. Un fichier `.zip` se télécharge.
-3. Décompresse-le : tu obtiens `rack-and-root-1.1.2-debug.apk`.
+3. Décompresse-le : tu obtiens `rack-and-root-1.1.3-debug.apk`.
 
 **Méthode « Release » (APK direct, sans zip)** :
 
 1. Sur la page du dépôt, à droite : **Releases** → **Create a new release**.
-2. **Choose a tag** → tape `v1.1.2` → **Create new tag**.
+2. **Choose a tag** → tape `v1.1.3` → **Create new tag**.
 3. **Publish release**.
 4. Attends la fin de la compilation (onglet Actions), puis reviens sur la release : l'APK est dans **Assets**.
 

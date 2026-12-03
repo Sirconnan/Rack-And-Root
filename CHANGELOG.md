@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 1.1.3 — Format PC
+- Sur un écran large (PC, tablette en paysage) : la carte tient dans l'écran à côté du terminal, plus besoin de défiler ; le reste du jeu est centré.
+- Le tutoriel fonctionne sur PC : sa bulle se place à côté de ce qu'il faut toucher.
+- Correctif : le tutoriel restait bloqué à l'étape « réparer » (depuis la 1.1.1, sur tous les écrans). Un auto-test le surveille désormais.
+- Correctif : pendant La Grande Tempête, les paquets visent bien les campus quand la carte ne remplit pas tout l'écran.
+- Téléphone : affichage inchangé.
+
 ## 1.1.2 — Le jeu en plusieurs fichiers
 - `www/index.html` + `www/assets/css/style.css` + 12 scripts dans `www/assets/js/` au lieu d'un seul fichier de 500 Ko.
 - Rien ne change en jeu : écrans, calculs et prix identiques à la 1.1.1, sauvegardes compatibles.

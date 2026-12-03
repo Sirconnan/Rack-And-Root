@@ -383,7 +383,7 @@ VIEWS.endgame = () => {
 function startStorm(admin) {
   if (G.storm) return;
   Modal.closeAll();
-  const g = geoView('world'), wrap = h('div', { class: 'storm-map' }), svg = geoSvgBare('world');
+  const g = geoView('world'), wrap = h('div', { class: 'storm-map', style: '--ar:' + g.W / g.H }), svg = geoSvgBare('world');
   const layer = h('div', { class: 'storm-layer' }); wrap.append(svg, layer);
   const phase = h('div', { class: 'storm-phase' }), timer = h('b'), shBar = h('i'), shTxt = h('b'), cnt = h('div', { class: 'storm-cnt' });
   const el = h('div', { id: 'storm' }, h('div', { class: 'storm-head' }, h('div', { class: 'storm-t' }, '🌪️ ' + t('storm_title')), phase,
@@ -408,7 +408,9 @@ function geoBase(g, attrs, land, hl, cls) {
 const geoSvgBare = key => geoBase(geoView(key), { class: 'storm-svg' }, '#1a3d2e', '#1a3d2e', 'storm-land');
 function stormSpawn(st) {
   if (st.layer.childElementCount >= STORM.maxPackets) return;
-  const R = st.wrap.getBoundingClientRect(), sx = R.width / st.g.W, sy = R.height / st.g.H;
+  // position de la carte dans son cadre : les paquets visent les vrais points des campus
+  const R = st.wrap.getBoundingClientRect(), V = st.wrap.querySelector('svg').getBoundingClientRect();
+  const sx = V.width / st.g.W, sy = V.height / st.g.H, ox = V.left - R.left, oy = V.top - R.top;
   const tgt = st.targets[Math.floor(Math.random() * st.targets.length)], [tx, ty] = st.g.f(tgt.lon, tgt.lat);
   const side = Math.floor(Math.random() * 4), x0 = side === 0 ? -20 : side === 1 ? R.width + 20 : Math.random() * R.width, y0 = side === 2 ? -20 : side === 3 ? R.height + 20 : Math.random() * R.height;
   const kind = Math.random() < (performance.now() - st.t0 > 90000 ? 0.35 : 0.1) ? 'big' : '';
@@ -416,7 +418,7 @@ function stormSpawn(st) {
   const dur = STORM.flySec[0] + Math.random() * (STORM.flySec[1] - STORM.flySec[0]);
   p.style.left = x0 + 'px'; p.style.top = y0 + 'px';
   st.layer.append(p);
-  requestAnimationFrame(() => { p.style.transition = `transform ${dur}s linear`; p.style.transform = `translate(${tx * sx - x0}px, ${ty * sy - y0}px)`; });
+  requestAnimationFrame(() => { p.style.transition = `transform ${dur}s linear`; p.style.transform = `translate(${ox + tx * sx - x0}px, ${oy + ty * sy - y0}px)`; });
   const zap = Math.random() < st.auto;
   const kill = (how) => {
     if (!p.isConnected) return; const r = p.getBoundingClientRect(); p.remove();
