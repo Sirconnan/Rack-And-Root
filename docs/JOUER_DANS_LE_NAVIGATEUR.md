@@ -42,7 +42,7 @@ Pour une sauvegarde fiable sans y penser : **l'APK** est la meilleure option.
 | Problème | Solution |
 |---|---|
 | Le fichier s'affiche en texte brut | Il a été renommé en `.txt` : renomme-le en `.html`, puis « Ouvrir avec » Chrome. |
-| Page blanche | Mets Chrome à jour. Essaie Firefox. Vérifie que le fichier est complet (environ 80 Ko). |
+| Page blanche | Mets Chrome à jour. Essaie Firefox. Vérifie que le fichier est complet (plus de 100 Ko). |
 | La partie a disparu | Rouvre le fichier exactement comme la première fois. Sinon, importe ton dernier export. |
 | Pas de son | Monte le volume dans Paramètres. Le son démarre au premier tap (règle des navigateurs). |
 | Pas de vibration | Active « Vibrations » dans Paramètres. Certains navigateurs ou modes économie d'énergie les bloquent. |

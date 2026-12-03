@@ -46,6 +46,33 @@
        traduites : ce sont des commandes, identiques dans les deux langues.
  - D13 Hors APK, rappel d'export toutes les heures de jeu, et alerte dès le
        lancement si le stockage local est indisponible.
+ DECISIONS (phase 2)
+ - D14 Followers = audience. Les machines en produisent ; une part se désabonne
+       chaque seconde (churn 0,5 %/s). L'audience tend donc vers
+       production / churn, et rapporte followers × revenu par follower ($/s).
+       Calcul exact (exponentielle) au tick comme hors ligne : pas de dérive.
+ - D15 Seules les machines INSTALLÉES produisent. On peut acheter quand le lieu
+       est plein : la machine va en stock (avertissement sur le bouton).
+ - D16 Les machines d'un lieu sont rangées en continu (comme dans une baie) :
+       l'espace libre est toujours en bas, pas de fragmentation.
+ - D17 Jalons par palier : 5, 10, 25, 50, 100… machines INSTALLÉES d'un même
+       palier = production de ce palier ×2 à chaque jalon (annonce plein écran).
+ - D18 Évolution : 4 améliorations au max + palier accepté par le lieu + place
+       libre. Coût = 60 % du prix de base du palier suivant. Les améliorations
+       repartent à 0. Un nom d'hôte par défaut suit le palier (deb-rpi-03 →
+       deb-mini-03) ; un nom personnalisé est conservé. Pas d'évolution en stock.
+ - D19 Vente : 40 % de tout ce qui a été investi dans la machine (achat,
+       améliorations, évolutions).
+ - D20 Noms d'hôte : minuscules, chiffres et tirets (63 max), convertis en
+       minuscules à l'enregistrement.
+ - D21 Coût d'achat d'un palier = base × 1,15^(machines de ce palier possédées,
+       stock compris).
+ - D23 Rythme (simulation d'un joueur, 1 tap/s) : 1re machine vers 1 min,
+       maison pleine et optimisée vers 45–60 min (≈ 4,5 K$/s passifs). Il faut
+       alors vendre des petites machines pour des PC fixes, puis passer aux lieux
+       de la phase 3. Équilibrage fin prévu en phase 9.
+ - D22 La « saveur Debian » (dist-upgrade) arrive avec la sécurité en phase 4 ;
+       les machines affichent pour l'instant Debian 12 « bookworm ».
 =====================================================================
 -->
 <style>
@@ -191,6 +218,50 @@ input[type=range]{flex:1; height:44px; accent-color:var(--green); background:tra
 .slot:last-child{border-bottom:0}
 .warn{border-color:var(--orange); color:var(--orange); font-size:13px}
 
+/* === UI: place / rack === */
+.pl-stats{display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--dim); margin-top:8px}
+.rack{--u:36px; border:2px solid #1d3d31; border-radius:12px; padding:6px; background:linear-gradient(90deg,#0a1410,#030806 12%,#030806 88%,#0a1410);
+  display:flex; flex-direction:column; gap:3px; position:relative}
+.mach{width:100%; --s:1; height:calc(var(--u) * var(--s) + 3px * (var(--s) - 1)); display:flex; align-items:center; gap:8px; padding:0 10px; border-radius:8px; text-align:left;
+  border:1px solid var(--c); background:linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, #050807), #070d0a 75%); position:relative; overflow:hidden}
+.mach:active{filter:brightness(1.3)}
+.mach .mi{font-size:18px; flex:none}
+.mach b{font-size:13px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mach small{display:block; font-size:11px; color:var(--dim)}
+.mach.s1 small{display:none}
+.mfps{font-size:12px; color:var(--cyan); white-space:nowrap}
+.mpips{display:grid; grid-template-columns:repeat(4,5px); gap:2px; align-items:end; flex:none}
+.mpips i{width:5px; height:3px; background:#ffffff22; border-radius:1px; transition:height .2s}
+.mpips i.on{background:var(--gold)}
+.led{width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); flex:none; animation:led 1.3s steps(2) infinite}
+@keyframes led{50%{opacity:.25}}
+.evo{position:absolute; right:6px; top:3px; font-size:10px; color:#02110a; background:var(--gold); border-radius:6px; padding:0 4px; font-weight:800; animation:blink 1.2s steps(1) infinite}
+.slot-free{height:var(--u); display:flex; align-items:center; gap:10px; padding:0 10px; border:1px dashed #1d4a39; border-radius:8px; color:#4b7c66; font-size:12px; text-align:left}
+.slot-free:active{background:#39ff8812}
+.u{font-size:10px; color:#3c6b55; width:26px; flex:none}
+.pick{display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; margin-bottom:6px; text-align:left; background:var(--panel)}
+.pick[disabled]{opacity:.4}
+.pick .grow small{display:block; color:var(--dim); font-size:11px}
+.mup{display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid #ffffff0d}
+.mup .btn{min-width:92px}
+.lvbar{display:flex; gap:3px; margin-top:4px}
+.lvbar i{flex:1; height:4px; border-radius:2px; background:#ffffff18}
+.lvbar i.on{background:var(--gold)}
+.mhead{display:flex; align-items:center; gap:10px; margin-bottom:6px}
+.mhead .mi{font-size:30px}
+.mhead b{font-size:17px; color:var(--green); word-break:break-all}
+.chip{display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; border:1px solid var(--line); color:var(--dim); margin:2px 4px 2px 0}
+.evobox{border:1px dashed var(--gold); border-radius:10px; padding:10px; margin-top:10px; font-size:13px}
+input.txt{width:100%; min-height:44px; background:#000; color:var(--green); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:16px; -webkit-user-select:text; user-select:text}
+.announce{position:fixed; inset:0; z-index:80; display:grid; place-items:center; background:#000b; animation:fade .2s; padding:20px; text-align:center}
+.an-box{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.an-ic{font-size:70px}
+.an-t{font-size:28px; color:var(--gold); font-weight:800; text-shadow:0 0 18px #ffd447aa; margin-top:6px}
+.an-d{margin-top:8px; font-size:15px}
+@keyframes pop{from{transform:scale(.3); opacity:0}}
+.fiber{stroke-dasharray:4 6; animation:dash 1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-20}}
+
 /* === UI: nav === */
 #nav{flex:none; display:flex; height:calc(var(--nav-h) + var(--sab)); padding:0 var(--sar) var(--sab) var(--sal);
   background:#050807f2; border-top:1px solid var(--line); z-index:5}
@@ -243,10 +314,10 @@ input[type=range]{flex:1; height:44px; accent-color:var(--green); background:tra
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.1.0';
-const SAVE_VERSION = 1;
+const APP_VERSION = '0.2.0';
+const SAVE_VERSION = 2;
 const GAME_ID = 'rack-and-root';
-const PHASE = 1;
+const PHASE = 2;
 
 /* === DATA: time === */
 const TIME = {
@@ -274,17 +345,59 @@ const CLICK = {
   rateWindowS: 5        // fenêtre de la moyenne $/s
 };
 
-/* === DATA: upgrades (clic) === */
-// eff: clickAdd | clickMul | critChance | comboMax | critMult — max:0 = illimité
-const CLICK_UPGRADES = [
+/* === DATA: machines === */
+// size = slots occupés · base = coût de base ($) · fps = followers/s · w = conso (W) · c = couleur UI
+const TIERS = [
+  { id:'rpi',   icon:'🍓', size:1,  base:50,    fps:0.5,   w:5,    c:'#ff4d8a', prefix:'rpi' },
+  { id:'mini',  icon:'📦', size:2,  base:400,   fps:5,     w:25,   c:'#9fb3c8', prefix:'mini' },
+  { id:'pc',    icon:'🖥️', size:3,  base:3000,  fps:40,    w:150,  c:'#22e6ff', prefix:'pc' },
+  { id:'tower', icon:'🗄️', size:4,  base:25000, fps:300,   w:400,  c:'#ffa53d', prefix:'tower' },
+  { id:'r1u',   icon:'🔲', size:6,  base:2e5,   fps:2500,  w:600,  c:'#39ff88', prefix:'r1u' },
+  { id:'r2u',   icon:'🔳', size:10, base:1.5e6, fps:20000, w:1100, c:'#b388ff', prefix:'r2u' },
+  { id:'pve',   icon:'🧊', size:10, base:8e6,   fps:0,     w:1300, c:'#ff7a1a', prefix:'pve' }  // via VM (phase 6)
+];
+const MACHINE = { costGrowth:1.15, sellRatio:0.4, hostDigits:2, hostMax:63 };
+// 4 améliorations par machine : coût = base du palier × costFactor × growth^niveau ; bonus = +x par niveau
+const MACHINE_UPS = [
+  { id:'ram',  icon:'🧠', max:5, costFactor:0.10, growth:1.45, bonus:0.08 },
+  { id:'nvme', icon:'💾', max:5, costFactor:0.12, growth:1.45, bonus:0.08 },
+  { id:'nic',  icon:'🔌', max:5, costFactor:0.15, growth:1.45, bonus:0.10 },
+  { id:'cpu',  icon:'⚙️', max:5, costFactor:0.20, growth:1.45, bonus:0.12 }
+];
+const EVOLVE = { costFactor:0.6 };
+const MILESTONES = { counts:[5,10,25,50,100,150,200,300,400,500], mult:2 };
+
+/* === DATA: places === */
+// slots = capacité · maxTier = index du plus gros palier accepté (cf. TIERS)
+const PLACE_TYPES = {
+  home: { icon:'🏠', slots:10, maxTier:2 }
+};
+
+/* === DATA: economy === */
+const ECONOMY = {
+  arpu: 0.01,     // $ par follower et par seconde
+  churn: 0.005    // part de l'audience qui se désabonne chaque seconde
+};
+
+/* === DATA: upgrades (clic + monétisation) === */
+// eff: clickAdd | clickMul | critChance | comboMax | critMult | arpuMul | churnMul — max:0 = illimité
+const UPGRADES = [
   { id:'kb',      icon:'⌨️', base:15,    growth:1.15, max:0, eff:'clickAdd',   val:1 },
   { id:'alias',   icon:'🐚', base:150,   growth:1,    max:1, eff:'clickMul',   val:2 },
   { id:'tmux',    icon:'🪟', base:800,   growth:3,    max:5, eff:'critChance', val:0.02 },
   { id:'macro',   icon:'🎛️', base:2000,  growth:4,    max:4, eff:'comboMax',   val:25 },
   { id:'nvim',    icon:'📝', base:5000,  growth:1.18, max:0, eff:'clickAdd',   val:12 },
   { id:'awk',     icon:'💥', base:25000, growth:5,    max:3, eff:'critMult',   val:5 },
-  { id:'ed25519', icon:'🔑', base:40000, growth:1,    max:1, eff:'clickMul',   val:3 }
+  { id:'ed25519', icon:'🔑', base:40000, growth:1,    max:1, eff:'clickMul',   val:3 },
+  { id:'ads',        cat:'monet', icon:'📢', base:250,   growth:1,   max:1, eff:'arpuMul',  val:1.5 },
+  { id:'newsletter', cat:'monet', icon:'📰', base:900,   growth:2.5, max:3, eff:'churnMul', val:0.85 },
+  { id:'donate',     cat:'monet', icon:'💝', base:2500,  growth:1,   max:1, eff:'arpuMul',  val:1.5 },
+  { id:'seo',        cat:'monet', icon:'🔎', base:6000,  growth:3,   max:5, eff:'arpuMul',  val:1.2 },
+  { id:'statuspage', cat:'monet', icon:'🟢', base:12000, growth:1,   max:1, eff:'churnMul', val:0.8 },
+  { id:'premium',    cat:'monet', icon:'⭐', base:20000, growth:1,   max:1, eff:'arpuMul',  val:2 },
+  { id:'sponsor',    cat:'monet', icon:'🤝', base:80000, growth:1,   max:1, eff:'arpuMul',  val:2 }
 ];
+for (const u of UPGRADES) u.cat = u.cat || 'click';
 
 /* === DATA: save === */
 const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
@@ -296,7 +409,7 @@ const ADMIN = { seqLen:16, windowMs:60000, bufferMax:16, holdMs:3000, recMin:8, 
   speeds:[1,10,100], cheatMoney:[1e3,1e6,1e9], cheatFollowers:1e3, cheatTI:100 };
 
 /* === DATA: fx === */
-const FX = { floatMax:36, particles:6, critParticles:22, shakeMs:300, vibTap:6, vibCrit:35, vibBuy:15, counterLerp:12 };
+const FX = { announceMs:2600, floatMax:36, particles:6, critParticles:22, shakeMs:300, vibTap:6, vibCrit:35, vibBuy:15, counterLerp:12 };
 
 /* === DATA: audio === */
 // notes : f = fréquence, f2 = glissando, d = durée (s), at = décalage (s), w = forme d'onde, g = gain
@@ -307,7 +420,11 @@ const SFX = {
   error: [{f:180, f2:120, d:.15, w:'sawtooth', g:.06}],
   toast: [{f:880, d:.05, w:'sine', g:.08}],
   root:  [{f:220, d:.08, w:'square', g:.07}, {f:330, d:.08, at:.09, w:'square', g:.07}, {f:440, d:.08, at:.18, w:'square', g:.07}, {f:880, d:.25, at:.27, w:'triangle', g:.1}],
-  blip:  [{f:1000, d:.03, w:'sine', g:.08}]
+  blip:  [{f:1000, d:.03, w:'sine', g:.08}],
+  install: [{f:300, f2:600, d:.08, w:'square', g:.07}, {f:900, d:.08, at:.09, w:'triangle', g:.09}],
+  upgrade: [{f:700, d:.05, w:'triangle', g:.1}, {f:1050, d:.07, at:.05, w:'triangle', g:.1}],
+  evolve:  [{f:330, f2:990, d:.35, w:'sawtooth', g:.05}, {f:1320, d:.2, at:.33, w:'triangle', g:.1}],
+  milestone: [{f:523, d:.1, w:'square', g:.08}, {f:659, d:.1, at:.1, w:'square', g:.08}, {f:784, d:.1, at:.2, w:'square', g:.08}, {f:1047, d:.35, at:.3, w:'triangle', g:.12}]
 };
 
 /* === DATA: terminal flavor === */
@@ -321,13 +438,13 @@ const TABS = [
   {id:'security', icon:'🛡️', key:'tab_sec'}, {id:'ops', icon:'🧰', key:'tab_ops'}, {id:'more', icon:'☰', key:'tab_more'}
 ];
 const MORE_VIEWS = [
-  {id:'place', icon:'🏠', key:'view_place', phase:2}, {id:'vulnwatch', icon:'🐞', key:'view_vuln', phase:4},
+  {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln', phase:4},
   {id:'energy', icon:'⚡', key:'view_energy', phase:3}, {id:'clients', icon:'🤝', key:'view_clients', phase:6},
   {id:'team', icon:'👥', key:'view_team', phase:5}, {id:'achievements', icon:'🏆', key:'view_ach', phase:8},
   {id:'stats', icon:'📊', key:'view_stats'}, {id:'settings', icon:'⚙️', key:'view_settings'}
 ];
 const SOON = { security:{icon:'🛡️', phase:4, key:'teaser_sec'}, ops:{icon:'🧰', phase:5, key:'teaser_ops'},
-  place:{icon:'🏠', phase:2, key:'teaser_place'}, vulnwatch:{icon:'🐞', phase:4, key:'teaser_vuln'},
+vulnwatch:{icon:'🐞', phase:4, key:'teaser_vuln'},
   energy:{icon:'⚡', phase:3, key:'teaser_energy'}, clients:{icon:'🤝', phase:6, key:'teaser_clients'},
   team:{icon:'👥', phase:5, key:'teaser_team'}, achievements:{icon:'🏆', phase:8, key:'teaser_ach'} };
 
@@ -346,13 +463,39 @@ fr: {
   soon_title:'Module en cours de déploiement', soon_phase:'Disponible à la phase {n} du développement.',
   teaser_sec:'Firewalls, supervision, durcissement Debian, journal des attaques et arbre de recherche.',
   teaser_ops:'Sauvegardes 3-2-1, check-ups, incidents et plan de reprise d\'activité.',
-  teaser_place:'La grille de slots de chaque lieu, pour installer et faire évoluer tes machines.',
   teaser_vuln:'Le site de bulletins de sécurité : CVE à corriger avant qu\'elles soient exploitées.',
   teaser_energy:'Électricité, eau, loyer, internet : le détail des factures mensuelles.',
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_team:'Sysadmins, analystes SOC, pentesters… et la sécurité physique.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
-  map_level_0:'Quartier', map_home:'Maison', map_pin_hint:'Tes machines arrivent à la phase 2.',
+  map_level_0:'Quartier', map_home:'Maison',
+  tier_rpi:'Raspberry Pi', tier_mini:'Mini PC', tier_pc:'PC fixe', tier_tower:'Serveur tour', tier_r1u:'Serveur rack 1U',
+  tier_r2u:'Serveur rack 2U', tier_pve:'Nœud Proxmox',
+  mup_ram:'RAM', mup_nvme:'Stockage NVMe', mup_nic:'Carte réseau', mup_cpu:'CPU', place_home:'Maison',
+  fps_v:'+{v} 👥/s', slots_n:'{n} slot(s)', watts:'{v} W', owned:'×{n}',
+  milestone_next:'Jalon : {n}/{m} installés → ×2', milestone_max:'Tous les jalons atteints', milestone_title:'Jalon atteint !',
+  milestone_desc:'{n} × {tier} installés : production du palier ×{m}',
+  buy_to_stock:'Plus de place : ira en stock', toast_installed:'🔌 {host} installé ({place})', toast_stocked:'📦 {host} mis en stock (plus de place)',
+  first_machine:'🎉 Premier serveur en ligne ! Il attire des followers, qui rapportent des $ en continu.',
+  locked_bigger:'🔒 Nécessite un lieu plus grand (phase 3).',
+  place_slots:'{u}/{n} slots occupés', place_maxtier:'Palier max : {t}', place_power:'⚡ {v}', place_prod:'👥 {v}',
+  free_slot:'Slot libre — toucher pour installer', stock_title:'Stock', stock_empty:'Aucune machine en stock.', install:'Installer',
+  install_title:'Installer : {place}', install_stock:'Depuis le stock', install_buy:'Acheter et installer',
+  install_none:'Rien ne rentre dans {n} slot(s) libre(s). Vends, range ou fais évoluer une machine.',
+  m_rename:'Renommer', m_rename_title:'Nouveau nom d\'hôte', m_rename_bad:'Nom invalide : minuscules, chiffres et tirets (63 max).',
+  m_renamed:'✏️ Renommé en {host}', m_upgrades:'Améliorations', m_bonus:'+{v} % / niveau', m_total:'Bonus total : +{v} %',
+  m_evolve:'Évoluer en {t}', m_evolve_need:'Monte les 4 améliorations au max pour évoluer.',
+  m_evolve_place:'Déménage-la dans un lieu plus grand : {place} n\'accepte pas de {t}.',
+  m_evolve_room:'Il manque {n} slot(s) libre(s) ici pour un {t}.', m_evolve_top:'Palier maximal atteint.',
+  m_evolve_install:'Installe-la d\'abord pour la faire évoluer.', m_evolved:'⬆️ {host} est maintenant un {t} !',
+  m_stock:'Ranger en stock', m_sell:'Vendre ({v})', m_sell_q:'Vendre {host} pour {v} ?', m_sold:'💸 {host} vendu',
+  m_stocked:'📦 {host} rangé en stock', m_os:'Debian 12 « bookworm »', m_in_stock:'En stock', m_where:'Lieu : {p}',
+  lvl_of:'niv. {a}/{b}', eff_arpuMul:'$ par follower ×{v}', eff_churnMul:'désabonnements −{v} %',
+  up_ads:'Bannières de pub', up_newsletter:'Newsletter', up_donate:'Bouton de dons', up_seo:'SEO',
+  up_premium:'Offre premium', up_statuspage:'Page de statut publique', up_sponsor:'Sponsors open source',
+  monet_info:'1 follower rapporte {a}/s · audience max : {f}', map_tap_home:'Touche la maison pour gérer tes machines',
+  map_nro:'NRO', machines_n:'{n} machine(s)',
+  test_machines:'Machines : coûts, évolution, vente', test_offline:'Économie hors ligne (formule exacte)',
   tap_hint:'Tape le terminal pour gagner des $', per_click:'{v} / clic', crit_chance:'critique {v} %',
   combo:'COMBO', crit_word:'CRITIQUE', new_month:'📅 Nouveau mois : {m}',
   shop_click:'Clic', shop_machines:'Machines', shop_monet:'Monétisation', shop_places:'Lieux',
@@ -407,13 +550,39 @@ en: {
   soon_title:'Module being deployed', soon_phase:'Available in development phase {n}.',
   teaser_sec:'Firewalls, monitoring, Debian hardening, attack log and research tree.',
   teaser_ops:'3-2-1 backups, health checks, incidents and disaster recovery.',
-  teaser_place:'The slot grid of each site, to install and evolve your machines.',
   teaser_vuln:'The security bulletin site: CVEs to patch before they get exploited.',
   teaser_energy:'Power, water, rent, internet: your monthly bills in detail.',
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_team:'Sysadmins, SOC analysts, pentesters… and physical security.',
   teaser_ach:'About sixty achievements, a few of them secret.',
-  map_level_0:'Neighborhood', map_home:'Home', map_pin_hint:'Your machines arrive in phase 2.',
+  map_level_0:'Neighborhood', map_home:'Home',
+  tier_rpi:'Raspberry Pi', tier_mini:'Mini PC', tier_pc:'Desktop PC', tier_tower:'Tower server', tier_r1u:'1U rack server',
+  tier_r2u:'2U rack server', tier_pve:'Proxmox node',
+  mup_ram:'RAM', mup_nvme:'NVMe storage', mup_nic:'Network card', mup_cpu:'CPU', place_home:'Home',
+  fps_v:'+{v} 👥/s', slots_n:'{n} slot(s)', watts:'{v} W', owned:'×{n}',
+  milestone_next:'Milestone: {n}/{m} installed → ×2', milestone_max:'All milestones reached', milestone_title:'Milestone reached!',
+  milestone_desc:'{n} × {tier} installed: tier output ×{m}',
+  buy_to_stock:'No room: goes to storage', toast_installed:'🔌 {host} installed ({place})', toast_stocked:'📦 {host} stored (no room left)',
+  first_machine:'🎉 First server online! It attracts followers, who bring in $ continuously.',
+  locked_bigger:'🔒 Needs a bigger site (phase 3).',
+  place_slots:'{u}/{n} slots used', place_maxtier:'Max tier: {t}', place_power:'⚡ {v}', place_prod:'👥 {v}',
+  free_slot:'Free slot — tap to install', stock_title:'Storage', stock_empty:'No machine in storage.', install:'Install',
+  install_title:'Install: {place}', install_stock:'From storage', install_buy:'Buy and install',
+  install_none:'Nothing fits in {n} free slot(s). Sell, store or evolve a machine.',
+  m_rename:'Rename', m_rename_title:'New hostname', m_rename_bad:'Invalid name: lowercase letters, digits and hyphens (63 max).',
+  m_renamed:'✏️ Renamed to {host}', m_upgrades:'Upgrades', m_bonus:'+{v}% / level', m_total:'Total bonus: +{v}%',
+  m_evolve:'Evolve into {t}', m_evolve_need:'Max out all 4 upgrades to evolve.',
+  m_evolve_place:'Move it to a bigger site: {place} does not accept a {t}.',
+  m_evolve_room:'{n} more free slot(s) needed here for a {t}.', m_evolve_top:'Top tier reached.',
+  m_evolve_install:'Install it first to evolve it.', m_evolved:'⬆️ {host} is now a {t}!',
+  m_stock:'Move to storage', m_sell:'Sell ({v})', m_sell_q:'Sell {host} for {v}?', m_sold:'💸 {host} sold',
+  m_stocked:'📦 {host} moved to storage', m_os:'Debian 12 "bookworm"', m_in_stock:'In storage', m_where:'Site: {p}',
+  lvl_of:'lv. {a}/{b}', eff_arpuMul:'$ per follower ×{v}', eff_churnMul:'churn −{v}%',
+  up_ads:'Ad banners', up_newsletter:'Newsletter', up_donate:'Donate button', up_seo:'SEO',
+  up_premium:'Premium plan', up_statuspage:'Public status page', up_sponsor:'Open source sponsors',
+  monet_info:'1 follower earns {a}/s · max audience: {f}', map_tap_home:'Tap the house to manage your machines',
+  map_nro:'Fiber node', machines_n:'{n} machine(s)',
+  test_machines:'Machines: costs, evolution, selling', test_offline:'Offline economy (exact formula)',
   tap_hint:'Tap the terminal to earn $', per_click:'{v} / tap', crit_chance:'crit {v}%',
   combo:'COMBO', crit_word:'CRITICAL', new_month:'📅 New month: {m}',
   shop_click:'Tapping', shop_machines:'Machines', shop_monet:'Monetization', shop_places:'Sites',
@@ -497,7 +666,8 @@ function fmt(n, notation) {
   if (!isFinite(n)) return '∞';
   const neg = n < 0; n = Math.abs(n);
   let out;
-  if (n < 1000) out = n < 10 && n % 1 ? n.toFixed(1).replace(/\.0$/, '') : String(Math.floor(n));
+  if (n > 0 && n < 1) out = String(parseFloat(n.toPrecision(2)));
+  else if (n < 1000) out = n < 10 && n % 1 ? n.toFixed(1).replace(/\.0$/, '') : String(Math.floor(n));
   else if (notation === 'sci') out = n.toExponential(2).replace('e+', 'e');
   else {
     const g = Math.floor(Math.log10(n) / 3);
@@ -539,6 +709,8 @@ function defaultState() {
     totalMoney: 0, clicks: 0, crits: 0, bestCombo: 0,
     gameTime: 0, playTime: 0, monthIndex: 0,
     upgrades: {},
+    machines: [], nextId: 1, places: [{ id: 'home', type: 'home' }], milestones: {},
+    stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
     flags: { welcomed: false },
@@ -549,32 +721,161 @@ let S = defaultState();
 // État volatile (non sauvegardé)
 const G = { speed: 1, combo: 0, lastClickAt: 0, hist: new Float64Array(CLICK.rateWindowS * 1000 / TIME.tickMs), histIdx: 0,
   disp: { money: 0, followers: 0 }, autosaveIn: SAVE.autosaveSec, running: false, timer: null, lastTick: 0,
-  view: 'map', live: null, lastLive: 0, cmdIdx: 0, tokens: [], rec: null, recBuf: null };
+  view: 'map', live: null, lastLive: 0, cmdIdx: 0, tokens: [], rec: null, recBuf: null,
+  prod: { fps: 0, cnt: [], mul: [] }, silent: false, placeBack: 'more' };
 
 /* === CORE: economy === */
 const lvl = id => S.upgrades[id] || 0;
 function upCost(u, n) { return Math.ceil(u.base * Math.pow(u.growth, n)); }
-function effSum(eff) { let s = 0; for (const u of CLICK_UPGRADES) if (u.eff === eff) s += u.val * lvl(u.id); return s; }
-function effMul(eff) { let m = 1; for (const u of CLICK_UPGRADES) if (u.eff === eff) m *= Math.pow(u.val, lvl(u.id)); return m; }
+function effSum(eff) { let s = 0; for (const u of UPGRADES) if (u.eff === eff) s += u.val * lvl(u.id); return s; }
+function effMul(eff) { let m = 1; for (const u of UPGRADES) if (u.eff === eff) m *= Math.pow(u.val, lvl(u.id)); return m; }
 function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul'); }
 function critChance() { return clamp(CLICK.critChance + effSum('critChance'), 0, 1); }
 function critMult() { return CLICK.critMult + effSum('critMult'); }
 function comboMaxSteps() { return CLICK.comboMax + effSum('comboMax'); }
 function comboMult() { return 1 + Math.floor(G.combo) * CLICK.comboStep; }
-function incomePerSec() { return 0; /* phase 2 : followers → $ */ }
-function followersPerSec() { return 0; /* phase 2 : machines */ }
+function arpu() { return ECONOMY.arpu * effMul('arpuMul'); }
+function churnRate() { return ECONOMY.churn * effMul('churnMul'); }
+function incomePerSec() { return S.followers * arpu(); }
+function followersPerSec() { return G.prod.fps; }
+function audienceMax() { return followersPerSec() / churnRate(); }
+// Audience : dF/dt = P − c·F  →  F(t) = Feq + (F0 − Feq)·e^(−ct) ; argent = a·∫F dt (formule exacte)
+function flowStep(F0, P, c, a, dt) {
+  const Feq = P / c, e = Math.exp(-c * dt);
+  return { F: Feq + (F0 - Feq) * e, money: a * (Feq * dt + (F0 - Feq) * (1 - e) / c) };
+}
+function advance(dt, offline) {
+  const r = flowStep(S.followers, followersPerSec(), churnRate(), arpu(), dt);
+  S.followers = Math.max(0, r.F);
+  if (r.money > 0) { if (offline) { S.money += r.money; S.totalMoney += r.money; } else earn(r.money); }
+}
 function offlineCapSec() { return TIME.offlineCapH * 3600; }
 function earn(v) { S.money += v; S.totalMoney += v; G.hist[G.histIdx] += v; }
 function moneyRate() { let s = 0; for (const v of G.hist) s += v; return s / CLICK.rateWindowS; }
 function canBuy(u) { return !(u.max && lvl(u.id) >= u.max) && S.money >= upCost(u, lvl(u.id)); }
 function buyUpgrade(id) {
-  const u = CLICK_UPGRADES.find(x => x.id === id);
+  const u = UPGRADES.find(x => x.id === id);
   if (!u || !canBuy(u)) { sfx('error'); return false; }
   S.money -= upCost(u, lvl(u.id));
   S.upgrades[id] = lvl(id) + 1;
   sfx('buy'); vib(FX.vibBuy);
   toast(t('toast_bought', { name: t('up_' + id) }));
+  S.stats.upgradesBought++;
   Save.soon();
+  return true;
+}
+
+/* === CORE: machines === */
+const tierName = i => t('tier_' + TIERS[i].id);
+const placeById = id => S.places.find(p => p.id === id);
+const placeName = p => t('place_' + p.type);
+const placeType = p => PLACE_TYPES[p.type];
+const machinesIn = pid => S.machines.filter(m => m.place === pid);
+const placeUsed = pid => machinesIn(pid).reduce((a, m) => a + TIERS[m.tier].size, 0);
+const placeFree = p => placeType(p).slots - placeUsed(p.id);
+const fitsIn = (p, tier) => tier <= placeType(p).maxTier && placeFree(p) >= TIERS[tier].size;
+const maxTierAvailable = () => Math.max(...S.places.map(p => placeType(p).maxTier));
+const ownedOfTier = i => S.machines.reduce((a, m) => a + (m.tier === i), 0);
+const tierCost = i => Math.ceil(TIERS[i].base * Math.pow(MACHINE.costGrowth, ownedOfTier(i)));
+const mupLvl = (m, id) => (m.ups && m.ups[id]) || 0;
+const mupCost = (m, u) => Math.ceil(TIERS[m.tier].base * u.costFactor * Math.pow(u.growth, mupLvl(m, u.id)));
+const machineBonus = m => MACHINE_UPS.reduce((a, u) => a + mupLvl(m, u.id) * u.bonus, 0);
+const allMaxed = m => MACHINE_UPS.every(u => mupLvl(m, u.id) >= u.max);
+const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
+const machineW = m => TIERS[m.tier].w;
+function globalFpsMul() { return 1; /* phases suivantes : succès, recherche… */ }
+function machineFps(m) {
+  if (!m.place) return 0;
+  return TIERS[m.tier].fps * (1 + machineBonus(m)) * (G.prod.mul[m.tier] || 1) * globalFpsMul();
+}
+function computeProd() {
+  const cnt = TIERS.map(() => 0);
+  for (const m of S.machines) if (m.place) cnt[m.tier]++;
+  const mul = cnt.map(n => Math.pow(MILESTONES.mult, MILESTONES.counts.filter(c => n >= c).length));
+  G.prod = { cnt, mul, fps: 0 };
+  let fps = 0; for (const m of S.machines) fps += machineFps(m);
+  G.prod.fps = fps;
+}
+function hostDefault(tier, n) { return 'deb-' + TIERS[tier].prefix + '-' + String(n).padStart(MACHINE.hostDigits, '0'); }
+function machinesChanged() { computeProd(); checkMilestones(); Save.soon(); }
+function checkMilestones() {
+  G.prod.cnt.forEach((n, i) => {
+    const lv = MILESTONES.counts.filter(c => n >= c).length;
+    if (lv > (S.milestones[i] || 0)) {
+      S.milestones[i] = lv;
+      announce('🎉', t('milestone_title'), t('milestone_desc', { n: MILESTONES.counts[lv - 1], tier: tierName(i), m: fmt(Math.pow(MILESTONES.mult, lv)) }));
+    }
+  });
+}
+function installMachine(m, pid) {
+  const p = placeById(pid);
+  if (!p || !fitsIn(p, m.tier)) return false;
+  S.machines.splice(S.machines.indexOf(m), 1); S.machines.push(m); // l'installation la plus récente va en bas de la baie
+  m.place = pid;
+  return true;
+}
+function buyMachine(tier, pid) {
+  if (tier > maxTierAvailable()) return null;
+  const cost = tierCost(tier);
+  if (S.money < cost) { sfx('error'); return null; }
+  S.money -= cost;
+  const n = S.nextId++;
+  const m = { id: n, tier, host: hostDefault(tier, n), place: null, ups: {}, spent: cost };
+  S.machines.push(m); S.stats.bought++;
+  const target = pid ? placeById(pid) : S.places.find(p => fitsIn(p, tier));
+  const ok = target && installMachine(m, target.id);
+  sfx('install'); vib(FX.vibBuy);
+  if (!G.silent) toast(ok ? t('toast_installed', { host: m.host, place: placeName(target) }) : t('toast_stocked', { host: m.host }));
+  if (S.stats.bought === 1 && !G.silent) setTimeout(() => toast(t('first_machine')), 900);
+  machinesChanged();
+  return m;
+}
+function buyMachineUp(m, uid) {
+  const u = MACHINE_UPS.find(x => x.id === uid);
+  if (!u || mupLvl(m, uid) >= u.max) return false;
+  const c = mupCost(m, u);
+  if (S.money < c) { sfx('error'); return false; }
+  S.money -= c; m.spent = (m.spent || 0) + c;
+  m.ups[uid] = mupLvl(m, uid) + 1; S.stats.upgradesBought++;
+  sfx('upgrade'); vib(FX.vibTap);
+  machinesChanged();
+  return true;
+}
+function evolveCheck(m) {
+  const next = m.tier + 1;
+  if (next >= TIERS.length || next > TIERS.length - 2) return { ok: false, msg: t('m_evolve_top') }; // Proxmox : par achat (phase 6)
+  if (!allMaxed(m)) return { ok: false, msg: t('m_evolve_need') };
+  if (!m.place) return { ok: false, msg: t('m_evolve_install') };
+  const p = placeById(m.place);
+  if (next > placeType(p).maxTier) return { ok: false, msg: t('m_evolve_place', { place: placeName(p), t: tierName(next) }) };
+  const extra = TIERS[next].size - TIERS[m.tier].size;
+  if (placeFree(p) < extra) return { ok: false, msg: t('m_evolve_room', { n: extra - placeFree(p), t: tierName(next) }) };
+  return { ok: true, next, cost: Math.ceil(TIERS[next].base * EVOLVE.costFactor) };
+}
+function evolveMachine(m) {
+  const ch = evolveCheck(m);
+  if (!ch.ok || S.money < ch.cost) { sfx('error'); return false; }
+  S.money -= ch.cost; m.spent = (m.spent || 0) + ch.cost;
+  if (m.host === hostDefault(m.tier, m.id)) m.host = hostDefault(ch.next, m.id);
+  m.tier = ch.next; m.ups = {}; S.stats.evolved++;
+  sfx('evolve'); vib(FX.vibCrit);
+  if (!G.silent) { toast(t('m_evolved', { host: m.host, t: tierName(m.tier) })); particles(innerWidth / 2, innerHeight / 2, FX.critParticles, ['#ffd447', '#22e6ff', '#39ff88']); }
+  machinesChanged();
+  return true;
+}
+function sellMachine(m) {
+  const v = sellValue(m);
+  S.machines.splice(S.machines.indexOf(m), 1);
+  earn(v); S.stats.sold++;
+  sfx('buy');
+  machinesChanged();
+  return v;
+}
+function stockMachine(m) { m.place = null; machinesChanged(); }
+function renameMachine(m, name) {
+  const v = String(name || '').trim().toLowerCase();
+  if (!new RegExp('^[a-z0-9]([a-z0-9-]{0,' + (MACHINE.hostMax - 2) + '}[a-z0-9])?$').test(v)) return false;
+  m.host = v; Save.soon();
   return true;
 }
 
@@ -662,7 +963,8 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
-  0: d => { d.settings = d.settings || {}; return d; }
+  0: d => { d.settings = d.settings || {}; return d; },
+  1: d => { d.machines = d.machines || []; d.places = d.places || [{ id: 'home', type: 'home' }]; d.nextId = d.nextId || 1; return d; }
 };
 const Save = (() => {
   const store = (() => {
@@ -837,8 +1139,7 @@ function tick(dtReal) {
   G.histIdx = (G.histIdx + 1) % G.hist.length; G.hist[G.histIdx] = 0;
   S.playTime += dtReal;
   S.gameTime += dt;
-  const inc = incomePerSec() * dt; if (inc) earn(inc);
-  const fol = followersPerSec() * dt; if (fol) S.followers += fol;
+  advance(dt);
   checkMonth();
   if (performance.now() - G.lastClickAt > CLICK.comboGraceMs && G.combo > 0) G.combo = Math.max(0, G.combo - CLICK.comboDropPerSec * dtReal);
   G.autosaveIn -= dtReal;
@@ -857,9 +1158,7 @@ function applyOffline(sec) {
   const s = Math.min(sec, offlineCapSec());
   const m0 = S.money, f0 = S.followers;
   S.gameTime += s;
-  const inc = incomePerSec() * s, fol = followersPerSec() * s;
-  if (inc) { S.money += inc; S.totalMoney += inc; }
-  if (fol) S.followers += fol;
+  advance(s, true);
   checkMonth();
   if (sec >= TIME.offlineMinSec && (S.money > m0 || S.followers > f0)) {
     Modal.open({ title: t('offline_title'), body: [h('p', null, t('offline_desc', { t: fmtDur(s) })),
@@ -889,6 +1188,7 @@ window.addEventListener('pagehide', () => Save.now());
    === UI: helpers (toast, modal, fx) ===
    ===================================================================== */
 function toast(msg) {
+  if (G.silent) return;
   const box = $('#toasts'); if (!box) return;
   while (box.childElementCount > 2) box.firstChild.remove();
   const e = h('div', { class: 'toast' }, msg); box.append(e);
@@ -900,7 +1200,7 @@ const Modal = (() => {
     const root = $('#modals');
     const m = h('div', { class: 'modal ' + (cls || '') });
     if (title) m.append(h('h3', null, title));
-    m.append(...[].concat(body || []));
+    m.append(...[].concat(body || []).flat(Infinity));
     if (buttons && buttons.length) m.append(h('div', { class: 'btns' }, buttons.map(b => h('button', { class: 'btn ' + (b.cls || ''),
       onclick: () => { if (!b.keep) close(rec); b.onClick && b.onClick(); } }, b.label))));
     const bg = h('div', { class: 'modal-bg' }, m);
@@ -911,7 +1211,7 @@ const Modal = (() => {
   function close(rec) { const i = stack.indexOf(rec); if (i < 0) return; stack.splice(i, 1); rec.bg.remove(); }
   function closeTop() { const r = stack[stack.length - 1]; if (!r) return false; if (r.locked) return true; close(r); return true; }
   function closeAll() { while (stack.length) close(stack[stack.length - 1]); }
-  return { open, close, closeTop, closeAll, count: () => stack.length };
+  return { open, close, closeTop, closeAll, count: () => stack.length, top: () => stack[stack.length - 1] };
 })();
 function confirmBox(msg, yes, danger) {
   Modal.open({ body: h('p', null, msg), buttons: [{ label: t('confirm'), cls: danger ? 'red' : '', onClick: yes }, { label: t('cancel'), cls: 'cy' }] });
@@ -928,6 +1228,14 @@ function particles(x, y, n, colors) {
     const p = h('i', { class: 'pt', style: `left:${x}px;top:${y}px;background:${colors[i % colors.length]};--tx:${Math.cos(a) * d | 0}px;--ty:${Math.sin(a) * d | 0}px` });
     p.addEventListener('animationend', () => p.remove()); fx.append(p);
   }
+}
+function announce(icon, title, desc) {
+  if (G.silent) return;
+  const el = h('div', { class: 'announce', onclick: () => el.remove() }, h('div', { class: 'an-box' }, h('div', { class: 'an-ic' }, icon), h('div', { class: 'an-t' }, title), h('div', { class: 'an-d' }, desc)));
+  document.body.append(el);
+  particles(innerWidth / 2, innerHeight / 2, FX.critParticles * 2, ['#ffd447', '#ff3df0', '#22e6ff', '#39ff88']);
+  sfx('milestone'); vib(FX.vibCrit);
+  setTimeout(() => el.remove(), FX.announceMs);
 }
 function shake() { const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); setTimeout(() => a.classList.remove('shake'), FX.shakeMs); }
 function exportReminder() {
@@ -960,7 +1268,7 @@ function updateHud(dt) {
     G.disp[key] = d;
   }
   setText($('#h-money'), money(G.disp.money));
-  setText($('#h-mrate'), '+' + t('per_sec', { v: fmt(moneyRate() + incomePerSec()) }));
+  setText($('#h-mrate'), '+' + t('per_sec', { v: fmt(moneyRate()) }));
   setText($('#h-fol'), fmt(G.disp.followers));
   setText($('#h-frate'), '+' + t('per_sec', { v: fmt(followersPerSec()) }));
   setText($('#h-date'), '📅 ' + gameDate(S.gameTime));
@@ -981,7 +1289,7 @@ function showView(id) {
   const v = $('#view'); v.replaceChildren(VIEWS[id] ? VIEWS[id]() : VIEWS.map()); v.scrollTop = 0;
   renderNav();
 }
-function renderAll() { document.documentElement.lang = lang(); renderHud(); showView(G.view); }
+function renderAll() { computeProd(); document.documentElement.lang = lang(); renderHud(); showView(G.view); }
 
 /* =====================================================================
    === UI: map / tap ===
@@ -989,21 +1297,50 @@ function renderAll() { document.documentElement.lang = lang(); renderHud(); show
 function mapSvg() {
   const NS = 'http://www.w3.org/2000/svg';
   const s = (tag, a, ...k) => { const e = document.createElementNS(NS, tag); for (const n in a) e.setAttribute(n, a[n]); e.append(...k); return e; };
-  const svg = s('svg', { viewBox: '0 0 360 170', role: 'img' });
-  const g = s('g', {});
-  for (let x = 0; x <= 360; x += 60) g.append(s('rect', { x: x - 5, y: 0, width: 10, height: 170, fill: '#0b1f17' }));
-  for (let y = 25; y <= 170; y += 60) g.append(s('rect', { x: 0, y: y - 5, width: 360, height: 10, fill: '#0b1f17' }));
-  for (let x = 0; x < 360; x += 60) for (let y = -35; y < 170; y += 60) {
-    const seed = (x * 7 + y * 13) % 5;
-    for (let i = 0; i < 2 + seed % 2; i++) g.append(s('rect', { x: x + 10 + i * 15, y: y + 40 + (i % 2) * 8, width: 11, height: 9 + seed, rx: 1.5, fill: '#10291f', stroke: '#17402f', 'stroke-width': .6 }));
+  const svg = s('svg', { viewBox: '0 0 360 190', role: 'img', 'aria-label': t('map_level_0') });
+  svg.append(s('rect', { width: 360, height: 190, fill: '#04100b' }));
+  // rues
+  const road = { fill: '#0c2219' };
+  [60, 140].forEach(y => svg.append(s('rect', Object.assign({ x: 0, y: y - 6, width: 360, height: 12 }, road))));
+  [90, 230, 320].forEach(x => svg.append(s('rect', Object.assign({ x: x - 6, y: 0, width: 12, height: 190 }, road))));
+  // pâtés de maisons (pseudo-aléatoire déterministe)
+  const blocks = [[0, 84, 0, 54], [96, 224, 0, 54], [236, 314, 0, 54], [326, 360, 0, 54], [0, 84, 66, 134], [96, 224, 66, 134],
+    [326, 360, 66, 134], [0, 84, 146, 190], [96, 224, 146, 190], [236, 314, 146, 190], [326, 360, 146, 190]];
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const homeX = 160, homeY = 100;
+  for (const [x0, x1, y0, y1] of blocks) for (let x = x0 + 5; x + 12 < x1; x += 18) for (let y = y0 + 6; y + 12 < y1; y += 20) {
+    if (Math.abs(x - homeX) < 26 && Math.abs(y - homeY) < 26) continue;
+    if (rnd() < .3) continue;
+    const w = 9 + rnd() * 5, hh = 8 + rnd() * 4;
+    svg.append(s('rect', { x, y: y + 4, width: w, height: hh, rx: 1.2, fill: '#0f251c', stroke: '#17402f', 'stroke-width': .6 }));
+    svg.append(s('path', { d: `M${x - 1} ${y + 4.5}L${x + w / 2} ${y}L${x + w + 1} ${y + 4.5}Z`, fill: '#123326' }));
+    if (rnd() < .25) svg.append(s('rect', { x: x + w / 2 - 1, y: y + 7, width: 2, height: 2, fill: '#ffd44766' }));
   }
-  svg.append(g);
-  const pin = s('g', { class: 'pin', transform: 'translate(180 88)' },
-    s('circle', { class: 'pulse', r: 14, fill: 'none', stroke: '#39ff88', 'stroke-width': 2 }),
-    s('circle', { r: 13, fill: '#0b1612', stroke: '#39ff88', 'stroke-width': 2 }),
-    s('text', { 'text-anchor': 'middle', y: 5, 'font-size': 14 }, '🏠'),
-    s('text', { 'text-anchor': 'middle', y: 30, 'font-size': 10, fill: '#c9ffe1', 'font-family': 'monospace' }, t('map_home')));
-  pin.addEventListener('click', () => { sfx('blip'); toast(t('map_pin_hint')); });
+  // parc
+  svg.append(s('rect', { x: 238, y: 68, width: 76, height: 64, rx: 6, fill: '#062014' }));
+  for (let i = 0; i < 9; i++) svg.append(s('circle', { cx: 248 + (i % 3) * 26 + rnd() * 6, cy: 80 + Math.floor(i / 3) * 18 + rnd() * 4, r: 5 + rnd() * 2, fill: '#0d3a22' }));
+  // NRO + fibre
+  const fiberD = `M${homeX} ${homeY}L${homeX} 140L230 140L230 60L320 60L320 22`;
+  svg.append(s('path', { d: fiberD, fill: 'none', stroke: '#22e6ff33', 'stroke-width': 3 }));
+  svg.append(s('path', { d: fiberD, fill: 'none', stroke: '#22e6ff', 'stroke-width': 1.2, class: 'fiber' }));
+  svg.append(s('rect', { x: 310, y: 8, width: 20, height: 14, rx: 2, fill: '#0b1612', stroke: '#22e6ff' }));
+  svg.append(s('text', { x: 300, y: 32, 'font-size': 8, fill: '#6f9e86', 'font-family': 'monospace', 'text-anchor': 'end' }, t('map_nro')));
+  // paquets de données : plus de production = plus de paquets
+  const fps = followersPerSec(), np = fps > 0 ? clamp(1 + Math.floor(Math.log10(fps + 1) * 2), 1, 8) : 0;
+  for (let i = 0; i < np; i++) {
+    const c = s('circle', { r: 2.2, fill: '#39ff88' });
+    c.append(s('animateMotion', { path: fiberD, dur: '2.4s', begin: (i * 2.4 / np).toFixed(2) + 's', repeatCount: 'indefinite' }));
+    svg.append(c);
+  }
+  // la maison (pin)
+  const p = S.places[0], n = machinesIn(p.id).length;
+  const pin = s('g', { class: 'pin', transform: `translate(${homeX} ${homeY})` },
+    s('circle', { class: 'pulse', r: 15, fill: 'none', stroke: '#39ff88', 'stroke-width': 2 }),
+    s('circle', { r: 15, fill: '#0b1612', stroke: '#39ff88', 'stroke-width': 2 }),
+    s('text', { 'text-anchor': 'middle', y: 5, 'font-size': 15 }, '🏠'),
+    s('text', { 'text-anchor': 'middle', y: 31, 'font-size': 10, fill: '#c9ffe1', 'font-family': 'monospace' }, placeName(p)));
+  if (n) pin.append(s('circle', { cx: 12, cy: -12, r: 8, fill: '#39ff88' }), s('text', { x: 12, y: -9, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#02110a', 'font-family': 'monospace' }, String(n)));
+  pin.addEventListener('click', () => { sfx('blip'); G.placeBack = 'map'; showView('place'); });
   svg.append(pin);
   return svg;
 }
@@ -1047,7 +1384,7 @@ VIEWS.map = () => {
     h('div', { class: 'map-wrap' }, mapSvg(), h('div', { class: 'map-label' }, '◉ ' + t('map_level_0'))),
     h('div', { class: 'tap-zone' }, tap,
       h('div', { class: 'combo' }, h('div', { class: 'combo-txt' }, h('span', null, t('combo')), comboTxt), h('div', { class: 'bar' }, comboBar)),
-      h('div', { class: 'tap-info dim' }, t('tap_hint'))));
+      h('div', { class: 'tap-info dim' }, S.machines.length ? t('map_tap_home') : t('tap_hint'))));
   G.live = () => {
     setText($('#tap-val'), t('per_click', { v: money(clickValue() * comboMult()) }));
     setText($('#tap-crit'), t('crit_chance', { v: Math.round(critChance() * 100) }));
@@ -1060,32 +1397,189 @@ VIEWS.map = () => {
 /* =====================================================================
    === UI: shop ===
    ===================================================================== */
-function effText(u) { return t('eff_' + u.eff, { v: u.eff === 'critChance' ? Math.round(u.val * 100) : fmt(u.val) }); }
+function effText(u) {
+  const v = u.eff === 'critChance' ? Math.round(u.val * 100) : u.eff === 'churnMul' ? Math.round((1 - u.val) * 100) : fmt(u.val);
+  return t('eff_' + u.eff, { v });
+}
+function upgradeCards(cat, rows) {
+  return UPGRADES.filter(u => u.cat === cat).map(u => {
+    const btn = h('button', { class: 'btn sm', onclick: () => buyUpgrade(u.id) });
+    const bar = h('i'), miss = h('div', { class: 'up-desc' }), lv = h('span', { class: 'lvl' });
+    rows.push(() => {
+      const L = lvl(u.id), maxed = u.max && L >= u.max, c = upCost(u, L);
+      setText(lv, u.max === 1 ? '' : t('level', { v: L }));
+      setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || S.money < c;
+      bar.style.width = (maxed ? 100 : clamp(S.money / c * 100, 0, 100)) + '%';
+      setText(miss, maxed || S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+    });
+    return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, u.icon),
+      h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('up_' + u.id), lv), h('div', { class: 'up-desc' }, effText(u)), miss), btn),
+      h('div', { class: 'bar' }, bar));
+  });
+}
+function machineCards(rows) {
+  const maxT = maxTierAvailable(), out = [];
+  TIERS.forEach((tr, i) => {
+    if (i > maxT + 1) return;
+    if (i === maxT + 1) { out.push(h('div', { class: 'card soon dim' }, h('div', null, tr.icon + ' ' + tierName(i)), h('div', null, t('locked_bigger')))); return; }
+    const btn = h('button', { class: 'btn sm', onclick: () => buyMachine(i) });
+    const bar = h('i'), miss = h('div', { class: 'up-desc' }), own = h('span', { class: 'lvl' }), ms = h('div', { class: 'up-desc' }), where = h('div', { class: 'up-desc gold' });
+    rows.push(() => {
+      const c = tierCost(i), n = G.prod.cnt[i] || 0, next = MILESTONES.counts.find(x => x > n);
+      setText(own, t('owned', { n: ownedOfTier(i) }));
+      setText(btn, money(c)); btn.disabled = S.money < c;
+      bar.style.width = clamp(S.money / c * 100, 0, 100) + '%';
+      setText(miss, S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
+      setText(ms, next ? t('milestone_next', { n, m: next }) : t('milestone_max'));
+      setText(where, S.places.some(p => fitsIn(p, i)) ? '' : t('buy_to_stock'));
+    });
+    out.push(h('div', { class: 'card', style: `border-left:3px solid ${tr.c}` }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, tr.icon),
+      h('div', { class: 'grow' }, h('div', { class: 'up-name' }, tierName(i), own),
+        h('div', { class: 'up-desc' }, [t('fps_v', { v: fmt(tr.fps) }), t('slots_n', { n: tr.size }), t('watts', { v: tr.w })].map(x => x.replace(/ /g, '\u00a0')).join(' · ')), ms, miss, where), btn),
+      h('div', { class: 'bar' }, bar)));
+  });
+  return out;
+}
 VIEWS.shop = () => {
   const rows = [];
-  const list = CLICK_UPGRADES.map(u => {
-    const btn = h('button', { class: 'btn sm', onclick: () => { if (buyUpgrade(u.id)) showView('shop'); } });
-    const bar = h('i'), miss = h('div', { class: 'up-desc' }), lv = h('span', { class: 'lvl' });
-    rows.push({ u, btn, bar, miss, lv });
-    return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, u.icon),
-      h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('up_' + u.id), lv), h('div', { class: 'up-desc' }, effText(u)), miss),
-      btn), h('div', { class: 'bar' }, bar));
-  });
+  const info = h('div', { class: 'up-desc', style: 'margin:0 2px 8px' });
   const soon = (key, phase) => h('div', { class: 'card soon dim' }, h('div', null, '🔒 ' + t(key)), h('div', null, t('soon_phase', { n: phase })));
-  G.live = () => {
-    for (const r of rows) {
-      const L = lvl(r.u.id), maxed = r.u.max && L >= r.u.max, c = upCost(r.u, L);
-      setText(r.lv, r.u.max === 1 ? '' : t('level', { v: L }));
-      setText(r.btn, maxed ? t('maxed') : money(c)); r.btn.disabled = maxed || S.money < c;
-      r.bar.style.width = (maxed ? 100 : clamp(S.money / c * 100, 0, 100)) + '%';
-      setText(r.miss, maxed || S.money >= c ? '' : t('missing', { v: money(c - S.money) }));
-    }
-  };
-  return h('div', null, h('div', { class: 'h2' }, '⌨️ ' + t('shop_click')), list,
-    h('div', { class: 'h2' }, '🖥️ ' + t('shop_machines')), soon('shop_machines', 2),
-    h('div', { class: 'h2' }, '📈 ' + t('shop_monet')), soon('shop_monet', 2),
+  const el = h('div', null,
+    h('div', { class: 'h2' }, '🖥️ ' + t('shop_machines')), machineCards(rows),
+    h('div', { class: 'h2' }, '📈 ' + t('shop_monet')), info, upgradeCards('monet', rows),
+    h('div', { class: 'h2' }, '⌨️ ' + t('shop_click')), upgradeCards('click', rows),
     h('div', { class: 'h2' }, '🏢 ' + t('shop_places')), soon('shop_places', 3));
+  G.live = () => { rows.forEach(f => f()); setText(info, t('monet_info', { a: money(arpu()), f: fmt(audienceMax()) })); };
+  return el;
 };
+
+/* === UI: place === */
+function machineBlock(m, refs) {
+  const tr = TIERS[m.tier];
+  const fps = h('span', { class: 'mfps' }), pips = h('div', { class: 'mpips' }), evo = h('span', { class: 'evo' }, '⬆');
+  for (const u of MACHINE_UPS) for (let k = 0; k < u.max; k++) pips.append(h('i'));
+  const el = h('button', { class: 'mach s' + tr.size, style: `--s:${tr.size}; --c:${tr.c}`, onclick: () => openMachine(m.id) },
+    h('span', { class: 'led', style: `animation-delay:-${(m.id * 0.37) % 1.3}s` }), h('span', { class: 'mi' }, tr.icon),
+    h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier))), fps, pips);
+  refs.push(() => {
+    setText(fps, t('fps_v', { v: fmt(machineFps(m)) }));
+    // pips : colonnes = améliorations, hauteur = niveau
+    [...pips.children].forEach((pi, k) => { const u = MACHINE_UPS[k % 4], row = Math.floor(k / 4); pi.className = (u.max - 1 - row) < mupLvl(m, u.id) ? 'on' : ''; });
+    const can = evolveCheck(m).ok;
+    if (can && !evo.parentNode) el.append(evo); else if (!can && evo.parentNode) evo.remove();
+  });
+  return el;
+}
+VIEWS.place = () => {
+  const p = S.places[0], pt = placeType(p), refs = [];
+  const used = placeUsed(p.id), slotBar = h('i'), sub = h('div', { class: 'up-desc' }), stats = h('div', { class: 'pl-stats' });
+  const rack = h('div', { class: 'rack' });
+  let u = 0;
+  for (const m of machinesIn(p.id)) {
+    rack.append(h('div', { class: 'row', style: 'gap:6px; align-items:stretch' }, h('span', { class: 'u', style: 'padding-top:10px' }, 'U' + (u + 1)), h('div', { class: 'grow' }, machineBlock(m, refs))));
+    u += TIERS[m.tier].size;
+  }
+  for (let i = u; i < pt.slots; i++) rack.append(h('button', { class: 'slot-free', onclick: () => openInstall(p.id) }, h('span', { class: 'u' }, 'U' + (i + 1)), t('free_slot')));
+  const stock = S.machines.filter(m => !m.place);
+  const back = G.placeBack || 'more';
+  G.live = () => {
+    refs.forEach(f => f());
+    setText(sub, t('place_maxtier', { t: tierName(pt.maxTier) }));
+    slotBar.style.width = (placeUsed(p.id) / pt.slots * 100) + '%';
+    const ms = machinesIn(p.id);
+    stats.replaceChildren(...[t('place_slots', { u: placeUsed(p.id), n: pt.slots }), t('place_prod', { v: t('per_sec', { v: fmt(ms.reduce((a, m) => a + machineFps(m), 0)) }) }),
+      t('place_power', { v: t('watts', { v: fmt(ms.reduce((a, m) => a + machineW(m), 0)) }) })].map(x => h('span', null, x)));
+  };
+  return h('div', null,
+    h('button', { class: 'back', onclick: () => showView(back) }, '← ' + t(back === 'map' ? 'tab_map' : 'tab_more')),
+    h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, pt.icon), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, placeName(p)), sub)),
+      h('div', { class: 'bar' }, slotBar), stats),
+    rack,
+    h('div', { class: 'h2' }, '📦 ' + t('stock_title') + ' (' + stock.length + ')'),
+    stock.length ? stock.map(m => h('button', { class: 'pick', onclick: () => openMachine(m.id) }, h('span', { class: 'up-ico' }, TIERS[m.tier].icon),
+      h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier) + ' · ' + t('slots_n', { n: TIERS[m.tier].size }))),
+      fitsIn(p, m.tier) ? h('span', { class: 'btn sm', onclick: e => { e.stopPropagation(); if (installMachine(m, p.id)) { sfx('install'); machinesChanged(); toast(t('toast_installed', { host: m.host, place: placeName(p) })); showView('place'); } } }, t('install')) : null))
+      : h('div', { class: 'card dim' }, t('stock_empty')));
+};
+function refreshPlace() { if (G.view === 'place') { const y = $('#view').scrollTop; showView('place'); $('#view').scrollTop = y; } }
+
+/* === UI: install picker === */
+function openInstall(pid) {
+  const p = placeById(pid), free = placeFree(p), body = [];
+  const stock = S.machines.filter(m => !m.place && fitsIn(p, m.tier));
+  const buyable = TIERS.map((tr, i) => i).filter(i => fitsIn(p, i) && i <= TIERS.length - 2);
+  if (stock.length) body.push(h('div', { class: 'h2' }, t('install_stock')), stock.map(m => h('button', { class: 'pick', onclick: () => {
+    if (installMachine(m, pid)) { sfx('install'); machinesChanged(); toast(t('toast_installed', { host: m.host, place: placeName(p) })); }
+    Modal.closeAll(); refreshPlace(); } }, h('span', { class: 'up-ico' }, TIERS[m.tier].icon), h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier))))));
+  const btns = [];
+  if (buyable.length) body.push(h('div', { class: 'h2' }, t('install_buy')), buyable.map(i => {
+    const b = h('button', { class: 'pick', onclick: () => { if (buyMachine(i, pid)) { Modal.closeAll(); refreshPlace(); } } }, h('span', { class: 'up-ico' }, TIERS[i].icon),
+      h('div', { class: 'grow' }, h('b', null, tierName(i)), h('small', null, t('fps_v', { v: fmt(TIERS[i].fps) }) + ' · ' + t('slots_n', { n: TIERS[i].size }))), h('b', { class: 'green' }));
+    btns.push({ b, i }); return b;
+  }));
+  if (!stock.length && !buyable.length) body.push(h('p', { class: 'dim' }, t('install_none', { n: free })));
+  const rec = Modal.open({ title: '🔌 ' + t('install_title', { place: placeName(p) }), body, buttons: [{ label: t('close'), cls: 'cy' }] });
+  rec.live = () => btns.forEach(({ b, i }) => { const c = tierCost(i); b.disabled = S.money < c; setText(b.lastChild, money(c)); });
+  rec.live();
+}
+
+/* === UI: machine detail === */
+function openMachine(id) {
+  const m = S.machines.find(x => x.id === id); if (!m) return;
+  const body = h('div');
+  const rec = Modal.open({ body, buttons: [{ label: t('close'), cls: 'cy' }] });
+  const build = () => {
+    if (!S.machines.includes(m)) { Modal.close(rec); return; }
+    const tr = TIERS[m.tier], live = [];
+    const ups = MACHINE_UPS.map(u => {
+      const btn = h('button', { class: 'btn sm', onclick: () => { if (buyMachineUp(m, u.id)) { build(); refreshPlaceSoft(); } } });
+      const lvTxt = h('span', { class: 'lvl' }), bar = h('div', { class: 'lvbar' });
+      for (let k = 0; k < u.max; k++) bar.append(h('i'));
+      live.push(() => {
+        const L = mupLvl(m, u.id), maxed = L >= u.max, c = mupCost(m, u);
+        setText(lvTxt, t('lvl_of', { a: L, b: u.max }));
+        [...bar.children].forEach((x, k) => x.className = k < L ? 'on' : '');
+        setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || S.money < c;
+      });
+      return h('div', { class: 'mup' }, h('span', { class: 'up-ico' }, u.icon),
+        h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('mup_' + u.id), lvTxt), h('div', { class: 'up-desc' }, t('m_bonus', { v: Math.round(u.bonus * 100) })), bar), btn);
+    });
+    const fpsChip = h('span', { class: 'chip' }), evoBox = h('div', { class: 'evobox' });
+    let evoState = null;
+    live.push(() => {
+      setText(fpsChip, t('fps_v', { v: fmt(machineFps(m)) }));
+      const ch = evolveCheck(m), key = ch.ok ? 'ok' + (S.money >= ch.cost) : ch.msg;
+      if (key === evoState) return; evoState = key;
+      evoBox.replaceChildren(ch.ok
+        ? h('button', { class: 'btn gold', style: 'width:100%', disabled: S.money < ch.cost, onclick: () => { if (evolveMachine(m)) { build(); refreshPlaceSoft(); } } },
+          '⬆️ ' + t('m_evolve', { t: tierName(ch.next) }) + ' — ' + money(ch.cost))
+        : h('span', { class: 'dim' }, '⬆️ ' + ch.msg));
+    });
+    const p = m.place && placeById(m.place);
+    body.replaceChildren(
+      h('div', { class: 'mhead' }, h('span', { class: 'mi' }, tr.icon), h('div', { class: 'grow' }, h('b', null, m.host), h('div', { class: 'up-desc' }, tierName(m.tier))),
+        h('button', { class: 'btn sm cy', onclick: () => openRename(m, build) }, '✏️')),
+      h('div', null, fpsChip, h('span', { class: 'chip' }, t('slots_n', { n: tr.size })), h('span', { class: 'chip' }, t('watts', { v: tr.w })),
+        h('span', { class: 'chip' }, '🐧 ' + t('m_os')), h('span', { class: 'chip' }, p ? t('m_where', { p: placeName(p) }) : t('m_in_stock'))),
+      h('div', { class: 'h2' }, t('m_upgrades') + ' · ' + t('m_total', { v: Math.round(machineBonus(m) * 100) })), ...ups, evoBox,
+      h('div', { class: 'btns', style: 'margin-top:12px' },
+        p ? h('button', { class: 'btn sm cy', onclick: () => { stockMachine(m); toast(t('m_stocked', { host: m.host })); Modal.close(rec); refreshPlace(); } }, '📦 ' + t('m_stock'))
+          : S.places.filter(pl => fitsIn(pl, m.tier)).map(pl => h('button', { class: 'btn sm', onclick: () => { installMachine(m, pl.id); sfx('install'); machinesChanged(); Modal.close(rec); refreshPlace(); } }, '🔌 ' + t('install') + ' · ' + placeName(pl))),
+        h('button', { class: 'btn sm red', onclick: () => confirmBox(t('m_sell_q', { host: m.host, v: money(sellValue(m)) }), () => {
+          const host = m.host; sellMachine(m); toast(t('m_sold', { host })); Modal.close(rec); refreshPlace(); }, true) }, '💸 ' + t('m_sell', { v: money(sellValue(m)) }))));
+    rec.live = () => live.forEach(f => f());
+    rec.live();
+  };
+  build();
+}
+function refreshPlaceSoft() { /* les blocs de la baie se mettent à jour via G.live ; on reconstruit si la taille a changé */ if (G.view === 'place') G.placeDirty = true; }
+function openRename(m, after) {
+  const inp = h('input', { class: 'txt', value: m.host, maxlength: MACHINE.hostMax, autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+  const go = () => { if (renameMachine(m, inp.value)) { toast(t('m_renamed', { host: m.host })); Modal.close(rec); after && after(); refreshPlaceSoft(); } else { sfx('error'); toast(t('m_rename_bad')); } };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  const rec = Modal.open({ title: '✏️ ' + t('m_rename_title'), body: [inp], buttons: [{ label: t('ok'), keep: true, onClick: go }, { label: t('cancel'), cls: 'cy' }] });
+  setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 50);
+}
 
 /* === UI: placeholders & more === */
 function soonView(id) {
@@ -1096,7 +1590,7 @@ function soonView(id) {
 }
 for (const id in SOON) VIEWS[id] = soonView(id);
 function backBtn() { return h('button', { class: 'back', onclick: () => showView('more') }, '← ' + t('tab_more')); }
-VIEWS.more = () => h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', onclick: () => { sfx('blip'); showView(v.id); } },
+VIEWS.more = () => h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', onclick: () => { sfx('blip'); G.placeBack = 'more'; showView(v.id); } },
   h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.phase ? h('small', { class: 'dim' }, '🔒') : null)));
 VIEWS.stats = () => {
   const box = h('div', { class: 'card' });
@@ -1268,13 +1762,16 @@ async function runSelfTest() {
   });
   await test('test_migrate', () => {
     const old = { money: 42, upgrades: { kb: 3 } };
+    const v1 = { money: 7, settings: { lang: 'en' } };
+    const st1 = Save.unwrap({ game: GAME_ID, version: 1, data: v1, sum: checksum(JSON.stringify(v1)) });
+    if (!(Array.isArray(st1.machines) && st1.places[0].id === 'home' && st1.settings.lang === 'en')) return false;
     const w = { game: GAME_ID, version: 0, data: old, sum: checksum(JSON.stringify(old)) };
     const st = Save.unwrap(w);
     let corrupted = false; try { Save.unwrap(Object.assign({}, w, { sum: 'bad' })); } catch (e) { corrupted = true; }
     return st.money === 42 && st.upgrades.kb === 3 && st.settings.volume === defaultState().settings.volume && corrupted;
   });
   await test('test_cost', () => {
-    for (const u of CLICK_UPGRADES) { const n = u.max || 60; for (let i = 0; i + 1 < n; i++) if (!(upCost(u, i + 1) > upCost(u, i))) return { ok: false, info: u.id + '@' + i }; }
+    for (const u of UPGRADES) { const n = u.max || 60; for (let i = 0; i + 1 < n; i++) if (!(upCost(u, i + 1) > upCost(u, i))) return { ok: false, info: u.id + '@' + i }; }
     return true;
   });
   await test('test_sha', async () => {
@@ -1283,9 +1780,37 @@ async function runSelfTest() {
     const ok = js === ref && (nat === null || nat === ref) && (nat === null || (await sha256native(big)) === sha256js(big));
     return { ok, info: nat === null ? 'JS seul' : 'JS + natif' };
   });
+  await test('test_machines', () => {
+    for (const tr of TIERS) for (let n = 0; n < 60; n++) if (!(tr.base * Math.pow(MACHINE.costGrowth, n + 1) > tr.base * Math.pow(MACHINE.costGrowth, n))) return { ok: false, info: tr.id };
+    for (let i = 1; i < TIERS.length; i++) if (!(TIERS[i].base > TIERS[i - 1].base && TIERS[i].size >= TIERS[i - 1].size)) return { ok: false, info: 'tiers ' + i };
+    // scénario complet dans un état bac à sable
+    const saved = S, savedProd = G.prod; G.silent = true; S = defaultState(); S.money = 1e9;
+    try {
+      const m = buyMachine(0);
+      if (!m || m.place !== 'home') return { ok: false, info: 'achat' };
+      let guard = 0; while (!allMaxed(m) && guard++ < 50) MACHINE_UPS.forEach(u => buyMachineUp(m, u.id));
+      for (let k = 1; k < MACHINE_UPS[0].max; k++) { const u = MACHINE_UPS[0]; if (!(u.growth > 1)) return { ok: false, info: 'mup growth' }; }
+      if (!evolveMachine(m) || m.tier !== 1 || m.host !== hostDefault(1, m.id) || machineBonus(m) !== 0) return { ok: false, info: 'évolution' };
+      renameMachine(m, '  Mon-Serveur  '); if (m.host !== 'mon-serveur' || renameMachine(m, 'bad name!')) return { ok: false, info: 'renommage' };
+      for (let k = 0; k < 9; k++) buyMachine(0);
+      if (placeFree(S.places[0]) !== 0 || S.machines.filter(x => !x.place).length !== 1) return { ok: false, info: 'stock ' + placeFree(S.places[0]) };
+      if (G.prod.mul[0] !== 2) return { ok: false, info: 'jalon' };
+      const before = S.money, v = sellMachine(m);
+      if (!(v > 0 && S.money === before + v)) return { ok: false, info: 'vente' };
+      return { ok: true, info: S.machines.length + ' machines' };
+    } finally { S = saved; G.silent = false; computeProd(); }
+  });
+  await test('test_offline', () => {
+    const P = 123, c = churnRate(), a = arpu(), T = 3600;
+    const ex = flowStep(10, P, c, a, T);
+    let F = 10, mny = 0; const dt = 0.05;
+    for (let x = 0; x < T; x += dt) { mny += a * F * dt; F += (P - c * F) * dt; }
+    const errF = Math.abs(ex.F - F) / F, errM = Math.abs(ex.money - mny) / mny;
+    return { ok: errF < 0.01 && errM < 0.01, info: 'écart ' + (Math.max(errF, errM) * 100).toFixed(2) + ' %' };
+  });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
-    fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5');
+    fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5' && fmt(0.012, 'short') === '0.012' && fmt(0.5, 'short') === '0.5');
   await test('test_storage', () => ({ ok: Save.ok, info: Save.ok ? '' : 'localStorage KO → export' }));
   return out;
 }
@@ -1310,11 +1835,17 @@ let lastFrame = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
   updateHud(dt);
-  if (G.live && now - G.lastLive > 100) { G.lastLive = now; try { G.live(); } catch (e) { G.live = null; } }
+  if (now - G.lastLive > 100) {
+    G.lastLive = now;
+    if (G.placeDirty && !Modal.count()) { G.placeDirty = false; refreshPlace(); }
+    if (G.live) try { G.live(); } catch (e) { G.live = null; }
+    const tm = Modal.top(); if (tm && tm.live) try { tm.live(); } catch (e) { tm.live = null; }
+  }
   requestAnimationFrame(frame);
 }
 function boot() {
   Save.load();
+  computeProd();
   if (!S.settings.lang) S.settings.lang = detectLang();
   G.disp.money = S.money; G.disp.followers = S.followers;
   applySettings();
