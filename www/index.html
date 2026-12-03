@@ -232,6 +232,7 @@
  - D60 Tutoriel : « Passer le tuto » se confirme dans la bulle (Oui / Non) au lieu d'une
    fenêtre masquée par le voile ; défilement automatique vers chaque nouvelle cible
    (ex. fail2ban dans Sécurité → Défenses).
+ - D76 Plus de pastille de notification sur VulnWatch (onglet Plus et tuile) : demande joueur.
  PHASE 7 (v0.7.0)
  - D72 Alimentation secourue par lieu (Ops) : onduleurs (coupure ÷2), groupe électrogène
        (absorbe le secteur), double alimentation 2N (absorbe aussi la panne interne d'une
@@ -643,7 +644,7 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.7.1';
 const SAVE_VERSION = 9;
 const GAME_ID = 'rack-and-root';
 const PHASE = 7;
@@ -3445,7 +3446,7 @@ function renderNav() {
   const parent = MORE_VIEWS.some(v => v.id === G.view) ? 'more' : G.view;
   $('#nav').replaceChildren(...TABS.map(tb => h('button', { class: tb.id === parent ? 'on' : '', 'aria-label': t(tb.key),
     onclick: () => { sfx('blip'); showView(tb.id); } }, h('span', { class: 'ic' }, tb.icon), h('span', null, t(tb.key)),
-    tb.id === 'more' && S.vulnAlert ? h('i', { class: 'badge' }) : null)));
+    null)));
 }
 function showView(id) {
   G.view = id; G.live = null;
@@ -4765,7 +4766,7 @@ function backBtn() { return h('button', { class: 'back', onclick: () => showView
 VIEWS.more = () => h('div', null, S.company ? h('div', { class: 'card co-banner' }, companyLogo(34), h('b', { style: 'color:' + S.company.color }, S.company.name),
   h('span', { class: 'up-desc grow', style: 'text-align:right' }, S.clients.list.length ? '🤝 ' + S.clients.list.length : '')) : null, h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', 'data-tut': 'tile_' + v.id, onclick: () => { sfx('blip'); G.placeBack = 'more'; showView(v.id); } },
   h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.phase > PHASE || (v.id === 'clients' && !clientsOn()) ? h('small', { class: 'dim' }, '🔒') : null,
-  v.id === 'vulnwatch' && S.vulnAlert ? h('i', { class: 'badge' }) : null))));
+  null))));
 VIEWS.stats = () => {
   const box = h('div', { class: 'card' });
   G.live = () => box.replaceChildren(...[
