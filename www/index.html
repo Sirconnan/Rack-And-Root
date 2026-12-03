@@ -253,6 +253,10 @@
        + 0,5/heure de jeu. Chaque point : production et clics +4 %, +100 $ au départ.
        On garde les succès, les réglages, l'accès admin et le nom de l'entreprise (proposé à
        nouveau). Le tutoriel et les mini-tutos ne reviennent pas.
+ - D90 PRA maillé assoupli : un seul réseau entre campus couvrant les 5 continents, et sur chaque
+       continent au moins un campus du réseau relié à 2 autres (des campus en plus reliés une
+       seule fois ne bloquent plus). Le détail par continent s'affiche sous la condition.
+       Correctif : le nœud Proxmox manquait dans « Installer » d'un lieu.
  - D89 Écran Aide (Plus → Aide) ; admin : lancer la tempête, revoir la victoire, revenus
        clients et prochain palier dans les stats d'équilibrage.
  - D84 Achats progressifs (demande joueur) : chaque amélioration (par catégorie), chaque mesure de
@@ -752,7 +756,7 @@ details.help p{margin:8px 0 0}
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.9.1';
 const SAVE_VERSION = 12;
 const GAME_ID = 'rack-and-root';
 const PHASE = 9;
@@ -1377,7 +1381,7 @@ fr: {
   cont_europe:'Europe', cont_amerique:'Amériques', cont_asie:'Asie', cont_afrique:'Afrique', cont_oceanie:'Océanie',
   end_title:'Bouclier mondial', end_intro:'Protège Internet tout entier. Remplis ces conditions pour déclencher La Grande Tempête : une attaque mondiale coordonnée que tes défenses doivent encaisser.',
   end_won:'Internet est resté debout. Tu peux continuer en mode infini ou recommencer en New Game+.', end_reqs:'Conditions',
-  end_req_hyper:'Un campus hyperscale sur chaque continent ({n}/5)', end_req_mesh:'Campus reliés en PRA maillé (chacun à 2 autres au moins, un seul réseau) · {n}/5 continents',
+  end_req_hyper:'Un campus hyperscale sur chaque continent ({n}/5)', end_req_mesh:'Campus reliés en PRA maillé : un seul réseau, et sur chaque continent un campus relié à 2 autres au moins ({n}/5)', end_links:'{n} lien(s)',
   end_req_soc:'SOC 24/7 : SOC managé + {m} analystes SOC ({n}/{m})', end_replay:'Revoir la victoire', end_ready_t:'Le Bouclier mondial est prêt', end_ready:'Plus → Objectif final : lance La Grande Tempête quand tu veux.',
   storm_start:'Lancer La Grande Tempête', storm_q:'Lancer La Grande Tempête ? 2 min 30 d\'attaque mondiale. Touche les paquets pour aider tes défenses !',
   storm_title:'La Grande Tempête', storm_shield:'Bouclier mondial', storm_hint:'Touche les paquets pour les détruire et renforcer le bouclier !',
@@ -1765,7 +1769,7 @@ en: {
   cont_europe:'Europe', cont_amerique:'Americas', cont_asie:'Asia', cont_afrique:'Africa', cont_oceanie:'Oceania',
   end_title:'Global Shield', end_intro:'Protect the whole Internet. Meet these conditions to trigger The Great Storm: a coordinated worldwide attack your defenses must withstand.',
   end_won:'The Internet stayed up. You can keep playing in endless mode or start a New Game+.', end_reqs:'Conditions',
-  end_req_hyper:'A hyperscale campus on every continent ({n}/5)', end_req_mesh:'Campuses linked as a DRP mesh (each to at least 2 others, one network) · {n}/5 continents',
+  end_req_hyper:'A hyperscale campus on every continent ({n}/5)', end_req_mesh:'Campuses linked as a DRP mesh: one network, and on each continent a campus linked to at least 2 others ({n}/5)', end_links:'{n} link(s)',
   end_req_soc:'24/7 SOC: managed SOC + {m} SOC analysts ({n}/{m})', end_replay:'Replay the victory', end_ready_t:'The Global Shield is ready', end_ready:'More → Final goal: launch The Great Storm whenever you want.',
   storm_start:'Launch The Great Storm', storm_q:'Launch The Great Storm? 2 min 30 of worldwide attack. Tap the packets to help your defenses!',
   storm_title:'The Great Storm', storm_shield:'Global shield', storm_hint:'Tap the packets to destroy them and strengthen the shield!',
@@ -3640,20 +3644,25 @@ function goldReward() {
 /* =====================================================================
    === SYSTEM: fin du jeu ===
    ===================================================================== */
-// réseau PRA entre campus : composante connexe qui couvre les 5 continents, chaque campus relié à ≥ 2 autres du réseau
+// réseau PRA entre campus : un seul réseau qui couvre les 5 continents ; sur chaque continent, au moins un campus
+// du réseau relié à 2 autres campus (les campus en plus, reliés une seule fois, ne bloquent pas)
 function hyperMesh() {
   const H = S.places.filter(p => p.type === 'hyper'), ids = new Set(H.map(p => p.id)), adj = {};
+  const cont = id => (regionById(placeById(id).region) || {}).cont;
   for (const p of H) adj[p.id] = [];
   for (const l of S.links) if (ids.has(l.a) && ids.has(l.b)) { adj[l.a].push(l.b); adj[l.b].push(l.a); }
-  let best = { conts: new Set(), ok: false };
+  let best = { conts: new Set(), ok: false, deg: {} };
   const seen = new Set();
   for (const p of H) {
     if (seen.has(p.id)) continue;
     const comp = [], st = [p.id]; seen.add(p.id);
     while (st.length) { const x = st.pop(); comp.push(x); for (const y of adj[x]) if (!seen.has(y)) { seen.add(y); st.push(y); } }
-    const conts = new Set(comp.map(id => (regionById(placeById(id).region) || {}).cont));
-    const ok = ENDGAME.conts.every(c => conts.has(c)) && comp.every(id => adj[id].length >= ENDGAME.meshMin);
-    if (ok || conts.size > best.conts.size) best = { conts, ok };
+    if (comp.length < 2) continue;
+    const deg = {};   // meilleur nombre de liens d'un campus du réseau, par continent
+    for (const id of comp) deg[cont(id)] = Math.max(deg[cont(id)] || 0, adj[id].length);
+    const conts = new Set(Object.keys(deg)), ok = ENDGAME.conts.every(c => (deg[c] || 0) >= ENDGAME.meshMin);
+    const score = ENDGAME.conts.filter(c => (deg[c] || 0) >= ENDGAME.meshMin).length * 10 + conts.size;
+    if (ok || score > (best.score || 0)) best = { conts, ok, deg, score };
   }
   return best;
 }
@@ -3661,7 +3670,8 @@ function endgameReqs() {
   const hc = new Set(S.places.filter(p => p.type === 'hyper').map(p => (regionById(p.region) || {}).cont)), mesh = hyperMesh();
   return [
     { k: 'hyper', ok: ENDGAME.conts.every(c => hc.has(c)), txt: t('end_req_hyper', { n: ENDGAME.conts.filter(c => hc.has(c)).length }), sub: ENDGAME.conts.map(c => (hc.has(c) ? '✓ ' : '✗ ') + t('cont_' + c)).join(' · ') },
-    { k: 'mesh', ok: mesh.ok, txt: t('end_req_mesh', { n: mesh.conts.size }) },
+    { k: 'mesh', ok: mesh.ok, txt: t('end_req_mesh', { n: ENDGAME.conts.filter(c => (mesh.deg[c] || 0) >= ENDGAME.meshMin).length }),
+      sub: ENDGAME.conts.map(c => ((mesh.deg[c] || 0) >= ENDGAME.meshMin ? '✓ ' : '✗ ') + t('cont_' + c) + ' (' + t('end_links', { n: mesh.deg[c] || 0 }) + ')').join(' · ') },
     ...ENDGAME.certs.map(c => ({ k: c, ok: hasCert(c), txt: t('cert_' + c) })),
     { k: 'soc', ok: hasSec('soc') && staffOf('soc').length >= ENDGAME.socStaff, txt: t('end_req_soc', { n: staffOf('soc').length, m: ENDGAME.socStaff }) } ];
 }
@@ -4446,14 +4456,14 @@ function refreshPlace() { if (G.view === 'place') { const y = $('#view').scrollT
 function openInstall(pid) {
   const p = placeById(pid), free = placeFree(p), body = [];
   const stock = S.machines.filter(m => !m.place && fitsIn(p, m.tier));
-  const buyable = TIERS.map((tr, i) => i).filter(i => fitsIn(p, i) && i <= TIERS.length - 2);
+  const buyable = TIERS.map((tr, i) => i).filter(i => fitsIn(p, i) && tierUnlocked(i));
   if (stock.length) body.push(h('div', { class: 'h2' }, t('install_stock')), stock.map(m => h('button', { class: 'pick', onclick: () => {
     if (installMachine(m, pid)) { sfx('install'); machinesChanged(); toast(t('toast_installed', { host: m.host, place: placeName(p) })); }
     Modal.closeAll(); refreshPlace(); } }, h('span', { class: 'up-ico' }, TIERS[m.tier].icon), h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier))))));
   const btns = [];
   if (buyable.length) body.push(h('div', { class: 'h2' }, t('install_buy')), buyable.map(i => {
     const b = h('button', { class: 'pick', onclick: () => { if (buyMachine(i, pid)) { Modal.closeAll(); refreshPlace(); } } }, h('span', { class: 'up-ico' }, TIERS[i].icon),
-      h('div', { class: 'grow' }, h('b', null, tierName(i)), h('small', null, t('fps_v', { v: fmt(TIERS[i].fps) }) + ' · ' + t('slots_n', { n: TIERS[i].size }))), h('b', { class: 'green' }));
+      h('div', { class: 'grow' }, h('b', null, tierName(i)), h('small', null, (TIERS[i].id === 'pve' ? t('vm_short', { n: PVE.vmStart }) : t('fps_v', { v: fmt(TIERS[i].fps) })) + ' · ' + t('slots_n', { n: TIERS[i].size }))), h('b', { class: 'green' }));
     btns.push({ b, i }); return b;
   }));
   if (!stock.length && !buyable.length) body.push(h('p', { class: 'dim' }, t('install_none', { n: free })));
