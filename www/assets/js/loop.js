@@ -11,6 +11,7 @@ function tick(dtReal) {
   S.playTime += dtReal;
   const frozen = tutOn();   // tuto : le temps de jeu n'avance qu'avec les étapes
   if (!frozen) S.gameTime += dt;
+  coffeeTick(dtReal, frozen);
   computeProd();
   if (!frozen) { advance(dt); clientsTick(dt); if (S.incident && S.gameTime >= S.incident.end) resolveIncident('wait', true); checkDays(); checkMonth(); launchAttacks(dt); sampleUptime(); }
   for (const pid in G.checkups) if (performance.now() - G.checkups[pid].start >= OPS.checkSec * 1000) {

@@ -259,6 +259,7 @@ function checkDays() {
   if (S.dayIndex < d) S.dayIndex = d;
 }
 function onNewDay() {
+  coffeeDay();
   S.sec.rep = Math.min(100, S.sec.rep + SECURITY.repRegenPerDay);
   opsDay(); clientsDay(); certsDay(); incidentsDay(); endgameDay();
   if (!S.machines.length) return;
@@ -302,7 +303,10 @@ function legendAlert(c) {
    ===================================================================== */
 const roleById = id => ROLES.find(r => r.id === id);
 const staffOf = role => S.staff.filter(x => x.role === role);
-const staffPower = role => staffOf(role).reduce((a, x) => a + STAFF.levels[x.lvl].mul, 0);
+// En grève (plus de café), l'équipe reste embauchée et payée mais ne travaille plus : workers() est vide.
+const teamStrike = () => !!(S.coffee && S.coffee.strike);
+const workers = role => teamStrike() ? [] : staffOf(role);
+const staffPower = role => workers(role).reduce((a, x) => a + STAFF.levels[x.lvl].mul, 0);
 const staffSalary = x => roleById(x.role).salary * STAFF.levels[x.lvl].sal;
 const salaryTotal = () => S.staff.reduce((a, x) => a + staffSalary(x), 0);
 const hireCost = r => r.salary * STAFF.hireMonths;
@@ -344,10 +348,10 @@ function foundCompany(name, color) {
 const isPve = m => TIERS[m.tier].id === 'pve';
 const hasUp = id => lvl(id) > 0;
 const pveNodes = () => S.machines.filter(m => isPve(m) && m.place);
-const vmCap = () => PVE.vmMax + (hasUp('corosync') ? PVE.clusterVm : 0);
+const vmCap = m => PVE.vmMax + (hasUp('corosync') ? PVE.clusterVm : 0) + (m && isEgg(m, 'pve') ? EGGS.pve.vm : 0);
 const vmCost = m => Math.ceil(PVE.vmBase * Math.pow(PVE.vmGrowth, m.vms || 0));
 function buyVm(m) {
-  if (!isPve(m) || (m.vms || 0) >= vmCap()) return false;
+  if (!isPve(m) || (m.vms || 0) >= vmCap(m)) return false;
   const c = vmCost(m); if (!pay(c)) return false;
   m.vms = (m.vms || 0) + 1; m.spent = (m.spent || 0) + c;
   sfx('install'); machinesChanged(); return true;
@@ -487,7 +491,7 @@ function pveNodeDown(m, why) {
 // Attaque réussie sur un nœud qui héberge des clients : fuite de données
 function clientsBreach(A, node) {
   if (!S.clients.list.length) return;
-  const k = staffOf('dpo').length ? CLIENTS.dpoLeak : 1, map = placeClientVms();
+  const k = workers('dpo').length ? CLIENTS.dpoLeak : 1, map = placeClientVms();
   const hit = S.clients.list.filter(c => !node || (map[c.id] || []).some(x => x[0] === node)); if (!hit.length) return;
   for (const c of hit) c.sat = Math.max(0, c.sat - (CLIENTS.satLeak + (segById(c.seg).sens ? CLIENTS.satLeakSens : 0)) * k * (A.sev / 5));
   if (!G.silent) toast(t('cl_breach'));
@@ -577,7 +581,7 @@ function loseCert(id, p, why) {
 // Incident grave dans un datacenter : une de ses certifications peut être suspendue (moins probable avec un RSSI)
 function certBreach(p) {
   if (!p || !p.certs) return;
-  const k = CERT.breachChance * (staffOf('ciso').length ? CERT.cisoBreach : 1);
+  const k = CERT.breachChance * (workers('ciso').length ? CERT.cisoBreach : 1);
   for (const c of CERTS) if (c.breach && hasCert(c.id, p) && Math.random() < k) { loseCert(c.id, p, 'breach'); break; }
 }
 const certMonthly = () => dcPlaces().reduce((a, p) => a + CERTS.reduce((b, c) => b + (hasCert(c.id, p) ? c.cost * CERT.annual / TIME.yearMonths : 0), 0), 0);
@@ -610,7 +614,7 @@ const linksOf = p => S.links.filter(l => l.a === p.id || l.b === p.id);
 const linkOther = (l, p) => placeById(l.a === p.id ? l.b : l.a);
 const linkTested = l => !!l.tested && S.gameTime - l.tested < PRA.testedDays * TIME.daySec;
 const failoverChance = l => Math.min(0.99, Math.max(hasSkill('pradna') ? skillVal('pradna') : 0, PRA.ok[linkTested(l) ? 1 : 0] + PRA.drpOk * staffPower('drp')));
-const linkRto = l => PRA.rto[l.mode] * (staffOf('drp').length ? PRA.drpRto : 1);
+const linkRto = l => PRA.rto[l.mode] * (workers('drp').length ? PRA.drpRto : 1);
 function addLink(aId, bId, mode) {
   const a = placeById(aId), b = placeById(bId);
   if (!isDc(a) || !isDc(b) || a === b || S.links.some(l => (l.a === aId && l.b === bId) || (l.a === bId && l.b === aId))) return null;
@@ -685,13 +689,13 @@ function newIncident(type, pid) {
   let auto = null;
   if (I.id === 'power') { const pw = POWER[powerLvl(p)]; inc.chain = Math.random() < INCIDENT.chainFail;
     if (pw.absorb && (!inc.chain || pw.chain)) auto = 'inc_auto_power'; else if (pw.halve) inc.out *= 0.5; }
-  if (I.auto === 'dctech' && staffOf('dctech').length) auto = 'inc_auto_dctech';
+  if (I.auto === 'dctech' && workers('dctech').length) auto = 'inc_auto_dctech';
   if (I.auto === 'phys' && physLvl(p) >= 4) auto = 'inc_auto_phys';
-  if (I.auto === 'soc' && staffOf('soc').length && staffOf('ciso').length) auto = 'inc_auto_soc';
+  if (I.auto === 'soc' && workers('soc').length && workers('ciso').length) auto = 'inc_auto_soc';
   if (auto) { S.stats.incAuto = (S.stats.incAuto || 0) + 1; if (!G.silent) toast(I.icon + ' ' + t(auto, { i: t('inc_' + I.id + '_t'), p: placeName(p) })); return null; }
   S.incident = inc;
   // le responsable PRA bascule tout seul quand c'est possible
-  if (staffOf('drp').length && incidentChoices(inc).includes('pra')) { resolveIncident('pra', true); return null; }
+  if (workers('drp').length && incidentChoices(inc).includes('pra')) { resolveIncident('pra', true); return null; }
   if (!G.silent) { sfx('alarm'); vib(FX.vibCrit); shake(); }
   return inc;
 }
@@ -741,7 +745,7 @@ function resolveIncident(choice, auto) {
     if (I.out[1] > 0) parts.push(t('inc_res_out', { d: fmtDays(inc.out) }));
     if (I.dmg) { const d = destroyMachines(p, I.dmg); parts.push(t('inc_res_dmg', { n: d.n }) + (d.refund ? ' ' + t('inc_res_ins', { v: money(d.refund) }) : '')); }
     if (I.steal) { const d = destroyMachines(p, 0.0001); parts.push(t('inc_res_steal', { n: d.n })); }
-    if (I.leak) { const k = staffOf('dpo').length ? CLIENTS.dpoLeak : 1, map = placeClientVms();
+    if (I.leak) { const k = workers('dpo').length ? CLIENTS.dpoLeak : 1, map = placeClientVms();
       for (const c of S.clients.list) if ((map[c.id] || []).some(x => x[0].place === p.id)) c.sat = Math.max(0, c.sat - (CLIENTS.satLeak + CLIENTS.satLeakSens) * k);
       certBreach(p); S.sec.rep = Math.max(0, S.sec.rep - 5); parts.push(t('inc_res_leak')); }
     if (I.part) { const ms = machinesIn(p.id); for (const m of ms) if (Math.random() < I.part) downMachine(m, inc.out * 2, 'hardware'); }
@@ -779,20 +783,90 @@ function eggCheck(m, before) {
   if (k && k !== before) { computeDefense(); if (!G.silent) eggShow(k, m); unlockAch(k); }
   else if (!k && before) { computeDefense(); if (!G.silent) toast(t('egg_lost_' + before)); }
 }
-// mini-console admin : quelques commandes (et des œufs de Pâques)
-function adminCmd(line) {
-  const raw = String(line || '').trim(), [cmd, ...args] = raw.split(/\s+/), a = (args[0] || '').toLowerCase(), n = parseFloat(args[0]);
-  const low = raw.toLowerCase();
+// Shell du joueur (v1.2.0) : commandes système simulées et œufs de Pâques pour tout le monde ;
+// les commandes d'admin (triches) seulement en root, c.-à-d. panneau admin déverrouillé.
+const isRoot = () => !!S.admin.unlocked;
+const shellUser = () => isRoot() ? 'root' : 'sysadmin';
+const shellPrompt = () => shellUser() + '@rack:~' + (isRoot() ? '# ' : '$ ');
+// DNS simulé : quelques noms connus, sinon une adresse stable tirée du nom
+const KNOWN_HOSTS = { localhost: '127.0.0.1', 'google.fr': '142.250.179.67', 'www.google.fr': '142.250.179.67', 'google.com': '142.250.178.142',
+  'www.google.com': '142.250.178.142', 'dns.google': '8.8.8.8', 'one.one.one.one': '1.1.1.1', 'debian.org': '151.101.2.132', 'www.debian.org': '151.101.2.132' };
+const KNOWN_PTR = { '8.8.8.8': 'dns.google', '8.8.4.4': 'dns.google', '1.1.1.1': 'one.one.one.one', '127.0.0.1': 'localhost' };
+function hostHash(name) { let x = 2166136261; for (const ch of name) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; } return x; }
+function resolveHost(name) {
+  const n = String(name || '').toLowerCase().replace(/\.$/, '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(n)) return n.split('.').every(v => +v <= 255) ? n : null;
+  if (KNOWN_HOSTS[n]) return KNOWN_HOSTS[n];
+  if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(n)) return null;
+  const x = hostHash(n); return [23 + x % 200, (x >>> 8) % 256, (x >>> 16) % 256, 1 + (x >>> 24) % 254].join('.');
+}
+function pingCmd(args) {
+  let count = 4; const rest = [];
+  for (let k = 0; k < args.length; k++) { if (args[k] === '-c') { count = Math.round(+args[++k]); if (!(count >= 1 && count <= 10)) return 'ping: invalid argument: \'' + (args[k] || '') + '\' (1-10)'; } else rest.push(args[k]); }
+  const host = rest[0]; if (!host) return 'ping: usage error: Destination address required';
+  const ip = resolveHost(host); if (!ip) return 'ping: ' + host + ': Name or service not known';
+  const local = ip.startsWith('127.');
+  if (!local && S.incident && S.incident.type === 'fiber' && S.incident.pl === 'home') return 'ping: connect: Network is unreachable   ✂️ ' + t('sh_fiber');
+  const base = local ? 0.04 : ['8.8.8.8', '8.8.4.4', '1.1.1.1'].includes(ip) ? 9 : 12 + hostHash(ip) % 90;
+  const ttl = local ? 64 : ip.startsWith('8.8.') ? 117 : ip.startsWith('1.1.') ? 57 : 50 + hostHash(ip) % 14;
+  const out = [{ text: 'PING ' + host + ' (' + ip + ') 56(84) bytes of data.', wait: 0 }], times = [];
+  for (let k = 1; k <= count; k++) {
+    const ms = local ? base + Math.random() * 0.03 : base * (0.9 + Math.random() * 0.35);
+    times.push(ms); out.push({ text: '64 bytes from ' + ip + ': icmp_seq=' + k + ' ttl=' + ttl + ' time=' + ms.toFixed(local ? 3 : 1) + ' ms', wait: k === 1 ? 300 : 1000 });
+  }
+  const avg = times.reduce((a, v) => a + v, 0) / count, dev = Math.sqrt(times.reduce((a, v) => a + (v - avg) * (v - avg), 0) / count), f = v => v.toFixed(3);
+  out.push({ text: '\n--- ' + host + ' ping statistics ---\n' + count + ' packets transmitted, ' + count + ' received, 0% packet loss, time ' + ((count - 1) * 1000 + Math.round(avg)) + 'ms\nrtt min/avg/max/mdev = '
+    + [Math.min(...times), avg, Math.max(...times), dev].map(f).join('/') + ' ms', wait: 200 });
+  return out;
+}
+function nslookupCmd(args) {
+  const q = (args[0] || '').toLowerCase().replace(/\.$/, '');
+  if (!q) return 'Usage: nslookup <nom> | <adresse IP>';
+  const head = 'Server:\t\t127.0.0.53\nAddress:\t127.0.0.53#53\n\n';
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(q)) {
+    const arpa = q.split('.').reverse().join('.') + '.in-addr.arpa';
+    return KNOWN_PTR[q] ? head.slice(0, -1) + 'Non-authoritative answer:\n' + arpa + '\tname = ' + KNOWN_PTR[q] + '.' : head + '** server can\'t find ' + arpa + ': NXDOMAIN';
+  }
+  const ip = resolveHost(q); if (!ip) return head + '** server can\'t find ' + q + ': NXDOMAIN';
+  return [{ text: head + 'Non-authoritative answer:\nName:\t' + q + '\nAddress: ' + ip, wait: 250 }];
+}
+function neofetch() {
+  const deb = debianCur(), u = shellUser();
+  return [u + '@rack', '-'.repeat(u.length + 5), 'OS: Debian GNU/Linux ' + debName(deb), 'Host: Rack & Root ' + APP_VERSION, 'Kernel: 6.12.0-amd64',
+    'Uptime: ' + fmtDur(S.playTime), 'Shell: bash 5.2', 'Machines: ' + S.machines.length + ' · ' + t('sh_places', { n: S.places.length }),
+    t('sh_followers', { v: fmt(S.followers) }), S.company ? t('sh_company', { c: S.company.name }) : null].filter(Boolean).join('\n');
+}
+function shellCmd(line) {
+  const raw = String(line || '').trim(), low = raw.toLowerCase();
   if (!raw) return '';
+  // œufs de Pâques (pour tout le monde)
   if (low === 'sudo make me a sandwich') { S.flags.sandwich = true; unlockAch('sandwich'); return t('con_sandwich'); }
   if (low === 'make me a sandwich') return t('con_nosandwich');
   if (low === 'apt moo' || low.startsWith('cowsay')) { if (low === 'apt moo') { S.flags.moo = true; unlockAch('moo'); } return cowsay(low === 'apt moo' ? t('con_moo') : raw.slice(6).trim() || 'moo'); }
   if (/^(sudo )?rm -rf (\/|\/\*|--no-preserve-root \/)$/.test(low)) { S.flags.rmrf = true; unlockAch('rmrf'); return t('con_rmrf'); }
   if (low === 'konami' || low === '↑↑↓↓←→←→ba') { konamiWin(); return t('con_konami'); }
-  switch (cmd.toLowerCase()) {
-    case 'help': return t('con_help');
-    case 'whoami': return 'root';
+  let cmdline = raw;
+  if (/^sudo\s+/i.test(raw)) { if (!isRoot()) return t('sh_sudoers', { u: shellUser() }); cmdline = raw.replace(/^sudo\s+/i, ''); }
+  const [cmd, ...args] = cmdline.split(/\s+/), c = cmd.toLowerCase(), a = (args[0] || '').toLowerCase(), n = parseFloat(args[0]);
+  switch (c) {
+    case 'help': return t('sh_help') + (isRoot() ? '\n\n' + t('sh_help_root') + '\n' + t('con_help') : '');
+    case 'whoami': return shellUser();
+    case 'hostname': return 'rack';
+    case 'id': return isRoot() ? 'uid=0(root) gid=0(root) groups=0(root)' : 'uid=1000(sysadmin) gid=1000(sysadmin) groups=1000(sysadmin)';
+    case 'pwd': return isRoot() ? '/root' : '/home/sysadmin';
+    case 'ls': return 'backups/  logs/  todo.txt';
+    case 'cat': return a === 'todo.txt' ? t('sh_todo') : 'cat: ' + (args[0] || '') + ': ' + t('sh_nofile');
+    case 'echo': return cmdline.slice(4).trim();
+    case 'uname': return a === '-a' ? 'Linux rack 6.12.0-amd64 #1 SMP PREEMPT_DYNAMIC Debian ' + debianCur().v + ' x86_64 GNU/Linux' : 'Linux';
     case 'uptime': return fmtDur(S.playTime) + ' · ' + gameDate(S.gameTime);
+    case 'date': return gameDate(S.gameTime);
+    case 'neofetch': return neofetch();
+    case 'ping': return pingCmd(args);
+    case 'nslookup': case 'host': return nslookupCmd(args);
+    case 'coffee': case 'café': case 'cafe': { const r = drinkCoffee(); return r === 'ok' ? '☕ ' + t('cof_drunk') : r === 'jitter' ? '☕ ' + t('cof_jitter') : t('cof_cant'); }
+    case 'exit': case 'logout': return t('sh_exit');
+  }
+  if (isRoot()) switch (c) {
     case 'money': if (!(n > 0)) return t('con_bad'); earn(n); return '+' + money(n);
     case 'followers': if (!(n > 0)) return t('con_bad'); S.followers += n; return '+' + fmt(n) + ' 👥';
     case 'ti': if (!(n > 0)) return t('con_bad'); S.ti += n; return '+' + fmt(n) + ' TI';
@@ -806,9 +880,11 @@ function adminCmd(line) {
     case 'tuto': startTutorial(); return t('con_tuto');
     case 'golden': spawnGolden(true); return '✨';
     case 'storm': setTimeout(() => startStorm(true), 50); return '🌪️';
-    default: return t('con_unknown', { c: cmd });
   }
+  return t('con_unknown', { c: cmd });
 }
+// version texte (sans délais), pour les auto-tests
+function adminCmd(line) { const r = shellCmd(line); return Array.isArray(r) ? r.map(x => x.text).join('\n') : r; }
 function adminUnlockAll() {
   earn(1e18); S.ti += 1e5; S.sec.rep = 100; S.unlock.tier = TIERS.length - 1; S.unlock.places = PLACE_ORDER.slice();
   for (const r of RESEARCH) S.sec.research[r.id] = true;
@@ -826,6 +902,48 @@ function cowsay(msg) {
 function konamiWin() {
   if (!S.flags.konami) { S.flags.konami = true; unlockAch('konami'); }
   if (!G.silent) { sfx('milestone'); for (let k = 0; k < 3; k++) setTimeout(() => spawnGolden(true), k * 700); }
+}
+
+/* =====================================================================
+   === SYSTEM: café (v1.2.0) ===
+   ===================================================================== */
+function coffeeState() { const c = S.coffee; if (c.at == null) c.at = S.playTime; return c; }
+const focusLevel = () => clamp(1 - (S.playTime - coffeeState().at) / COFFEE.decaySec, 0, 1);
+const coffeeBuff = () => S.playTime < S.coffee.buffUntil;
+const coffeeJitter = () => S.playTime < S.coffee.jitterUntil;
+const coffeeCooldown = () => S.coffee.lastAt == null ? 0 : Math.max(0, S.coffee.lastAt + COFFEE.cooldownSec - S.playTime);
+function focusMul() { return (COFFEE.minMul + (1 - COFFEE.minMul) * focusLevel()) * (coffeeBuff() ? COFFEE.buffMul : 1) * (coffeeJitter() ? COFFEE.jitterMul : 1); }
+function drinkCoffee() {
+  const c = coffeeState();
+  if (coffeeCooldown() > 0) { sfx('error'); return null; }
+  if (!pay(COFFEE.price)) return null;
+  c.recent = (c.recent || []).filter(x => S.playTime - x < COFFEE.streakSec); c.recent.push(S.playTime);
+  c.at = c.lastAt = S.playTime; c.drunk = (c.drunk || 0) + 1; c.low = false;
+  if (c.recent.length > COFFEE.maxStreak) { c.jitterUntil = S.playTime + COFFEE.jitterSec; c.buffUntil = 0; sfx('error'); return 'jitter'; }
+  c.buffUntil = S.playTime + COFFEE.buffSec; sfx('buy'); vib(FX.vibTap); return 'ok';
+}
+// appelé à chaque tick : concentration figée pendant le tuto, alerte « un café ? » une fois sous le seuil
+function coffeeTick(dtReal, frozen) {
+  const c = coffeeState();
+  if (frozen) { c.at += dtReal; return; }
+  if (!c.low && focusLevel() < COFFEE.lowAt) { c.low = true; if (!G.silent) toast(t('cof_low')); }
+}
+// Équipe
+const teamCupsDay = () => S.staff.length * COFFEE.cupsPerDay;
+const coffeeMonthly = () => S.coffee.sub ? teamCupsDay() * TIME.monthDays * COFFEE.cupPrice * COFFEE.subMul : 0;
+const packCost = () => Math.ceil(COFFEE.packCups * COFFEE.cupPrice);
+function buyCoffeePack() { if (!pay(packCost())) return false; S.coffee.stock += COFFEE.packCups; S.coffee.dry = false; sfx('buy'); return true; }
+function setCoffeeSub(on) { S.coffee.sub = !!on; billChanged(); Save.soon(); }
+function coffeeDay() {
+  const c = S.coffee, need = teamCupsDay();
+  if (!need) { c.mood = Math.min(1, c.mood + COFFEE.moodUp); if (c.strike) { c.strike = false; defChanged(); } return; }
+  if (c.sub) c.stock += need;   // livraison du jour, payée sur la facture
+  const got = Math.min(c.stock, need); c.stock -= got;
+  const ratio = got / need;
+  c.mood = clamp(c.mood + (ratio >= 1 ? COFFEE.moodUp : -COFFEE.moodDown * (1 - ratio)), 0, 1);
+  if (ratio < 1 && !c.dry) { c.dry = true; if (!G.silent) toast(t('cof_dry')); }
+  if (!c.strike && c.mood <= 0) { c.strike = true; S.stats.strikes = (S.stats.strikes || 0) + 1; defChanged(); if (!G.silent) { sfx('alarm'); toast(t('cof_strike')); } }
+  else if (c.strike && c.mood >= COFFEE.strikeEnd) { c.strike = false; defChanged(); if (!G.silent) toast(t('cof_back')); }
 }
 
 /* =====================================================================
@@ -906,7 +1024,7 @@ function endgameReqs() {
     { k: 'mesh', ok: mesh.ok, txt: t('end_req_mesh', { n: ENDGAME.conts.filter(c => (mesh.deg[c] || 0) >= ENDGAME.meshMin).length }),
       sub: ENDGAME.conts.map(c => ((mesh.deg[c] || 0) >= ENDGAME.meshMin ? '✓ ' : '✗ ') + t('cont_' + c) + ' (' + t('end_links', { n: mesh.deg[c] || 0 }) + ')').join(' · ') },
     ...ENDGAME.certs.map(c => ({ k: c, ok: hasCert(c), txt: t('cert_' + c) })),
-    { k: 'soc', ok: hasSec('soc') && staffOf('soc').length >= ENDGAME.socStaff, txt: t('end_req_soc', { n: staffOf('soc').length, m: ENDGAME.socStaff }) } ];
+    { k: 'soc', ok: hasSec('soc') && workers('soc').length >= ENDGAME.socStaff, txt: t('end_req_soc', { n: workers('soc').length, m: ENDGAME.socStaff }) } ];
 }
 const endgameReady = () => endgameReqs().every(r => r.ok);
 function endgameDay() {
@@ -982,7 +1100,7 @@ function finishCheckup(p) {
   return found;
 }
 function fixIssue(p, is, bySys) {
-  if (bySys) { if (!staffOf('sysadmin').length || is.fixAt) return false; is.fixAt = S.gameTime + OPS.sysFixDays * TIME.daySec; Save.soon(); return true; }
+  if (bySys) { if (!workers('sysadmin').length || is.fixAt) return false; is.fixAt = S.gameTime + OPS.sysFixDays * TIME.daySec; Save.soon(); return true; }
   const c = fixCost(ISSUES.find(x => x.id === is.id));
   if (!pay(c)) return false;
   resolveIssue(p, is); sfx('install'); return true;
@@ -1015,9 +1133,9 @@ function opsDay() {
     }
     // tests de restauration
     if (p.testAt && S.gameTime >= p.testAt) finishRestoreTest(p);
-    if (p.autoTest && staffOf('sysadmin').length && backupLvl(p) && !backupTested(p) && !p.testAt) startRestoreTest(p);
+    if (p.autoTest && workers('sysadmin').length && backupLvl(p) && !backupTested(p) && !p.testAt) startRestoreTest(p);
     // check-ups automatiques puis réparations gratuites par les sysadmins
-    if (sysChecks > 0 && staffOf('sysadmin').length && S.gameTime - (p.lastCheck || 0) >= STAFF.sysCheckEvery * TIME.daySec) { finishCheckup(p); sysChecks--; }
+    if (sysChecks > 0 && workers('sysadmin').length && S.gameTime - (p.lastCheck || 0) >= STAFF.sysCheckEvery * TIME.daySec) { finishCheckup(p); sysChecks--; }
     for (const is of (p.issues || []).slice()) { if (sysCap <= 0) break; if (!is.fixAt) { is.fixAt = S.gameTime; resolveIssue(p, is); sysCap--; } }
   }
 }

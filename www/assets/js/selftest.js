@@ -155,7 +155,7 @@ async function runSelfTest() {
       const dc = buyPlace('microdc', 'lyon'); if (!dc || hasCompany()) return { ok: false, info: 'micro-DC' };
       if (!foundCompany('  Root & Co  ', '#22e6ff') || S.company.name !== 'Root & Co' || companyInitials(S.company.name) !== 'RC' || companySlug() !== 'root-co') return { ok: false, info: 'entreprise' };
       const n1 = buyMachine(6, dc.id); if (!n1 || n1.vms !== PVE.vmStart || !(machineFps(n1) > 0)) return { ok: false, info: 'nœud' };
-      while (n1.vms < vmCap()) if (!buyVm(n1)) return { ok: false, info: 'VM' };
+      while (n1.vms < vmCap(n1)) if (!buyVm(n1)) return { ok: false, info: 'VM' };
       if (buyVm(n1)) return { ok: false, info: 'capacité VM' };
       const fps0 = machineFps(n1);
       const o = newOffer({ seg: 'startup', vms: 3, sla: 1, cert: null, months: 2 });
@@ -216,6 +216,10 @@ async function runSelfTest() {
       const rpi = buyMachine(0), d0 = defenseParts('ddos').length;
       renameMachine(rpi, '  Proxy-Rasp '); if (!eggMachine('proxy') || defenseParts('ddos').length !== d0 + 1 || !S.ach.proxy) return { ok: false, info: 'proxy-rasp' };
       renameMachine(rpi, 'deb-rpi-01'); if (eggMachine('proxy')) return { ok: false, info: 'proxy retiré' };
+      { const m0 = S.money; S.money = 1e12; const dc = buyPlace('microdc', regionsFor('microdc')[0].id), nd = dc && buyMachine(TIERS.findIndex(x => x.id === 'pve'), dc.id);
+        if (!nd) return { ok: false, info: 'proxmox : achat' };
+        { const c0 = vmCap(nd), f0 = baseFps(nd); renameMachine(nd, 'Proxmox');
+          if (!eggMachine('pve') || vmCap(nd) !== c0 + EGGS.pve.vm || !S.ach.pve || !(baseFps(nd) >= f0 * (1 + EGGS.pve.fps) - 1e-9) || !(f0 > 0)) return { ok: false, info: 'proxmox' }; } S.money = m0; }
       S.money = 1e9; const pc = buyMachine(2); const c0 = clickValue(); renameMachine(pc, 'po-mmariet');
       if (!(clickValue() > c0 * 1.09) || !S.ach.founder) return { ok: false, info: 'po-mmariet' };
       adminCmd('sudo make me a sandwich'); adminCmd('apt moo'); if (!S.ach.sandwich || !S.ach.moo) return { ok: false, info: 'console' };
@@ -275,6 +279,39 @@ async function runSelfTest() {
       const ok = buyPlace('local', city) && buyPlace('local', city) && !regionsFor('local').some(x => x.id === city)
         && buyPlace('microdc', city) && !regionsFor('microdc').some(x => x.id === city);
       return { ok: !!ok, info: ok ? r.n + ' + ' + r2.n + ' améliorations' : 'max par ville' };
+    });
+  });
+  await test('test_coffee', () => {
+    return sandbox(1e9, () => {
+      if (Math.abs(focusMul() - 1) > 1e-9) return { ok: false, info: 'départ' };
+      S.playTime += COFFEE.decaySec; if (Math.abs(focusMul() - COFFEE.minMul) > 1e-9) return { ok: false, info: 'fatigue' };
+      if (drinkCoffee() !== 'ok' || Math.abs(focusMul() - COFFEE.buffMul) > 1e-9 || drinkCoffee() !== null) return { ok: false, info: 'café / tasse chaude' };
+      let r; for (let k = 0; k < COFFEE.maxStreak; k++) { S.playTime += COFFEE.cooldownSec + 1; r = drinkCoffee(); }
+      if (r !== 'jitter' || !(focusMul() < 1)) return { ok: false, info: 'trop de café' };
+      // équipe : sans café → grève (plus de travail), avec café → reprise ; abonnement sur la facture
+      const role = ROLES[0].id; hire(role); const p0 = staffPower(role);
+      for (let d = 0; d < 6; d++) coffeeDay();
+      if (!S.coffee.strike || staffPower(role) !== 0 || !(p0 > 0)) return { ok: false, info: 'grève' };
+      buyCoffeePack(); for (let d = 0; d < 3; d++) coffeeDay();
+      if (S.coffee.strike || staffPower(role) !== p0) return { ok: false, info: 'reprise' };
+      setCoffeeSub(true); const st = S.coffee.stock; coffeeDay();
+      if (S.coffee.stock !== st || !(billEstimate().coffee > 0)) return { ok: false, info: 'abonnement' };
+      return { ok: true, info: S.coffee.drunk + ' cafés' };
+    });
+  });
+  await test('test_shell', () => {
+    return sandbox(1e6, () => {
+      const has = (cmd, txt) => adminCmd(cmd).includes(txt);
+      if (!has('ping 8.8.8.8', '64 bytes from 8.8.8.8') || !has('ping -c 2 google.fr', '2 packets transmitted') || !has('ping nope', 'Name or service not known')) return { ok: false, info: 'ping' };
+      if (!has('nslookup google.fr', 'Address: 142.250.179.67') || !has('nslookup 8.8.8.8', 'dns.google') || !has('nslookup a..b', 'NXDOMAIN')) return { ok: false, info: 'nslookup' };
+      const m0 = S.money; adminCmd('money 5');
+      if (S.money !== m0 || !has('sudo ls', 'sudoers') || adminCmd('whoami') !== 'sysadmin') return { ok: false, info: 'triche sans root' };
+      S.admin.unlocked = true; adminCmd('money 5');
+      if (S.money !== m0 + 5 || adminCmd('whoami') !== 'root') return { ok: false, info: 'root' };
+      // internet : forfait au prorata du remplissage (au moins netMin)
+      G.noLocks = true; S.money = 1e15; const pl = buyPlace('microdc', regionsFor('microdc')[0].id);
+      const c = placeCosts(pl); if (Math.abs(c.net - PLACE_TYPES.microdc.net * PLACE.netMin) > 1e-6) return { ok: false, info: 'internet lieu vide' };
+      return { ok: true, info: 'ping · nslookup · root · internet' };
     });
   });
   await test('test_skills', () => {

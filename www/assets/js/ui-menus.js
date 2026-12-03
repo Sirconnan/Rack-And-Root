@@ -157,6 +157,7 @@ function backBtn() { return h('button', { class: 'back', onclick: () => showView
 VIEWS.more = () => h('div', null, S.company ? h('div', { class: 'card co-banner' }, companyLogo(34), h('b', { style: 'color:' + S.company.color }, S.company.name),
   h('span', { class: 'up-desc grow', style: 'text-align:right' }, S.clients.list.length ? '🤝 ' + S.clients.list.length : '')) : null, h('div', { class: 'more-grid' }, MORE_VIEWS.map(v => h('button', { class: 'tile', 'data-tut': 'tile_' + v.id, onclick: () => { sfx('blip'); G.placeBack = 'more'; showView(v.id); } },
   h('span', { class: 'ic' }, v.icon), h('span', null, t(v.key)), v.id === 'clients' && !clientsOn() ? h('small', { class: 'dim' }, '🔒') : null,
+  v.id === 'coffee' ? h('small', { class: teamStrike() ? 'red' : 'dim' }, teamStrike() ? t('cof_strike_short') : Math.round(focusLevel() * 100) + ' %') : null,
   null))));
 VIEWS.stats = () => {
   const box = h('div', { class: 'card' });
@@ -309,7 +310,6 @@ function openAdmin() {
       h('button', { class: 'btn sm red', onclick: () => { S.admin.unlocked = false; Save.now(); Modal.closeAll(); toast(t('adm_locked')); } }, '🔒 ' + t('adm_lock'))),
     h('div', { class: 'h2' }, '🧰 ' + t('adm_tools')),
     h('div', { class: 'btns' },
-      h('button', { class: 'btn sm', onclick: openConsole }, '⌨️ ' + t('adm_console')),
       h('button', { class: 'btn sm gold', onclick: () => confirmBox(t('adm_unlock_q'), () => { adminUnlockAll(); toast(t('con_unlocked')); }) }, '🔓 ' + t('adm_unlock_all')),
       h('button', { class: 'btn sm cy', onclick: () => { ACHIEVEMENTS.forEach(x => unlockAch(x.id, true)); toast(t('con_ach_all')); } }, '🏆 ' + t('adm_ach_all')),
       h('button', { class: 'btn sm red', onclick: () => { S.ach = {}; computeProd(); toast(t('con_ach_reset')); } }, '🗑 ' + t('adm_ach_reset')),
@@ -345,3 +345,103 @@ async function finishRecording() {
   S.admin.seqHash = await sha256(str); S.admin.seqLen = seq.length; Save.now();
   G.rec = null; G.tokens = []; renderRecBar(); sfx('root'); toast(t('rec_done'));
 }
+
+/* =====================================================================
+   === UI: café (v1.2.0) ===
+   ===================================================================== */
+// Bandeau d'alerte dans l'équipe quand l'humeur baisse ou en grève
+function coffeeTeamBanner() {
+  const c = S.coffee; if (!S.staff.length || (!c.strike && c.mood >= 0.5)) return null;
+  return h('div', { class: 'card warn' }, h('div', null, c.strike ? '🪧 ' + t('cof_strike') : '☕ ' + t('cof_team_grumpy')),
+    h('button', { class: 'btn sm', style: 'margin-top:8px', onclick: () => showView('coffee') }, '☕ ' + t('view_coffee')));
+}
+VIEWS.coffee = () => {
+  const c = coffeeState(), rows = [];
+  // toi : concentration
+  const fTxt = h('b'), fBar = h('i'), fBox = h('div', { class: 'bar' }, fBar), state = h('div', { class: 'up-desc', style: 'margin-top:6px' }), mul = h('div', { class: 'up-desc' });
+  const drink = h('button', { class: 'btn gold', style: 'width:100%; margin-top:10px', onclick: () => {
+    const r = drinkCoffee(); if (r) toast('☕ ' + t(r === 'ok' ? 'cof_drunk' : 'cof_jitter')); G.live && G.live(); } });
+  const drunk = h('div', { class: 'dim', style: 'font-size:12px; margin-top:6px' });
+  rows.push(() => {
+    const f = focusLevel(), cd = coffeeCooldown();
+    setText(fTxt, Math.round(f * 100) + ' %'); fBar.style.width = (f * 100) + '%';
+    fBar.style.background = f < COFFEE.lowAt ? 'var(--red)' : '';
+    setText(state, coffeeJitter() ? t('cof_st_jitter', { s: Math.ceil(c.jitterUntil - S.playTime) })
+      : coffeeBuff() ? t('cof_st_buff', { m: COFFEE.buffMul, s: Math.ceil(c.buffUntil - S.playTime) })
+      : f < COFFEE.lowAt ? t('cof_st_tired') : t('cof_st_ok'));
+    setText(mul, t('cof_click_mul', { v: '×' + focusMul().toFixed(2) }));
+    setText(drink, cd > 0 ? '☕ ' + t('cof_hot', { s: Math.ceil(cd) }) : '☕ ' + t('cof_drink', { v: money(COFFEE.price) }));
+    drink.disabled = cd > 0 || S.money < COFFEE.price;
+    setText(drunk, t('cof_count', { n: c.drunk || 0 }));
+  });
+  const me = h('div', { class: 'card' }, headRow('🧠 ' + t('cof_focus'), fTxt), fBox, state, mul, drink, drunk,
+    h('p', { class: 'dim', style: 'font-size:12px; margin:8px 0 0' }, t('cof_focus_help', { m: Math.round(COFFEE.decaySec / 60), b: COFFEE.buffMul, s: COFFEE.buffSec, n: COFFEE.maxStreak })));
+  // équipe : réserve, humeur, abonnement
+  let team;
+  if (!S.staff.length) team = h('div', { class: 'card dim' }, '👥 ' + t('cof_team_none'));
+  else {
+    const mTxt = h('b'), mBar = h('i'), mood = h('div', { class: 'up-desc', style: 'margin-top:6px' }), stock = h('div', { class: 'up-desc' });
+    const pack = h('button', { class: 'btn sm', style: 'width:100%; margin-top:10px', onclick: () => { if (buyCoffeePack()) toast('📦 ' + t('cof_pack_ok', { n: COFFEE.packCups })); G.live && G.live(); } });
+    const subCost = h('div', { class: 'up-desc' });
+    const subRow = h('div', { class: 'set-row' }, h('div', { class: 'grow' }, h('div', null, '🚚 ' + t('cof_sub')), subCost),
+      sw(c.sub, () => { setCoffeeSub(!c.sub); showView('coffee'); }, t('cof_sub')));
+    rows.push(() => {
+      const need = teamCupsDay();
+      setText(mTxt, c.strike ? t('cof_strike_short') : Math.round(c.mood * 100) + ' %'); mTxt.className = c.strike ? 'red' : c.mood < 0.5 ? 'gold' : 'green';
+      mBar.style.width = (c.mood * 100) + '%'; mBar.style.background = c.strike || c.mood < 0.5 ? 'var(--red)' : '';
+      setText(mood, c.strike ? t('cof_strike') : c.mood < 0.5 ? t('cof_team_grumpy') : t('cof_team_ok'));
+      setText(stock, t('cof_stock', { n: fmt(c.stock), d: need ? Math.floor(c.stock / need) : 0, c: need }) + (c.sub ? ' · ' + t('cof_sub_on') : ''));
+      setText(pack, '📦 ' + t('cof_pack', { n: COFFEE.packCups, v: money(packCost()) })); pack.disabled = S.money < packCost();
+      setText(subCost, t('cof_sub_desc', { v: money(need * TIME.monthDays * COFFEE.cupPrice * COFFEE.subMul) }));
+    });
+    team = h('div', { class: 'card' }, headRow('👥 ' + t('cof_team', { n: S.staff.length }), mTxt), h('div', { class: 'bar' }, mBar), mood, stock, pack, subRow,
+      h('p', { class: 'dim', style: 'font-size:12px; margin:8px 0 0' }, t('cof_team_help', { c: COFFEE.cupsPerDay })));
+  }
+  const el = h('div', null, backBtn(), h('div', { class: 'h2' }, '☕ ' + t('cof_me')), me, h('div', { class: 'h2' }, '👥 ' + t('cof_team_title')), team);
+  G.live = () => rows.forEach(f => f()); G.live();
+  return el;
+};
+
+/* =====================================================================
+   === UI: shell (v1.2.0) ===
+   ===================================================================== */
+const SHELL_CHIPS = ['help', 'ping 8.8.8.8', 'nslookup google.fr', 'neofetch', 'coffee', 'clear'];
+VIEWS.shell = () => {
+  const sh = G.shell || (G.shell = { out: null, hist: [], idx: -1, busy: false });
+  if (sh.out == null) sh.out = t('sh_welcome');
+  const out = h('pre', { class: 'term shell-out' }); out.textContent = sh.out;
+  const ps = h('span', { class: 'shell-ps' }, shellPrompt());
+  const inp = h('input', { class: 'txt', placeholder: 'help', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'send', 'aria-label': t('view_shell') });
+  const scroll = () => { out.scrollTop = out.scrollHeight; };
+  const print = txt => { sh.out += txt; if (sh.out.length > 20000) sh.out = sh.out.slice(-15000); if (out.isConnected) { out.textContent = sh.out; scroll(); } };
+  const run = line => {
+    const v = line != null ? line : inp.value; inp.value = ''; sh.idx = -1;
+    if (sh.busy) return;   // une commande longue (ping) tourne encore
+    const cmd = v.trim();
+    print((sh.out ? '\n' : '') + shellPrompt() + v);
+    if (!cmd) return;
+    sh.hist.push(cmd); if (sh.hist.length > 50) sh.hist.shift();
+    if (cmd === 'clear') { sh.out = ''; out.textContent = ''; return; }
+    if (cmd === 'history') { print('\n' + sh.hist.map((x, i) => String(i + 1).padStart(4) + '  ' + x).join('\n')); return; }
+    const r = shellCmd(cmd); setText(ps, shellPrompt());
+    if (Array.isArray(r)) {
+      sh.busy = true; let k = 0;
+      const next = () => { if (k >= r.length) { sh.busy = false; return; } const x = r[k++]; setTimeout(() => { print('\n' + x.text); next(); }, x.wait); };
+      next();
+    } else if (r) print('\n' + r);
+    Save.soon();
+  };
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); run(); return; }
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && sh.hist.length) {
+      e.preventDefault();
+      sh.idx = e.key === 'ArrowUp' ? (sh.idx < 0 ? sh.hist.length - 1 : Math.max(0, sh.idx - 1)) : (sh.idx < 0 ? -1 : sh.idx + 1);
+      if (sh.idx >= sh.hist.length) sh.idx = -1;
+      inp.value = sh.idx < 0 ? '' : sh.hist[sh.idx];
+    }
+  });
+  setTimeout(scroll, 0);
+  return h('div', null, backBtn(),
+    h('div', { class: 'card' }, out, h('div', { class: 'shell-in' }, ps, inp, h('button', { class: 'btn sm', onclick: () => { run(); inp.focus(); } }, '⏎')),
+      h('div', { class: 'chips', style: 'margin-top:8px' }, SHELL_CHIPS.map(x => h('button', { onclick: () => run(x) }, x)))));
+};

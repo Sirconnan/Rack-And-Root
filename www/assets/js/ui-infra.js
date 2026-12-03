@@ -313,7 +313,7 @@ VIEWS.energy = () => {
         p.off ? h('div', { class: 'row', style: 'margin-top:6px' }, h('span', { class: 'grow red' }, '🔌 ' + t('pl_off')),
           h('button', { class: 'btn sm', onclick: () => { if (restorePlace(p)) { toast(t('pl_restored', { p: placeName(p) })); showView('energy'); } } }, t('pl_restore')))
           : h('div', { class: 'pl-stats' }, h('span', null, t('en_kw', { v: c.kw.toFixed(2) })), h('span', null, t('pl_pue', { v: placePue(p).toFixed(2) })), h('span', null, t('pl_kwh', { v: money(kwhPrice(p)) }))),
-        p.off ? null : BILLS.cats.filter(k => c[k] > 0).map(k => h('div', { class: 'kv' }, h('span', null, h('i', { style: `display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:${BILLS.colors[k]}` }), t('cat_' + k)), h('b', null, money(c[k]))))].flat().filter(Boolean));
+        p.off ? null : BILLS.cats.filter(k => c[k] > 0).map(k => h('div', { class: 'kv' }, h('span', null, h('i', { style: `display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:${BILLS.colors[k]}` }), t('cat_' + k), k === 'net' ? h('small', { class: 'dim' }, ' · ' + t('net_detail', { f: money(c.netBase), t: money(c.netTransit) })) : null), h('b', null, money(c[k]))))].flat().filter(Boolean));
     };
     fill(); return { box, fill };
   };
@@ -594,7 +594,7 @@ VIEWS.ops = () => {
     rows.push(() => { pay.disabled = S.money < fixCost(def) || !!is.fixAt; setText(pay, money(fixCost(def))); });
     return h('div', { class: 'mup' }, h('span', { class: 'up-ico' }, '⚠️'), h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('iss_' + is.id)), h('div', { class: 'up-desc' }, is.fixAt ? t('ops_sys_working') : t('ops_issue_w', { v: is.w }))),
       is.fixAt ? null : h('div', { class: 'btns', style: 'flex-direction:column; gap:4px' }, pay,
-        staffOf('sysadmin').length ? h('button', { class: 'btn sm cy', onclick: () => { if (fixIssue(p, is, true)) refreshOps(); } }, '🧑‍💻 ' + t('ops_give_sys')) : null));
+        workers('sysadmin').length ? h('button', { class: 'btn sm cy', onclick: () => { if (fixIssue(p, is, true)) refreshOps(); } }, '🧑‍💻 ' + t('ops_give_sys')) : null));
   });
   add.push(h('div', { class: 'h2' }, '🩺 ' + t('ops_check_title')),
     h('div', { class: 'card', 'data-tut': 'issues' }, h('p', { class: 'up-desc' }, t('ops_debt_help')), debtInfo, h('div', { style: 'margin-top:8px' }, chkBtn), G.checkups[p.id] ? term : null,
@@ -613,7 +613,7 @@ VIEWS.ops = () => {
   add.push(h('div', { class: 'h2' }, '💾 ' + t('ops_backup')),
     h('div', { class: 'card' }, h('div', { class: 'up-name' }, t('bk_' + BACKUPS[bl].id)), bkInfo, h('p', { class: 'up-desc' }, t('bk_help')),
       h('div', { class: 'btns', style: 'margin-top:8px' }, bkBtn, testBtn),
-      bl ? h('div', { class: 'set-row' }, h('span', { class: 'up-desc' }, '🤖 ' + t('bk_auto') + (staffOf('sysadmin').length ? '' : ' (' + t('bk_auto_need') + ')')),
+      bl ? h('div', { class: 'set-row' }, h('span', { class: 'up-desc' }, '🤖 ' + t('bk_auto') + (workers('sysadmin').length ? '' : ' (' + t('bk_auto_need') + ')')),
         sw(!!p.autoTest, () => { p.autoTest = !p.autoTest; Save.soon(); refreshOps(); }, t('bk_auto'))) : null));
   // --- certifications (datacenters) ---
   if (CERT.dcTypes.includes(p.type)) add.push(h('div', { class: 'h2' }, '📜 ' + t('cert_of', { p: placeName(p) })), h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('cert_help')),
@@ -668,6 +668,6 @@ VIEWS.team = () => {
       }));
   });
   liveRows(rows);
-  return h('div', null, backBtn(), h('div', { class: 'card' }, headRow('👥 ' + t('team_total', { n: S.staff.length }), tot),
+  return h('div', null, backBtn(), coffeeTeamBanner(), h('div', { class: 'card' }, headRow('👥 ' + t('team_total', { n: S.staff.length }), tot),
     h('p', { class: 'up-desc' }, t('team_help'))), cards);
 };

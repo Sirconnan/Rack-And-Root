@@ -282,6 +282,17 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
        (les prix montent à chaque niveau, donc l'ordre des niveaux est respecté). Liste en cache,
        refaite quand machines ou niveaux changent. N'évolue pas les machines (bouton à part).
        Max par ville : local 2, micro-DC / Tier III / hyperscale 1 ; l'existant est conservé.
+ - D102 Shell joueur (v1.2.0, demande joueur) : shellCmd() remplace la console admin (retirée du
+       panneau). Réseau simulé (CSP connect-src 'self', aucun vrai paquet) : DNS factice stable
+       (noms connus + hachage), ping au format iputils ; fibre coupée à la maison → réseau injoignable.
+       Triches réservées à root (= S.admin.unlocked) ; sinon « pas dans les sudoers ».
+ - D103 Café (v1.2.0, demande joueur) : concentration sur le temps réel de jeu (figée pendant le tuto),
+       n'agit que sur les clics (le début de partie). Équipe : stock de tasses consommé chaque jour,
+       humeur ±, grève à 0 % via workers() (effets de l'équipe coupés, embauches et salaires inchangés).
+       Abonnement = catégorie de facture « coffee ».
+ - D104 Internet (v1.2.0, retour joueur : hyperscale vide à 110M $/mois) : forfait × max(10 %, remplissage)
+       + transit. L'assurance reste fixe (le bâtiment est assuré, plein ou vide).
+ - D105 Œuf « proxmox » (nœud Proxmox) : +2 VM sur ce nœud, +15 % de prod de ses VM ; crédits de fin.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

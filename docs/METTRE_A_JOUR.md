@@ -49,6 +49,12 @@ Si je te dis que des fichiers du projet ont changé (`.github/workflows/build-ap
 2. Sur GitHub, ouvre le fichier concerné → icône **crayon** (Edit) → sélectionne tout le texte et remplace-le par le contenu du nouveau fichier → **Commit changes**.
 3. Ne touche jamais à `keystore/debug.keystore.b64` ni à l'`appId` de `capacitor.config.json`.
 
+## Numéros de version (x.y.z)
+- **Correctif** (bug, réglage, équilibrage) : z monte d'un, ex. 1.2.0 → 1.2.1.
+- **Nouvelle fonctionnalité** : y monte d'un et z repart à 0, ex. 1.2.3 → 1.3.0.
+- **Gros changement** : x monte d'un, y et z repartent à 0, ex. 1.4.2 → 2.0.0.
+- La prochaine version livrée sera la 1.2.0, puis Claude applique ces règles tout seul.
+
 ## Pourquoi la partie est conservée
 
 Android garde les données d'une app si la nouvelle version a :

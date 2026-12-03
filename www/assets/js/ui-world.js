@@ -140,7 +140,7 @@ VIEWS.clients = () => {
 
 /* === UI: proxmox (fiche d'un nœud) === */
 function vmSection(m, live, rebuild) {
-  const cap = vmCap(), btn = h('button', { class: 'btn sm', 'data-tut': 'vm_buy', onclick: () => { if (buyVm(m)) { rebuild(); refreshPlaceSoft(); } } });
+  const cap = vmCap(m), btn = h('button', { class: 'btn sm', 'data-tut': 'vm_buy', onclick: () => { if (buyVm(m)) { rebuild(); refreshPlaceSoft(); } } });
   const txt = h('b'), info = h('div', { class: 'up-desc' }), bar = h('div', { class: 'lvbar' });
   for (let k = 0; k < cap; k++) bar.append(h('i'));
   live.push(() => {
@@ -274,20 +274,10 @@ function eggShow(k, m) {
   sfx('root'); vib(FX.vibCrit);
   const el = h('div', { id: 'rootshell', class: 'egg-' + k, onclick: () => el.remove() });
   document.body.append(el);
-  const lines = k === 'proxy' ? t('egg_proxy_lines', { h: m.host }).split('\n') : (t('egg_founder_lines', { h: m.host }) + '\n' + cowsay(t('egg_founder_cow'))).split('\n');
+  const lines = (k === 'founder' ? t('egg_founder_lines', { h: m.host }) + '\n' + cowsay(t('egg_founder_cow')) : t('egg_' + k + '_lines', { h: m.host })).split('\n');
   lines.forEach((l, i) => setTimeout(() => { el.textContent += l + '\n'; }, 120 * i));
   particles(innerWidth / 2, innerHeight / 2, FX.critParticles * 2, ['#ffd447', '#ffa53d', '#fff6c2']);
   setTimeout(() => el.remove(), 120 * lines.length + 3200);
-}
-function openConsole() {
-  const out = h('pre', { class: 'term con-out' }, t('con_welcome'));
-  const inp = h('input', { class: 'txt', placeholder: 'help', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
-  const run = () => { const v = inp.value; inp.value = ''; if (!v.trim()) return; if (v.trim() === 'clear') { out.textContent = ''; return; }
-    out.textContent += '\nroot@rack:~# ' + v + '\n' + adminCmd(v); out.scrollTop = out.scrollHeight; Save.soon(); };
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
-  Modal.open({ cls: 'admin', title: '⌨️ ' + t('adm_console'), body: [out, h('div', { class: 'row', style: 'gap:6px; margin-top:8px' }, inp, h('button', { class: 'btn sm', onclick: run }, '⏎'))],
-    buttons: closeBtns() });
-  setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
 }
 // Konami : clavier (↑↑↓↓←→←→BA) ou balayages sur l'écran tactile (↑↑↓↓←→←→ puis 2 taps)
 (() => {
@@ -346,6 +336,7 @@ function newsItems() {
   if (S.places.some(p => p.type === 'hyper')) ctx.push(t('news_hyper', { c: co }));
   if (eggMachine('proxy')) ctx.push(t('news_proxy'));
   if (eggMachine('founder')) ctx.push(t('news_founder'));
+  if (eggMachine('pve')) ctx.push(t('news_pve'));
   if (S.gameTime - (S.sec.lastSuccess || 0) < 2 * TIME.daySec && S.sec.lastSuccess) ctx.push(t('news_breach', { c: co }));
   const pool = ctx.concat(gen.sort(() => Math.random() - 0.5)).slice(0, NEWS.count);
   return pool.sort(() => Math.random() - 0.5);

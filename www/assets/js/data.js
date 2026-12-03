@@ -5,7 +5,7 @@
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.1.8';
+const APP_VERSION = '1.2.0';
 const SAVE_VERSION = 13;
 const GAME_ID = 'rack-and-root';
 
@@ -137,13 +137,25 @@ const PLACE_TYPES = {
   tier3:   { icon:'🏛️', slots:1000, maxTier:6, kwh:10, pue:1.4, net:1e6,  netPerFps:2,  rent:0,    cost:3e9,   ins:5e6,   water:1.5, zone:'world', rackSlots:40, racksIncl:5,  rackCost:2e7, perRegion:1 },
   hyper:   { icon:'🌐', slots:5000, maxTier:6, kwh:8,  pue:1.2, net:1e7,  netPerFps:1,  rent:0,    cost:1.5e11,ins:1e8,   water:1,   zone:'world', rackSlots:40, racksIncl:25, rackCost:3e8, perRegion:1 }
 };
-const PLACE = { costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:720, pueMin:1.05, detailedMax:30 };
+// netMin (v1.2.0) : le forfait internet suit le remplissage du lieu (slots occupés / capacité), au moins netMin
+const PLACE = { netMin:0.1, costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:720, pueMin:1.05, detailedMax:30 };
 // déménagement : coût = base du palier × costFactor + perSlot × taille ; arrêt = jours en jeu
 const MOVE = { costFactor:0.05, perSlot:100, downtimeDays:1 };
 /* === DATA: bills === */
-const BILLS = { history:12, overdraftMonths:1, freeMonths:2, debtChurn:0.004, cats:['elec','water','rent','net','ins','secu','ops','salary','audit'],
-  colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d', secu:'#b388ff', ops:'#7aa2ff', salary:'#e6e6e6', audit:'#ff7a1a' } };
+const BILLS = { history:12, overdraftMonths:1, freeMonths:2, debtChurn:0.004, cats:['elec','water','rent','net','ins','secu','ops','salary','coffee','audit'],
+  colors:{ elec:'#ffd447', water:'#22e6ff', rent:'#ff3df0', net:'#39ff88', ins:'#ffa53d', secu:'#b388ff', ops:'#7aa2ff', salary:'#e6e6e6', coffee:'#c08552', audit:'#ff7a1a' } };
 const MAP = { levels:5, clusterPx:26 };
+
+/* === DATA: café (v1.2.0) === */
+// Joueur : la concentration baisse de 100 % à 0 % en decaySec de jeu réel (figée pendant le tuto) ;
+// clics × (minMul + (1 − minMul) × concentration). Un café (price $) la remet à 100 % et donne clics × buffMul
+// pendant buffSec ; ensuite cooldownSec avant le suivant. Plus de maxStreak cafés en streakSec : « trop de café »,
+// clics × jitterMul pendant jitterSec. lowAt = seuil de l'alerte « un café ? ».
+// Équipe : cupsPerDay tasses par employé et par jour de jeu, prises dans la réserve (paquets de packCups à cupPrice
+// la tasse, ou abonnement livré chaque jour et payé sur la facture, tasse × subMul). Humeur : +moodUp par jour servi,
+// −moodDown par jour sans café ; grève à 0 % (l'équipe ne travaille plus, salaires toujours dus), reprise à strikeEnd.
+const COFFEE = { price:2, decaySec:600, minMul:0.5, buffMul:1.5, buffSec:90, cooldownSec:45, maxStreak:4, streakSec:600,
+  jitterMul:0.7, jitterSec:60, lowAt:0.25, cupsPerDay:2, cupPrice:1.5, packCups:100, moodUp:0.25, moodDown:0.2, strikeEnd:0.4, subMul:1.2 };
 
 /* === DATA: economy === */
 const ECONOMY = {
@@ -534,6 +546,7 @@ const ACHIEVEMENTS = [
   { id:'insomnia',  cat:'secret', icon:'🌙', secret:true, test: () => { const hr = new Date().getHours(); return hr >= 2 && hr < 5 && S.playTime > 60; } },
   { id:'proxy',     cat:'secret', icon:'🪄', secret:true, test: () => !!eggMachine('proxy') },
   { id:'founder',   cat:'secret', icon:'👑', secret:true, test: () => !!eggMachine('founder') },
+  { id:'pve',       cat:'secret', icon:'🧊', secret:true, test: () => !!eggMachine('pve') },
   { id:'sandwich',  cat:'secret', icon:'🥪', secret:true, test: () => !!S.flags.sandwich },
   { id:'moo',       cat:'secret', icon:'🐄', secret:true, test: () => !!S.flags.moo },
   { id:'konami',    cat:'secret', icon:'🎮', secret:true, test: () => !!S.flags.konami },
@@ -541,8 +554,9 @@ const ACHIEVEMENTS = [
 
 /* === DATA: easter eggs === */
 // host = nom de machine (casse et espaces ignorés) · tier = palier exigé · ddos = baisse globale de réussite DDoS · click = bonus de clic
-const EGGS = { proxy:{ host:'proxy-rasp', tier:'rpi', ddos:0.05 }, founder:{ host:'po-mmariet', tier:'pc', click:0.1 } };
-const EGG_ICON = { proxy:'🪄', founder:'👑' };
+// pve (v1.2.0) : vm = places de VM en plus sur ce nœud · fps = bonus de production de ses VM
+const EGGS = { proxy:{ host:'proxy-rasp', tier:'rpi', ddos:0.05 }, founder:{ host:'po-mmariet', tier:'pc', click:0.1 }, pve:{ host:'proxmox', tier:'pve', vm:2, fps:0.15 } };
+const EGG_ICON = { proxy:'🪄', founder:'👑', pve:'🧊' };
 const KONAMI = ['up','up','down','down','left','right','left','right','b','a'];
 
 /* === DATA: paquet doré === */
@@ -628,7 +642,8 @@ const TABS = [
   {id:'security', icon:'🛡️', key:'tab_sec'}, {id:'ops', icon:'🧰', key:'tab_ops'}, {id:'more', icon:'☰', key:'tab_more'}
 ];
 const MORE_VIEWS = [
-  {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln'},
+  {id:'place', icon:'🏠', key:'view_place'}, {id:'coffee', icon:'☕', key:'view_coffee'}, {id:'shell', icon:'🐚', key:'view_shell'},
+  {id:'vulnwatch', icon:'🐞', key:'view_vuln'},
   {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients'},
   {id:'team', icon:'👥', key:'view_team'}, {id:'achievements', icon:'🏆', key:'view_ach'},
   {id:'stats', icon:'📊', key:'view_stats'}, {id:'endgame', icon:'🌐', key:'view_endgame'}, {id:'skills', icon:'🌳', key:'view_skills'},

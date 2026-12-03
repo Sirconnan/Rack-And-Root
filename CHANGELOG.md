@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 1.2.0 — Shell, café et nœud Proxmox
+- **Shell** (Plus → Shell) pour tous les joueurs : `ping` (ex. `ping 8.8.8.8`, `-c N`), `nslookup` (ex. `nslookup google.fr`, ou une IP), `neofetch`, `whoami`, `uname -a`, `uptime`, `history`, `clear`… et les œufs de Pâques. Boutons raccourcis pour le téléphone. Les commandes d'admin (triches) n'y marchent qu'en root, c'est-à-dire panneau admin déverrouillé ; sinon `sudo` répond que tu n'es pas dans les sudoers. La console a quitté le panneau admin.
+- **Café** (Plus → Café) : ta concentration baisse en jouant (clics jusqu'à 2× moins forts) ; un café (2 $) la remet à 100 % et donne clics ×1,5 pendant 90 s. Trop de cafés d'affilée : tu trembles. Dès la première embauche, l'équipe boit 2 tasses par jour et par employé : réserve à remplir (paquets) ou abonnement sur la facture. Sans café, l'humeur baisse et l'équipe finit en grève (elle ne travaille plus mais reste payée) jusqu'au retour du café.
+- **Internet** : le forfait d'un lieu suit maintenant son remplissage (au moins 10 %), plus le transit selon la production. Un lieu vide ne paie plus tout le forfait (ex. hyperscale vide : 1M $ au lieu de 10M $). Le détail « forfait + transit » s'affiche dans les consommations par lieu.
+- Nouveau nom spécial : un **nœud Proxmox nommé `proxmox`** gagne +2 places de VM et +15 % de production de ses VM (succès secret, animation). Les noms spéciaux sont dans les crédits de fin.
+- Nouveaux auto-tests : café/grève, shell (24 tests).
+
 ## 1.1.8 — Tout améliorer, max par ville
 - Nouveau bouton « ⚡ Tout améliorer » dans chaque lieu : il améliore toutes les machines du lieu d'un coup, en commençant par les améliorations les moins chères, tant que ton argent suffit. Le bouton affiche à l'avance le nombre d'améliorations et le prix total.
 - Maximum par ville : 2 locaux, 1 micro-datacenter, 1 Tier III, 1 hyperscale (déjà le cas). Les lieux déjà achetés au-delà de cette limite sont conservés.

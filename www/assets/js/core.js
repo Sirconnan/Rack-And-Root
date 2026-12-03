@@ -104,6 +104,7 @@ function defaultState() {
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
+    coffee: { at: null, buffUntil: 0, jitterUntil: 0, recent: [], drunk: 0, stock: 0, mood: 1, strike: false, sub: false, low: false, dry: false },
     flags: { firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] }, storm: { done: false }, ngp: { n: 0, points: 0 }, legacyCompany: null, skills: { pts: 0, own: {} },
     lastExportPlay: 0, lastSeen: Date.now(), created: Date.now(), savedAt: 0
   };
@@ -122,7 +123,7 @@ const lvl = id => S.upgrades[id] || 0;
 function upCost(u, n) { return Math.ceil(u.base * Math.pow(u.growth, n)); }
 function effSum(eff) { let s = 0; for (const u of UPGRADES) if (u.eff === eff) s += u.val * lvl(u.id); return s; }
 function effMul(eff) { let m = 1; for (const u of UPGRADES) if (u.eff === eff) m *= Math.pow(u.val, lvl(u.id)); return m; }
-function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul') * (eggMachine('founder') ? 1 + EGGS.founder.click : 1) * clickFrenzyMul() * (1 + LEGACY.click * legacyPts()) * (hasSkill('fibre') ? skillVal('fibre') : 1); }
+function clickValue() { return focusMul() * (CLICK.base + effSum('clickAdd')) * effMul('clickMul') * (eggMachine('founder') ? 1 + EGGS.founder.click : 1) * clickFrenzyMul() * (1 + LEGACY.click * legacyPts()) * (hasSkill('fibre') ? skillVal('fibre') : 1); }
 function critChance() { return clamp(CLICK.critChance + effSum('critChance'), 0, 1); }
 function critMult() { return CLICK.critMult + effSum('critMult'); }
 function comboMaxSteps() { return CLICK.comboMax + effSum('comboMax'); }
@@ -254,7 +255,7 @@ function placePue(p) { const pt = placeType(p); return pt.rackSlots ? Math.max(P
 function kwhPrice(p) { const r = regionById(p.region); return certKwhMul(p) * placeType(p).kwh * (r ? r.kwh : 1) * effMul('kwhMul') * (p.type === 'home' ? effMul('homeElecMul') : 1); }
 // Coûts mensuels d'un lieu (un lieu coupé ne coûte rien)
 function placeCosts(p, ms) {
-  const z = { elec: 0, water: 0, rent: 0, net: 0, ins: 0, secu: 0, ops: 0, salary: 0, audit: 0, total: 0, kw: 0, fps: 0 };
+  const z = { elec: 0, water: 0, rent: 0, net: 0, netBase: 0, netTransit: 0, ins: 0, secu: 0, ops: 0, salary: 0, coffee: 0, audit: 0, total: 0, kw: 0, fps: 0 };
   if (p.off) return z;
   const pt = placeType(p); ms = ms || machinesIn(p.id);
   const W = ms.reduce((a, m) => a + machineW(m), 0), kwhIT = W * PLACE.hoursPerMonth / 1000;
@@ -263,7 +264,9 @@ function placeCosts(p, ms) {
   z.elec = kwhIT * placePue(p) * kwhPrice(p);
   z.water = kwhIT * pt.water;
   z.rent = pt.rent; z.ins = pt.ins;
-  z.net = pt.net + pt.netPerFps * fps;
+  // forfait au prorata du remplissage (au moins PLACE.netMin) + transit selon la production
+  const cap = placeCap(p), fill = Math.max(PLACE.netMin, cap ? Math.min(1, placeUsed(p.id) / cap) : 0);
+  z.netBase = pt.net * fill; z.netTransit = pt.netPerFps * fps; z.net = z.netBase + z.netTransit;
   const oc = placeOpsCosts(p); z.ops = oc.backup + oc.maint; z.secu = oc.phys;
   z.total = z.elec + z.water + z.rent + z.net + z.ins + z.ops + z.secu;
   return z;
@@ -274,6 +277,7 @@ function billEstimate() {
   for (const p of S.places) { const c = placeCosts(p, by[p.id] || []); for (const k of BILLS.cats) b[k] += c[k]; b.total += c.total; }
   const sm = secMonthly(); b.secu += sm; b.total += sm;
   b.salary = salaryTotal(); b.total += b.salary;
+  b.coffee = coffeeMonthly(); b.total += b.coffee;
   b.audit = certMonthly(); b.total += b.audit;
   const lk = S.links.reduce((a, l) => a + linkMonthly(l), 0); b.net += lk; b.total += lk;
   return b;
@@ -301,7 +305,7 @@ const allMaxed = m => MACHINE_UPS.every(u => mupLvl(m, u.id) >= u.max);
 const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
 const machineW = m => TIERS[m.tier].w + (isPve(m) ? (m.vms || 0) * PVE.vmW : 0);
 // production de base : un nœud Proxmox produit via ses VM libres (non louées à des clients)
-const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) : TIERS[m.tier].fps;
+const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) * (isEgg(m, 'pve') ? 1 + EGGS.pve.fps : 1) : TIERS[m.tier].fps;
 function globalFpsMul() { return (1 + ACH.bonus * achCount()) * (1 + LEGACY.prod * legacyPts()) * (hasSkill('rootworld') ? skillVal('rootworld') : 1); }
 // production brute d'une machine installée (sans pannes ni bridage) ; G.prod.gmul = bonus globaux, calculés une fois par computeProd
 const rawFps = (m, mul) => baseFps(m) * (1 + machineBonus(m)) * (mul[m.tier] || 1) * G.prod.gmul;

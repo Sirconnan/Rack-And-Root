@@ -418,3 +418,12 @@ details.help p{margin:8px 0 0}
   #storm{padding-left:max(12px, calc((100% - 1400px) / 2)); padding-right:max(12px, calc((100% - 1400px) / 2))}
   #victory{padding-left:max(14px, calc((100% - 900px) / 2)); padding-right:max(14px, calc((100% - 900px) / 2))}
 }
+
+/* === UI: shell (v1.2.0) === */
+.shell-out{max-height:none; height:46vh; min-height:200px; overflow:auto; font-size:12px; margin-top:0; -webkit-user-select:text; user-select:text}
+.shell-in{display:flex; gap:6px; align-items:center; margin-top:8px}
+.shell-in .txt{flex:1; min-width:0}
+.shell-ps{color:var(--green); font-size:12px; white-space:nowrap}
+@media (max-width:420px){ .shell-ps{display:none} }
+.mach.egg-pve{border-color:#ff7a1a !important; background:linear-gradient(90deg,#3a1a05,#140802 80%) !important; box-shadow:0 0 14px #ff7a1a88}
+.mach.egg-pve b,.mhead.egg-pve b,#rootshell.egg-pve{color:#ffb070}
