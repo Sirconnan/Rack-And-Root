@@ -1,11 +1,18 @@
 # Historique des versions
 
+## 1.1.0 — Arbre de compétences
+- Nouvel écran Plus → Compétences : 4 branches (Économie, Sécurité, Infra et ops, Clients) + « Root du monde ».
+- 5 points de compétence par victoire contre La Grande Tempête (une fois par partie), conservés pour toujours. Choix définitifs.
+- « New Game+ » s'appelle maintenant « Renaissance ». Les points d'héritage restent en plus de l'arbre.
+- Une sauvegarde qui a déjà gagné reçoit ses 5 points automatiquement.
+- Correctif : la ligne « Machines » de l'écran de victoire, et le revenu affiché après les auto-tests.
+
 ## 1.0.0 — version finale
 - Projet APK finalisé, docs à jour, contrôles finaux (auto-tests, traductions, console, performances).
 
 ## 0.9.x — Fin du jeu
 - Objectif « Bouclier mondial », La Grande Tempête (2 min 30), cinématique de victoire et crédits.
-- New Game+ « Open-sourcer ta stack » avec points d'héritage. Écran Aide.
+- Nouvelle partie avec points d'héritage (aujourd'hui « Renaissance »). Écran Aide.
 - PRA maillé détaillé par continent, nœud Proxmox dans « Installer ».
 
 ## 0.8.x — Bonus et secrets

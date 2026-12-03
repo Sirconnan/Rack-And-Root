@@ -235,6 +235,14 @@
  - D77 VulnWatch : filtre « Me concerne » retiré (demande joueur). Les CVE corrigées chez nous
        gardent l'étiquette « Me concerne » dans « Toutes » / « Fermées ».
  - D76 Plus de pastille de notification sur VulnWatch (onglet Plus et tuile) : demande joueur.
+ APRÈS 1.0 (v1.1.0)
+ - D92 Arbre de compétences (demande joueur) : 5 points par victoire contre La Grande Tempête
+       (une fois par partie), conservés pour toujours, choix définitifs (pas de réinitialisation).
+       4 branches de 4 compétences (1, 1, 2, 3 points), chacune exige la précédente ; la
+       compétence ultime (5 points) exige 2 branches terminées. Total : 33 points.
+       Les points d'héritage automatiques sont conservés en plus. « New Game+ » devient
+       « Renaissance » (« Rebirth » en anglais). Une sauvegarde qui a déjà gagné reçoit 5 points.
+
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub
        Actions, clé debug stable, icônes et splash générés, portrait), docs FR mises à jour et
@@ -255,8 +263,8 @@
        la victoire est garantie, le score dépend de toi. Pas d'attaques ni d'incidents ordinaires
        pendant la tempête.
  - D87 Victoire : la carte s'illumine, feux d'artifice, message, récapitulatif, crédits
-       (dont po-mmariet et proxy-rasp), puis « Continuer » (mode infini) ou New Game+.
- - D88 New Game+ : points d'héritage = 10 + 0,2/succès + 1/certification + 0,2/client signé
+       (dont po-mmariet et proxy-rasp), puis « Continuer » (mode infini) ou Renaissance.
+ - D88 Renaissance (ex-New Game+) : points d'héritage = 10 + 0,2/succès + 1/certification + 0,2/client signé
        + 0,5/heure de jeu. Chaque point : production et clics +4 %, +100 $ au départ.
        On garde les succès, les réglages, l'accès admin et le nom de l'entreprise (proposé à
        nouveau). Le tutoriel et les mini-tutos ne reviennent pas.
@@ -698,6 +706,13 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 details.help summary{font-weight:700; cursor:pointer; color:var(--green)}
 details.help p{margin:8px 0 0}
 
+.sk-branch{border-left:2px solid var(--line); padding-left:10px; margin-bottom:6px}
+.sk-node.own{border-color:var(--green); box-shadow:inset 0 0 12px #39ff8822}
+.sk-node.own .up-name{color:var(--green)}
+.sk-node.open{border-color:var(--gold); animation:skpulse 1.4s infinite alternate}
+@keyframes skpulse{from{box-shadow:0 0 0 #ffd44700}to{box-shadow:0 0 12px #ffd44766}}
+.sk-node.locked{opacity:.55}
+
 /* === UI: tutorial === */
 #tut{position:fixed; inset:0; z-index:78; pointer-events:none}
 .tut-spot{position:absolute; border-radius:12px; border:2px solid var(--gold); box-shadow:0 0 0 9999px #000a, 0 0 18px var(--gold); transition:all .25s; display:none}
@@ -763,8 +778,8 @@ details.help p{margin:8px 0 0}
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.0.0';
-const SAVE_VERSION = 12;
+const APP_VERSION = '1.1.0';
+const SAVE_VERSION = 13;
 const GAME_ID = 'rack-and-root';
 const PHASE = 10;
 
@@ -1316,8 +1331,32 @@ const ENDGAME = { conts:['europe','amerique','asie','afrique','oceanie'], meshMi
 // Tempête : durée en secondes (temps réel), phases [début s, paquets/s], dégâts d'un paquet au bouclier (%), plancher du bouclier,
 // soin par paquet touché, part interceptée automatiquement selon la défense moyenne
 const STORM = { durSec:150, phases:[[0, 2], [30, 5], [90, 8], [140, 12]], dmg:0.7, floor:22, heal:0.4, autoMax:0.6, maxPackets:70, flySec:[2.2, 3.6] };
-// New Game+ (« Open-sourcer ta stack ») : points d'héritage, bonus permanents par point
+// Renaissance : points d'héritage, bonus permanents par point
 const LEGACY = { base:10, perAch:0.2, perCert:1, perClient:0.2, perHour:0.5, prod:0.04, click:0.04, money:100 };
+
+/* === DATA: arbre de compétences === */
+// Points gagnés à chaque victoire contre La Grande Tempête (une fois par partie), conservés pour toujours, choix définitifs.
+// branch = colonne · cost = points · ordre = ordre de déblocage dans la branche · val = valeur de l'effet
+const SKILLS = { perWin:5, finalNeed:2 };
+const SKILL_TREE = [
+  { id:'angel',    br:'eco',  icon:'👼', cost:1, val:5000 },     // +5 000 $ au départ (et tout de suite)
+  { id:'fibre',    br:'eco',  icon:'🧵', cost:1, val:2 },        // clics ×2
+  { id:'loyal',    br:'eco',  icon:'💞', cost:2, val:0.8 },      // churn ×0,8
+  { id:'unicorn',  br:'eco',  icon:'🦄', cost:3, val:1.5 },      // revenus des followers ×1,5
+  { id:'harden',   br:'sec',  icon:'🧱', cost:1, val:['fail2ban','noroot'] }, // mesures offertes au départ
+  { id:'intel',    br:'sec',  icon:'🕵️', cost:1, val:1.5 },      // Threat Intel ×1,5
+  { id:'patch',    br:'sec',  icon:'🩹', cost:2, val:0.7 },      // patchs CVE ×0,7
+  { id:'zerotrust',br:'sec',  icon:'🔐', cost:3, val:0.9 },      // réussite des attaques ×0,9
+  { id:'ansible',  br:'ops',  icon:'🤖', cost:1, val:1 },        // RAM niveau 1 offerte sur chaque nouvelle machine
+  { id:'evofast',  br:'ops',  icon:'⏫', cost:1, val:0.75 },     // évolution ×0,75
+  { id:'debt',     br:'ops',  icon:'📉', cost:2, val:0.7 },      // dette technique ×0,7
+  { id:'turnkey',  br:'ops',  icon:'🏗️', cost:3, val:0.8 },      // lieux ×0,8
+  { id:'network',  br:'cli',  icon:'📇', cost:1, val:1 },        // +1 offre en attente
+  { id:'salesman', br:'cli',  icon:'💼', cost:1, val:1.1 },      // contrats ×1,1
+  { id:'auditor',  br:'cli',  icon:'📋', cost:2, val:[0.7, 0.5] }, // audits : prix ×0,7, durée ×0,5
+  { id:'pradna',   br:'cli',  icon:'🔁', cost:3, val:0.99 },     // bascule PRA ≥ 99 %
+  { id:'rootworld',br:'final',icon:'🌍', cost:5, val:2 } ];      // production ×2, bouclier 2× plus solide pendant la tempête
+const SKILL_BRANCHES = ['eco','sec','ops','cli'];
 
 /* === DATA: save === */
 const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
@@ -1363,7 +1402,7 @@ const MORE_VIEWS = [
   {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln'},
   {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients'},
   {id:'team', icon:'👥', key:'view_team'}, {id:'achievements', icon:'🏆', key:'view_ach'},
-  {id:'stats', icon:'📊', key:'view_stats'}, {id:'endgame', icon:'🌐', key:'view_endgame'},
+  {id:'stats', icon:'📊', key:'view_stats'}, {id:'endgame', icon:'🌐', key:'view_endgame'}, {id:'skills', icon:'🌳', key:'view_skills'},
   {id:'help', icon:'❓', key:'view_help'}, {id:'settings', icon:'⚙️', key:'view_settings'}
 ];
 const SOON = {};
@@ -1384,10 +1423,23 @@ fr: {
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
-  view_endgame:'Objectif final', view_help:'Aide', st_machines:'Machines',
+  view_endgame:'Objectif final', view_help:'Aide', view_skills:'Compétences',
+  sk_pts:'{n} point(s) à dépenser', sk_help:'Bats La Grande Tempête pour gagner {n} points, une fois par partie. Les compétences restent pour toujours, même après une Renaissance. Attention : chaque choix est définitif.',
+  sk_learn:'Apprendre · {n} pt(s)', sk_cost:'{n} pt(s)', sk_need:'Nécessite : {s}', sk_need_final:'Nécessite {n} branches terminées', sk_won:'+{n} points de compétence (Plus → Compétences)',
+  sk_confirm:'Apprendre « {s} » pour {n} point(s) ? Ce choix est définitif.',
+  skb_eco:'💵 Économie', skb_sec:'🛡️ Sécurité', skb_ops:'🧰 Infra et ops', skb_cli:'🤝 Clients', skb_final:'Compétence ultime',
+  sk_angel:'Business angel', skd_angel:'+5 000 $ au départ de chaque partie (et tout de suite).', sk_fibre:'Fibre optique', skd_fibre:'Tes clics rapportent 2× plus.',
+  sk_loyal:'Audience fidèle', skd_loyal:'Les followers se désabonnent 20 % moins vite.', sk_unicorn:'Licorne', skd_unicorn:'Revenus des followers ×1,5.',
+  sk_harden:'Durcissement', skd_harden:'fail2ban et « root désactivé » offerts dès le départ.', sk_intel:'Renseignement', skd_intel:'+50 % de Threat Intel gagnée.',
+  sk_patch:'Patch Tuesday', skd_patch:'Patchs de CVE 30 % moins chers.', sk_zerotrust:'Zero Trust natif', skd_zerotrust:'Toutes les attaques réussissent 10 % moins souvent.',
+  sk_ansible:'Ansible', skd_ansible:'Chaque machine arrive avec la RAM niveau 1.', sk_evofast:'Évolution rapide', skd_evofast:'Faire évoluer une machine coûte 25 % de moins.',
+  sk_debt:'Dette maîtrisée', skd_debt:'La dette technique monte 30 % moins vite.', sk_turnkey:'DC clé en main', skd_turnkey:'Les lieux coûtent 20 % de moins.',
+  sk_network:'Réseau pro', skd_network:'+1 offre client en attente.', sk_salesman:'Commercial né', skd_salesman:'Les contrats rapportent 10 % de plus.',
+  sk_auditor:'Auditeur ami', skd_auditor:'Audits de certification 30 % moins chers et 2× plus courts.', sk_pradna:'PRA dans l\'ADN', skd_pradna:'Une bascule PRA réussit au moins 99 % du temps.',
+  sk_rootworld:'Root du monde', skd_rootworld:'Production ×2, et le bouclier perd 2× moins pendant La Grande Tempête.',
   cont_europe:'Europe', cont_amerique:'Amériques', cont_asie:'Asie', cont_afrique:'Afrique', cont_oceanie:'Océanie',
   end_title:'Bouclier mondial', end_intro:'Protège Internet tout entier. Remplis ces conditions pour déclencher La Grande Tempête : une attaque mondiale coordonnée que tes défenses doivent encaisser.',
-  end_won:'Internet est resté debout. Tu peux continuer en mode infini ou recommencer en New Game+.', end_reqs:'Conditions',
+  end_won:'Internet est resté debout. Tu peux continuer en mode infini ou faire une Renaissance.', end_reqs:'Conditions',
   end_req_hyper:'Un campus hyperscale sur chaque continent ({n}/5)', end_req_mesh:'Campus reliés en PRA maillé : un seul réseau, et sur chaque continent un campus relié à 2 autres au moins ({n}/5)', end_links:'{n} lien(s)',
   end_req_soc:'SOC 24/7 : SOC managé + {m} analystes SOC ({n}/{m})', end_replay:'Revoir la victoire', end_ready_t:'Le Bouclier mondial est prêt', end_ready:'Plus → Objectif final : lance La Grande Tempête quand tu veux.',
   storm_start:'Lancer La Grande Tempête', storm_q:'Lancer La Grande Tempête ? 2 min 30 d\'attaque mondiale. Touche les paquets pour aider tes défenses !',
@@ -1395,8 +1447,8 @@ fr: {
   storm_ph0:'Phase 1 · Reconnaissance massive', storm_ph1:'Phase 2 · DDoS planétaire', storm_ph2:'Phase 3 · Ransomwares et APT', storm_ph3:'Dernière vague !',
   storm_cnt:'Bloqués {b} · détruits à la main {tp} · encaissés {h}',
   win_title:'Victoire !', win_msg:'Internet est resté debout grâce à {c}.', win_blocked:'Attaques bloquées', win_storm:'Bouclier à la fin de la tempête', win_tapped:'Paquets détruits à la main',
-  win_continue:'Continuer (mode infini)', ngp_btn:'New Game+ : open-sourcer ta stack (+{n} points)',
-  ngp_q:'Recommencer une partie avec +{n} points d\'héritage ? Production et clics +{p} % pour toujours, succès conservés.',
+  win_continue:'Continuer (mode infini)', ngp_btn:'Renaissance (+{n} points d\'héritage)',
+  ngp_q:'Renaissance : recommencer une partie avec +{n} points d\'héritage ? Production et clics +{p} % pour toujours. Succès et compétences conservés.',
   ngp_have:'Héritage : {n} points · production et clics +{p} %',
   credits:'— CRÉDITS —\nConception et direction : Medrick Mariet\nPoste du fondateur : po-mmariet\nProxy originel : proxy-rasp\nInfrastructure : Debian, Proxmox VE, Ceph, Linux\nDéveloppement : Claude (Anthropic)\nMerci aux admins sys qui patchent le vendredi soir\net à tous ceux qui gardent Internet debout. 🐧',
   help_intro:'Tout ce qu\'il faut savoir pour jouer. Touche un titre pour l\'ouvrir.',
@@ -1413,9 +1465,9 @@ fr: {
   help_certs_t:'📜 Certifications', help_certs:'Chaque datacenter passe ses propres certifications (Ops, sous les sauvegardes) : audit payant, prérequis concrets, audit annuel. Elles ouvrent des clients mieux payés.',
   help_incidents_t:'🚨 Incidents', help_incidents:'Panne de courant, canicule, incendie… Une carte te laisse 30 s pour choisir : PRA, intervention payante ou attendre. L\'alimentation secourue et certains employés en règlent tout seuls.',
   help_fun_t:'✨ Bonus', help_fun:'Les paquets dorés traversent l\'écran de temps en temps : touche-les ! Les succès donnent +1 % de production chacun. Certains noms de machines cachent des surprises…',
-  help_end_t:'🌐 Fin du jeu', help_end:'Un campus sur chaque continent reliés en PRA maillé, ISO 27001 + HDS + SecNumCloud et un SOC 24/7 déclenchent La Grande Tempête. Gagne-la, puis continue ou recommence en New Game+ avec des bonus permanents.',
+  help_end_t:'🌐 Fin du jeu', help_end:'Un campus sur chaque continent reliés en PRA maillé, ISO 27001 + HDS + SecNumCloud et un SOC 24/7 déclenchent La Grande Tempête. Gagne-la : tu reçois 5 points de compétence (Plus → Compétences), puis continue ou fais une Renaissance avec des bonus permanents.',
   help_save_t:'💾 Sauvegarde', help_save:'Sauvegarde automatique toutes les 15 s, 3 emplacements. Exporte ta partie (Paramètres) pour la garder ou la passer du navigateur à l\'APK.',
-  ach_storm_t:'Bouclier mondial', ach_storm_d:'Survivre à La Grande Tempête.', ach_ngplus_t:'Open source', ach_ngplus_d:'Commencer un New Game+.',
+  ach_storm_t:'Bouclier mondial', ach_storm_d:'Survivre à La Grande Tempête.', ach_ngplus_t:'Renaissance', ach_ngplus_d:'Faire une première Renaissance.',
   bal_clients:'Revenus clients', bal_tier:'Prochain palier de machine',
   locked_evolve:'Fais évoluer un {p} (ses 4 améliorations au max, dans sa fiche) pour débloquer ce palier.', locked_place:'Achète d\'abord : {p}',
   unlock_tier_t:'Nouveau palier débloqué !', unlock_tier:'{t} est maintenant en vente dans la boutique.',
@@ -1543,7 +1595,7 @@ fr: {
   pve_need_nodes:'Requiert {n} nœuds Proxmox ({h}/{n})',
   up_corosync:'Cluster Proxmox (corosync)', up_ceph:'Stockage Ceph', up_pveha:'Haute disponibilité (HA)',
   effd_corosync:'+2 VM par nœud · migration à chaud pendant les redémarrages (patchs sans coupure client)', effd_ceph:'+15 % de prod des VM · pannes matérielles 2× plus courtes', effd_pveha:'Un nœud tombe ? Ses VM redémarrent ailleurs en ~3 min. Requis pour le SLA 99,99 %',
-  st_company:'Entreprise', st_clients:'Clients actifs / signés', st_certs:'Certifications', st_cl_income:'Revenus clients',
+  st_machines:'Machines', st_company:'Entreprise', st_clients:'Clients actifs / signés', st_certs:'Certifications', st_cl_income:'Revenus clients',
   tut_earn_t:'💵 Il te manque des $', tut_earn:'Retourne sur le terminal et tape pour gagner de quoi payer la prochaine étape. Le tuto reprend tout seul dès que tu as assez.',
   tut_earn_left:'Encore {v} à gagner (objectif : {n}).', tut_time_on:'⏱️ Fin du tuto : le temps s\'écoule maintenant normalement (1 jour = 20 s).',
   tut_first_block:'🛡 Première attaque bloquée par fail2ban ! Retrouve-la dans Sécurité → Journal.',
@@ -1753,7 +1805,7 @@ fr: {
   rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
   rec_mismatch:'Les deux séquences diffèrent. Recommence.', rec_badlen:'Il faut entre {a} et {b} actions en moins de 60 s.',
   rec_finish:'Terminer', rec_count:'{n} actions',
-  test_endgame:'Fin du jeu, héritage', test_unlock:'Déblocages progressifs', test_ach:'Succès, easter eggs, paquet doré', test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
+  test_skills:'Arbre de compétences', test_endgame:'Fin du jeu, héritage', test_unlock:'Déblocages progressifs', test_ach:'Succès, easter eggs, paquet doré', test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
   test_fmt:'Formatage des nombres', test_migrate:'Migration de sauvegarde', test_hash:'Constante de la combinaison', test_storage:'Stockage local',
   test_all_ok:'✅ Tous les tests passent', test_fail:'❌ {n} test(s) en échec',
   int_click:'Valeur du clic', int_crit:'Chance critique', int_critmult:'Multiplicateur critique', int_combo:'Combo max (paliers)',
@@ -1772,10 +1824,23 @@ en: {
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
-  view_endgame:'Final goal', view_help:'Help', st_machines:'Machines',
+  view_endgame:'Final goal', view_help:'Help', view_skills:'Skills',
+  sk_pts:'{n} point(s) to spend', sk_help:'Beat The Great Storm to earn {n} points, once per game. Skills stay forever, even after a Rebirth. Careful: every choice is final.',
+  sk_learn:'Learn · {n} pt(s)', sk_cost:'{n} pt(s)', sk_need:'Requires: {s}', sk_need_final:'Requires {n} completed branches', sk_won:'+{n} skill points (More → Skills)',
+  sk_confirm:'Learn "{s}" for {n} point(s)? This choice is final.',
+  skb_eco:'💵 Economy', skb_sec:'🛡️ Security', skb_ops:'🧰 Infra and ops', skb_cli:'🤝 Clients', skb_final:'Ultimate skill',
+  sk_angel:'Business angel', skd_angel:'+5,000 $ at the start of each game (and right now).', sk_fibre:'Fiber optics', skd_fibre:'Your clicks earn 2× more.',
+  sk_loyal:'Loyal audience', skd_loyal:'Followers unsubscribe 20% slower.', sk_unicorn:'Unicorn', skd_unicorn:'Follower income ×1.5.',
+  sk_harden:'Hardening', skd_harden:'fail2ban and "root disabled" free from the start.', sk_intel:'Intelligence', skd_intel:'+50% Threat Intel earned.',
+  sk_patch:'Patch Tuesday', skd_patch:'CVE patches 30% cheaper.', sk_zerotrust:'Native Zero Trust', skd_zerotrust:'All attacks succeed 10% less often.',
+  sk_ansible:'Ansible', skd_ansible:'Every machine comes with RAM level 1.', sk_evofast:'Fast evolution', skd_evofast:'Evolving a machine costs 25% less.',
+  sk_debt:'Debt under control', skd_debt:'Technical debt grows 30% slower.', sk_turnkey:'Turnkey DC', skd_turnkey:'Sites cost 20% less.',
+  sk_network:'Pro network', skd_network:'+1 pending client offer.', sk_salesman:'Born salesman', skd_salesman:'Contracts pay 10% more.',
+  sk_auditor:'Friendly auditor', skd_auditor:'Certification audits 30% cheaper and 2× shorter.', sk_pradna:'DRP in the DNA', skd_pradna:'A DRP failover succeeds at least 99% of the time.',
+  sk_rootworld:'Root of the world', skd_rootworld:'Output ×2, and the shield loses 2× less during The Great Storm.',
   cont_europe:'Europe', cont_amerique:'Americas', cont_asie:'Asia', cont_afrique:'Africa', cont_oceanie:'Oceania',
   end_title:'Global Shield', end_intro:'Protect the whole Internet. Meet these conditions to trigger The Great Storm: a coordinated worldwide attack your defenses must withstand.',
-  end_won:'The Internet stayed up. You can keep playing in endless mode or start a New Game+.', end_reqs:'Conditions',
+  end_won:'The Internet stayed up. You can keep playing in endless mode or start a Rebirth.', end_reqs:'Conditions',
   end_req_hyper:'A hyperscale campus on every continent ({n}/5)', end_req_mesh:'Campuses linked as a DRP mesh: one network, and on each continent a campus linked to at least 2 others ({n}/5)', end_links:'{n} link(s)',
   end_req_soc:'24/7 SOC: managed SOC + {m} SOC analysts ({n}/{m})', end_replay:'Replay the victory', end_ready_t:'The Global Shield is ready', end_ready:'More → Final goal: launch The Great Storm whenever you want.',
   storm_start:'Launch The Great Storm', storm_q:'Launch The Great Storm? 2 min 30 of worldwide attack. Tap the packets to help your defenses!',
@@ -1783,8 +1848,8 @@ en: {
   storm_ph0:'Phase 1 · Massive reconnaissance', storm_ph1:'Phase 2 · Planetary DDoS', storm_ph2:'Phase 3 · Ransomware and APTs', storm_ph3:'Final wave!',
   storm_cnt:'Blocked {b} · destroyed by hand {tp} · absorbed {h}',
   win_title:'Victory!', win_msg:'The Internet stayed up thanks to {c}.', win_blocked:'Attacks blocked', win_storm:'Shield at the end of the storm', win_tapped:'Packets destroyed by hand',
-  win_continue:'Continue (endless mode)', ngp_btn:'New Game+: open-source your stack (+{n} points)',
-  ngp_q:'Start a new game with +{n} legacy points? Output and clicks +{p}% forever, achievements kept.',
+  win_continue:'Continue (endless mode)', ngp_btn:'Rebirth (+{n} legacy points)',
+  ngp_q:'Rebirth: start a new game with +{n} legacy points? Output and clicks +{p}% forever. Achievements and skills kept.',
   ngp_have:'Legacy: {n} points · output and clicks +{p}%',
   credits:'— CREDITS —\nDesign and direction: Medrick Mariet\nFounder\'s desk: po-mmariet\nOriginal proxy: proxy-rasp\nInfrastructure: Debian, Proxmox VE, Ceph, Linux\nDevelopment: Claude (Anthropic)\nThanks to the sysadmins who patch on Friday nights\nand to everyone keeping the Internet up. 🐧',
   help_intro:'Everything you need to know to play. Tap a title to open it.',
@@ -1801,9 +1866,9 @@ en: {
   help_certs_t:'📜 Certifications', help_certs:'Each datacenter earns its own certifications (Ops, below backups): paid audit, concrete prerequisites, yearly audit. They open better-paying clients.',
   help_incidents_t:'🚨 Incidents', help_incidents:'Power outage, heatwave, fire… A card gives you 30 s to choose: DRP, paid response or wait. Backup power and some employees handle some on their own.',
   help_fun_t:'✨ Bonus', help_fun:'Golden packets cross the screen now and then: tap them! Achievements give +1% output each. Some machine names hide surprises…',
-  help_end_t:'🌐 Endgame', help_end:'A campus on every continent linked as a DRP mesh, ISO 27001 + HDS + SecNumCloud and a 24/7 SOC trigger The Great Storm. Win it, then keep going or restart in New Game+ with permanent bonuses.',
+  help_end_t:'🌐 Endgame', help_end:'A campus on every continent linked as a DRP mesh, ISO 27001 + HDS + SecNumCloud and a 24/7 SOC trigger The Great Storm. Win it: you get 5 skill points (More → Skills), then keep going or start a Rebirth with permanent bonuses.',
   help_save_t:'💾 Saving', help_save:'Autosave every 15 s, 3 slots. Export your game (Settings) to keep it or move it between the browser and the APK.',
-  ach_storm_t:'Global Shield', ach_storm_d:'Survive The Great Storm.', ach_ngplus_t:'Open source', ach_ngplus_d:'Start a New Game+.',
+  ach_storm_t:'Global Shield', ach_storm_d:'Survive The Great Storm.', ach_ngplus_t:'Rebirth', ach_ngplus_d:'Do a first Rebirth.',
   bal_clients:'Client revenue', bal_tier:'Next machine tier',
   locked_evolve:'Evolve a {p} (all 4 upgrades maxed, in its sheet) to unlock this tier.', locked_place:'Buy first: {p}',
   unlock_tier_t:'New tier unlocked!', unlock_tier:'{t} is now on sale in the shop.',
@@ -1928,7 +1993,7 @@ en: {
   pve_need_nodes:'Requires {n} Proxmox nodes ({h}/{n})',
   up_corosync:'Proxmox cluster (corosync)', up_ceph:'Ceph storage', up_pveha:'High availability (HA)',
   effd_corosync:'+2 VMs per node · live migration during reboots (patches without client downtime)', effd_ceph:'+15% VM output · hardware failures 2× shorter', effd_pveha:'A node goes down? Its VMs restart elsewhere in ~3 min. Required for the 99.99% SLA',
-  st_company:'Company', st_clients:'Active / signed clients', st_certs:'Certifications', st_cl_income:'Client revenue',
+  st_machines:'Machines', st_company:'Company', st_clients:'Active / signed clients', st_certs:'Certifications', st_cl_income:'Client revenue',
   tut_earn_t:'💵 Short on $', tut_earn:'Go back to the terminal and tap to earn enough for the next step. The tutorial resumes by itself as soon as you have enough.',
   tut_earn_left:'{v} left to earn (goal: {n}).', tut_time_on:'⏱️ Tutorial done: time now flows normally (1 day = 20 s).',
   tut_first_block:'🛡 First attack blocked by fail2ban! Find it in Security → Log.',
@@ -2138,7 +2203,7 @@ en: {
   rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
   rec_mismatch:'The two sequences differ. Start over.', rec_badlen:'You need {a} to {b} actions within 60 s.',
   rec_finish:'Finish', rec_count:'{n} actions',
-  test_endgame:'Endgame, legacy', test_unlock:'Progressive unlocks', test_ach:'Achievements, easter eggs, golden packet', test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
+  test_skills:'Skill tree', test_endgame:'Endgame, legacy', test_unlock:'Progressive unlocks', test_ach:'Achievements, easter eggs, golden packet', test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
   test_fmt:'Number formatting', test_migrate:'Save migration', test_hash:'Combination constant', test_storage:'Local storage',
   test_all_ok:'✅ All tests pass', test_fail:'❌ {n} test(s) failing',
   int_click:'Tap value', int_crit:'Crit chance', int_critmult:'Crit multiplier', int_combo:'Max combo (steps)',
@@ -2237,7 +2302,7 @@ function defaultState() {
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
-    flags: { welcomed: false, firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] }, storm: { done: false }, ngp: { n: 0, points: 0 }, legacyCompany: null,
+    flags: { welcomed: false, firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] }, storm: { done: false }, ngp: { n: 0, points: 0 }, legacyCompany: null, skills: { pts: 0, own: {} },
     lastExportPlay: 0, lastSeen: Date.now(), created: Date.now(), savedAt: 0
   };
 }
@@ -2255,13 +2320,13 @@ const lvl = id => S.upgrades[id] || 0;
 function upCost(u, n) { return Math.ceil(u.base * Math.pow(u.growth, n)); }
 function effSum(eff) { let s = 0; for (const u of UPGRADES) if (u.eff === eff) s += u.val * lvl(u.id); return s; }
 function effMul(eff) { let m = 1; for (const u of UPGRADES) if (u.eff === eff) m *= Math.pow(u.val, lvl(u.id)); return m; }
-function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul') * (eggMachine('founder') ? 1 + EGGS.founder.click : 1) * clickFrenzyMul() * (1 + LEGACY.click * legacyPts()); }
+function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul') * (eggMachine('founder') ? 1 + EGGS.founder.click : 1) * clickFrenzyMul() * (1 + LEGACY.click * legacyPts()) * (hasSkill('fibre') ? skillVal('fibre') : 1); }
 function critChance() { return clamp(CLICK.critChance + effSum('critChance'), 0, 1); }
 function critMult() { return CLICK.critMult + effSum('critMult'); }
 function comboMaxSteps() { return CLICK.comboMax + effSum('comboMax'); }
 function comboMult() { return 1 + Math.floor(G.combo) * CLICK.comboStep; }
-function arpu() { return ECONOMY.arpu * effMul('arpuMul') * repMul(); }
-function churnRate() { return ECONOMY.churn * effMul('churnMul'); }
+function arpu() { return ECONOMY.arpu * effMul('arpuMul') * repMul() * (hasSkill('unicorn') ? skillVal('unicorn') : 1); }
+function churnRate() { return ECONOMY.churn * effMul('churnMul') * (hasSkill('loyal') ? skillVal('loyal') : 1); }
 function incomePerSec() { return S.followers * arpu() * (G.avail == null ? 1 : G.avail); }
 // Départs de visiteurs : coupure non couverte par la redondance, et solde négatif
 function extraChurn() { return (1 - (G.avail == null ? 1 : G.avail)) * OPS.outageChurn + (S.money < 0 ? BILLS.debtChurn : 0); }
@@ -2323,7 +2388,7 @@ const maxTierAvailable = () => Math.max(...S.places.map(p => placeType(p).maxTie
 const racksLeft = p => { const pt = placeType(p); return pt.rackSlots ? Math.ceil(pt.slots / pt.rackSlots) - (pt.racksIncl || 0) - (p.racks || 0) : 0; };
 const rackCost = p => Math.ceil(placeType(p).rackCost * Math.pow(PLACE.rackGrowth, p.racks || 0));
 const placesOfType = type => S.places.filter(p => p.type === type);
-const placeCost = type => Math.ceil(PLACE_TYPES[type].cost * Math.pow(PLACE.costGrowth, placesOfType(type).length));
+const placeCost = type => Math.ceil(PLACE_TYPES[type].cost * Math.pow(PLACE.costGrowth, placesOfType(type).length) * (hasSkill('turnkey') ? skillVal('turnkey') : 1));
 function regionsFor(type) {
   const pt = PLACE_TYPES[type], z = pt.zone;
   return REGIONS.filter(r => z === 'world' || (z === 'eu' && r.zone !== 'world') || (z === 'fr' && r.zone === 'fr'))
@@ -2428,7 +2493,7 @@ const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
 const machineW = m => TIERS[m.tier].w + (isPve(m) ? (m.vms || 0) * PVE.vmW : 0);
 // production de base : un nœud Proxmox produit via ses VM libres (non louées à des clients)
 const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) : TIERS[m.tier].fps;
-function globalFpsMul() { return (1 + ACH.bonus * achCount()) * (1 + LEGACY.prod * legacyPts()); }
+function globalFpsMul() { return (1 + ACH.bonus * achCount()) * (1 + LEGACY.prod * legacyPts()) * (hasSkill('rootworld') ? skillVal('rootworld') : 1); }
 function machineFps(m) {
   if (!m.place || inTransit(m) || isDown(m)) return 0;
   const p = placeById(m.place); if (!p || p.off) return 0;
@@ -2476,6 +2541,7 @@ function buyMachine(tier, pid) {
   const n = S.nextId++;
   const m = { id: n, tier, host: hostDefault(tier, n), place: null, ups: {}, spent: cost };
   if (isPve(m)) m.vms = PVE.vmStart;
+  if (hasSkill('ansible')) m.ups.ram = Math.max(m.ups.ram || 0, skillVal('ansible'));
   S.machines.push(m); S.stats.bought++; freshInstall(m);
   const target = pid ? placeById(pid) : S.places.find(p => fitsIn(p, tier));
   const ok = target && installMachine(m, target.id);
@@ -2505,7 +2571,7 @@ function evolveCheck(m) {
   if (next > placeType(p).maxTier) return { ok: false, msg: t('m_evolve_place', { place: placeName(p), t: tierName(next) }) };
   const extra = TIERS[next].size - TIERS[m.tier].size;
   if (placeFree(p) < extra) return { ok: false, msg: t('m_evolve_room', { n: extra - placeFree(p), t: tierName(next) }) };
-  return { ok: true, next, cost: Math.ceil(TIERS[next].base * EVOLVE.costFactor) };
+  return { ok: true, next, cost: Math.ceil(TIERS[next].base * EVOLVE.costFactor * (hasSkill('evofast') ? skillVal('evofast') : 1)) };
 }
 function evolveMachine(m) {
   const ch = evolveCheck(m);
@@ -2620,7 +2686,9 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
-  // 11 → 12 : phase 9 (fin du jeu, New Game+)
+  // 12 → 13 : arbre de compétences (une victoire déjà obtenue rapporte ses points)
+  12: d => { d.skills = d.skills || { pts: d.storm && d.storm.done ? 5 : 0, own: {} }; return d; },
+  // 11 → 12 : phase 9 (fin du jeu, Renaissance)
   11: d => { d.storm = d.storm || { done: false }; d.ngp = d.ngp || { n: 0, points: 0 }; d.legacyCompany = d.legacyCompany || null; return d; },
   // 10 → 11 : déblocages progressifs ; une partie en cours garde ce qu'elle a déjà atteint
   10: d => { const tiers = (d.machines || []).map(m => m.tier || 0), types = [...new Set((d.places || []).map(p => p.type).filter(x => x !== 'home'))];
@@ -2903,7 +2971,7 @@ function successChance(A, m) {
   let d = G.def[A.cat] ? G.def[A.cat].d : 0;
   if (A.cat === 'phys') d = p ? physDef(p) : S.places.reduce((a, x) => a + physDef(x), 0) / S.places.length;
   const debt = p ? 1 + OPS.debtAttack * (p.tech || 0) / 100 : 1;
-  return Math.min(0.95, SECURITY.success[A.sev] * (1 - d) * (m ? machineVulnFactor(m, A.cat) : 1) * debt);
+  return Math.min(0.95, SECURITY.success[A.sev] * (1 - d) * (m ? machineVulnFactor(m, A.cat) : 1) * debt * (hasSkill('zerotrust') ? skillVal('zerotrust') : 1));
 }
 function launchAttacks(dt) {
   if (!installedMachines().length || G.storm) return;
@@ -2926,7 +2994,7 @@ function resolveAttack(A, forced) {
   S.stats.attacks[out]++; S.stats.attackTypes[A.id] = (S.stats.attackTypes[A.id] || 0) + 1;
   G.atkHist.push({ t: performance.now(), o: out });
   if (out === 'blocked') {
-    const gain = (SECURITY.tiPerSev * A.sev + tiAdd()) * tiMul();
+    const gain = (SECURITY.tiPerSev * A.sev + tiAdd()) * tiMul() * (hasSkill('intel') ? skillVal('intel') : 1);
     S.ti += gain; e.by = (G.def[A.cat] && G.def[A.cat].top) || '—';
   } else if (out === 'partial') {
     downMachine(m, SECURITY.partialDays * (1 - det), 'partial');
@@ -3027,7 +3095,7 @@ function closeCve(c) {
   if (c.legend) S.stats.legendsSurvived = (S.stats.legendsSurvived || 0) + 1;
 }
 const patchBase = () => Math.max(CVE.patchMin, CVE.patchIncomeSec * Math.max(0, incomePerSec()));
-const patchUnit = () => Math.ceil(patchBase() * Math.pow(CVE.patchGrowth, S.patchN || 0));
+const patchUnit = () => Math.ceil(patchBase() * Math.pow(CVE.patchGrowth, S.patchN || 0) * (hasSkill('patch') ? skillVal('patch') : 1));
 // Coût pour patcher une partie des machines touchées : part du coût d'un patch complet
 const patchCostFor = (c, list) => Math.ceil(patchUnit() * list.length / Math.max(1, cveAffected(c).length));
 const mitigCost = c => (PACKAGES[c.pkg].cat === 'web' && hasSec('waf')) ? 0 : Math.ceil(patchBase() * CVE.mitigShare);
@@ -3206,10 +3274,10 @@ const certRevMul = p => CERTS.reduce((m, c) => m * (p && hasCert(c.id, p) && c.r
 function clientRev(c) {
   const parts = (G.vmMap || {})[c.id] || []; let best = null;
   for (const x of parts) if (!best || x[1] > best[1]) best = x;
-  return c.rev * certRevMul(best && placeById(best[0].place));
+  return c.rev * certRevMul(best && placeById(best[0].place)) * (hasSkill('salesman') ? skillVal('salesman') : 1);
 }
 const clientsIncomeSec = () => S.clients.list.reduce((a, c) => a + clientRev(c), 0) / MONTH_SEC;
-const offersMax = () => CLIENTS.offersMax + Math.floor(salesPow());
+const offersMax = () => CLIENTS.offersMax + Math.floor(salesPow()) + (hasSkill('network') ? skillVal('network') : 0);
 function vmQuote() { return Math.max(CLIENTS.vmRevMin, CLIENTS.vmRevSec * S.followers * arpu()); }
 function clientName(seg) {
   const P = CLIENT_NAMES.pre, X = CLIENT_NAMES.suf[seg], used = new Set(S.clients.list.concat(S.clients.offers).map(c => c.name));
@@ -3347,14 +3415,16 @@ function certReqs(c, p) {
   return out;
 }
 const certReady = (c, p) => certReqs(c, p).every(x => x.ok);
+const certCost = c => Math.ceil(c.cost * (hasSkill('auditor') ? skillVal('auditor')[0] : 1));
+const certDays = c => c.days * (hasSkill('auditor') ? skillVal('auditor')[1] : 1);
 const certAuditing = (id, p) => !!(pcert(p, id) && pcert(p, id).auditEnd && !pcert(p, id).ok);
 const certLabel = (id, p) => t('cert_' + id) + ' · ' + placeName(p);
 function startAudit(id, p) {
   const c = certById(id);
-  if (!c || !p || !CERT.dcTypes.includes(p.type) || hasCert(id, p) || certAuditing(id, p) || !certReady(c, p) || S.money < c.cost) { sfx('error'); return false; }
-  S.money -= c.cost; p.certs = p.certs || {};
-  p.certs[id] = { ok: false, auditStart: S.gameTime, auditEnd: S.gameTime + c.days * TIME.daySec };
-  sfx('install'); if (!G.silent) toast(t('cert_audit_start', { c: certLabel(id, p), d: t('days_n', { n: c.days }) }));
+  if (!c || !p || !CERT.dcTypes.includes(p.type) || hasCert(id, p) || certAuditing(id, p) || !certReady(c, p) || S.money < certCost(c)) { sfx('error'); return false; }
+  S.money -= certCost(c); p.certs = p.certs || {};
+  p.certs[id] = { ok: false, auditStart: S.gameTime, auditEnd: S.gameTime + certDays(c) * TIME.daySec };
+  sfx('install'); if (!G.silent) toast(t('cert_audit_start', { c: certLabel(id, p), d: t('days_n', { n: certDays(c) }) }));
   Save.soon(); return true;
 }
 function certsDay() {
@@ -3411,7 +3481,7 @@ const canSync = (a, b) => placeKm(a, b) <= PRA.syncKm;
 const linksOf = p => S.links.filter(l => l.a === p.id || l.b === p.id);
 const linkOther = (l, p) => placeById(l.a === p.id ? l.b : l.a);
 const linkTested = l => !!l.tested && S.gameTime - l.tested < PRA.testedDays * TIME.daySec;
-const failoverChance = l => Math.min(0.99, PRA.ok[linkTested(l) ? 1 : 0] + PRA.drpOk * staffPower('drp'));
+const failoverChance = l => Math.min(0.99, Math.max(hasSkill('pradna') ? skillVal('pradna') : 0, PRA.ok[linkTested(l) ? 1 : 0] + PRA.drpOk * staffPower('drp')));
 const linkRto = l => PRA.rto[l.mode] * (staffOf('drp').length ? PRA.drpRto : 1);
 function addLink(aId, bId, mode) {
   const a = placeById(aId), b = placeById(bId);
@@ -3649,6 +3719,33 @@ function goldReward() {
 }
 
 /* =====================================================================
+   === SYSTEM: arbre de compétences ===
+   ===================================================================== */
+const skillById = id => SKILL_TREE.find(k => k.id === id);
+const hasSkill = id => !!(S && S.skills && S.skills.own[id]);
+const skillVal = id => skillById(id).val;
+const skillsOfBranch = br => SKILL_TREE.filter(k => k.br === br);
+const branchDone = br => skillsOfBranch(br).every(k => hasSkill(k.id));
+// prérequis : la compétence précédente de la branche ; la finale demande 2 branches terminées
+function skillPrev(k) { const L = skillsOfBranch(k.br), i = L.indexOf(k); return i > 0 ? L[i - 1] : null; }
+function skillOpen(k) {
+  if (k.br === 'final') return SKILL_BRANCHES.filter(branchDone).length >= SKILLS.finalNeed;
+  const q = skillPrev(k); return !q || hasSkill(q.id);
+}
+function learnSkill(id) {
+  const k = skillById(id);
+  if (!k || hasSkill(id) || !skillOpen(k) || S.skills.pts < k.cost) { sfx('error'); return false; }
+  S.skills.pts -= k.cost; S.skills.own[id] = true;
+  // effets immédiats
+  if (id === 'angel') earn(k.val);
+  if (id === 'harden') { for (const x of k.val) S.sec.items[x] = true; computeDefense(); }
+  if (id === 'ansible') for (const m of S.machines) m.ups.ram = Math.max(m.ups.ram || 0, k.val);
+  computeProd(); G.bill = billEstimate(); Save.now();
+  sfx('milestone'); vib(FX.vibCrit);
+  return true;
+}
+
+/* =====================================================================
    === SYSTEM: fin du jeu ===
    ===================================================================== */
 // réseau PRA entre campus : un seul réseau qui couvre les 5 continents ; sur chaque continent, au moins un campus
@@ -3694,11 +3791,12 @@ function legacyGain() {
 }
 const legacyPts = () => (S.ngp && S.ngp.points) || 0;
 function newGamePlus() {
-  const keep = { settings: S.settings, admin: S.admin, ach: S.ach, ngp: { n: ((S.ngp && S.ngp.n) || 0) + 1, points: legacyPts() + legacyGain() },
+  const keep = { settings: S.settings, admin: S.admin, ach: S.ach, skills: S.skills, ngp: { n: ((S.ngp && S.ngp.n) || 0) + 1, points: legacyPts() + legacyGain() },
     legacyCompany: S.company ? { name: S.company.name, color: S.company.color } : S.legacyCompany || null };
   S = defaultState(); Object.assign(S, deepClone(keep));
   S.tut.active = false; S.flags.welcomed = true; for (const k of TIPS) S.flags.tips[k] = true;
-  S.money = START_MONEY + LEGACY.money * legacyPts();
+  S.money = START_MONEY + LEGACY.money * legacyPts() + (hasSkill('angel') ? skillVal('angel') : 0);
+  if (hasSkill('harden')) for (const id of skillVal('harden')) S.sec.items[id] = true;
   unlockAch('ngplus', true);
   G.disp.money = S.money; G.disp.followers = 0; G.view = 'map'; G.storm = null; Save.now(); renderAll();
 }
@@ -3777,7 +3875,7 @@ function opsDay() {
   for (const p of S.places) {
     const n = machinesIn(p.id).length;
     if (!n || p.off) continue;
-    p.tech = Math.min(OPS.debtMax, (p.tech || 0) + OPS.debtPerDay + OPS.debtPerMachine * n);
+    p.tech = Math.min(OPS.debtMax, (p.tech || 0) + (OPS.debtPerDay + OPS.debtPerMachine * n) * (hasSkill('debt') ? skillVal('debt') : 1));
     // problèmes confiés aux sysadmins
     for (const is of (p.issues || []).slice()) if (is.fixAt && S.gameTime >= is.fixAt) resolveIssue(p, is);
     // pannes matérielles
@@ -5047,7 +5145,7 @@ function certCard(c, rows, p) {
     if (certState(c.id, p) !== state) { build(); if (state === 'held') { sfx('milestone'); card.classList.add('cert-new'); } }
     if (!btn) return;
     if (state === 'aud') { setText(btn, '⏳ ' + t('cert_running', { p: Math.floor(certProgress(c, p) * 100) })); btn.style.setProperty('--p', (certProgress(c, p) * 100).toFixed(1) + '%'); }
-    else { setText(btn, '🔎 ' + t('cert_audit_btn', { v: money(c.cost) })); btn.disabled = !reqs.every(r => r.ok) || S.money < c.cost; btn.classList.toggle('ready', !btn.disabled); }
+    else { setText(btn, '🔎 ' + t('cert_audit_btn', { v: money(certCost(c)) })); btn.disabled = !reqs.every(r => r.ok) || S.money < certCost(c); btn.classList.toggle('ready', !btn.disabled); }
   });
   return card;
 }
@@ -5376,7 +5474,7 @@ function stormSpawn(st) {
   const zap = Math.random() < st.auto;
   const kill = (how) => {
     if (!p.isConnected) return; const r = p.getBoundingClientRect(); p.remove();
-    if (how === 'hit') { st.hit++; st.shield = Math.max(STORM.floor, st.shield - STORM.dmg * (kind ? 2 : 1)); particles(r.left, r.top, 6, ['#ff4d5e', '#ff3df0']); }
+    if (how === 'hit') { st.hit++; st.shield = Math.max(STORM.floor, st.shield - STORM.dmg * (kind ? 2 : 1) / (hasSkill('rootworld') ? 2 : 1)); particles(r.left, r.top, 6, ['#ff4d5e', '#ff3df0']); }
     else { st.blocked++; if (how === 'tap') { st.tapped++; st.shield = Math.min(100, st.shield + STORM.heal); sfx('crit'); particles(r.left + 8, r.top + 8, 10, ['#39ff88', '#22e6ff', '#ffd447']); }
       else particles(r.left + 6, r.top + 6, 5, ['#22e6ff', '#39ff88']); }
   };
@@ -5397,21 +5495,23 @@ function updateStorm(now) {
 }
 function endStorm(st) {
   G.storm = null; st.el.remove();
+  if (!S.storm.done) { S.skills.pts += SKILLS.perWin; G.skillGain = SKILLS.perWin; }
   S.storm = { done: true, at: S.gameTime, shield: Math.round(st.shield), blocked: st.blocked, tapped: st.tapped };
   S.stats.attacks.blocked += st.blocked;
   unlockAch('storm'); Save.now(); showVictory();
 }
-// cinématique de victoire, récapitulatif, crédits, puis : continuer ou New Game+
+// cinématique de victoire, récapitulatif, crédits, puis : continuer ou Renaissance
 function showVictory(replay) {
   const svg = geoSvgBare('world'); svg.classList.add('win-map');
   const co = S.company ? S.company.name : t('news_you'), stats = [
     ['st_play', fmtDur(S.playTime)], ['st_clicks', fmt(S.clicks)], ['win_blocked', fmt(S.stats.attacks.blocked)], ['win_storm', (S.storm.shield || 0) + ' %'],
     ['win_tapped', fmt(S.storm.tapped || 0)], ['st_machines', fmt(S.machines.length)], ['st_clients', S.clients.list.length + ' / ' + (S.stats.clients || 0)],
     ['st_ach', achCount() + ' / ' + ACHIEVEMENTS.length], ['st_total', money(S.totalMoney)]];
+  const skillLine = G.skillGain ? h('p', { class: 'gold', style: 'font-weight:800' }, '🌳 ' + t('sk_won', { n: G.skillGain })) : null; G.skillGain = 0;
   const credits = h('div', { class: 'credits' }, h('div', { class: 'cr-in' }, t('credits').split('\n').map(l => h('div', null, l))));
   const gain = legacyGain();
   const el = h('div', { id: 'victory' }, svg,
-    h('div', { class: 'win-box' }, h('div', { class: 'win-t' }, '🏆 ' + t('win_title')), h('p', { class: 'win-msg' }, t('win_msg', { c: co })),
+    h('div', { class: 'win-box' }, h('div', { class: 'win-t' }, '🏆 ' + t('win_title')), h('p', { class: 'win-msg' }, t('win_msg', { c: co })), skillLine,
       h('div', { class: 'win-stats' }, stats.map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v)))), credits,
       h('div', { class: 'btns', style: 'flex-direction:column; margin-top:14px' },
         h('button', { class: 'btn', onclick: () => { el.remove(); G.fireworks = false; showView('map'); } }, '♾️ ' + t('win_continue')),
@@ -5423,6 +5523,30 @@ function showVictory(replay) {
   const boom = () => { if (!G.fireworks || !el.isConnected) return; particles(40 + Math.random() * (innerWidth - 80), 60 + Math.random() * innerHeight * 0.4, 26, ['#ffd447', '#ff3df0', '#22e6ff', '#39ff88', '#ffa53d']); sfx('crit'); setTimeout(boom, 450 + Math.random() * 500); };
   setTimeout(boom, 300);
 }
+
+/* === UI: arbre de compétences === */
+function skillNode(k, rows) {
+  const own = hasSkill(k.id), open = skillOpen(k);
+  const btn = own ? null : h('button', { class: 'btn sm', onclick: () => confirmBox(t('sk_confirm', { s: t('sk_' + k.id), n: k.cost }), () => { if (learnSkill(k.id)) refreshKeep('skills'); }) });
+  if (btn) rows.push(() => { setText(btn, open ? t('sk_learn', { n: k.cost }) : '🔒 ' + t('sk_cost', { n: k.cost })); btn.disabled = !open || S.skills.pts < k.cost; btn.classList.toggle('ready', !btn.disabled); });
+  return h('div', { class: 'card sk-node' + (own ? ' own' : open ? ' open' : ' locked') },
+    h('div', { class: 'up' }, h('div', { class: 'up-ico' }, k.icon), h('div', { class: 'grow' },
+      h('div', { class: 'up-name' }, t('sk_' + k.id), own ? h('span', { class: 'lvl green' }, '✓') : null),
+      h('div', { class: 'up-desc' }, t('skd_' + k.id)),
+      !own && !open ? h('div', { class: 'up-desc dim' }, k.br === 'final' ? t('sk_need_final', { n: SKILLS.finalNeed }) : t('sk_need', { s: t('sk_' + skillPrev(k).id) })) : null)),
+    btn ? h('div', { style: 'margin-top:8px' }, btn) : null);
+}
+VIEWS.skills = () => {
+  const rows = [], pts = h('b', { class: 'gold' });
+  rows.push(() => setText(pts, t('sk_pts', { n: S.skills.pts })));
+  const out = h('div', null, backBtn(),
+    h('div', { class: 'card' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, '🌳 ' + t('view_skills')), pts), h('p', { class: 'up-desc' }, t('sk_help', { n: SKILLS.perWin }))),
+    SKILL_BRANCHES.map(br => [h('div', { class: 'h2' }, t('skb_' + br) + ' · ' + skillsOfBranch(br).filter(k => hasSkill(k.id)).length + '/' + skillsOfBranch(br).length),
+      h('div', { class: 'sk-branch' }, skillsOfBranch(br).map(k => skillNode(k, rows)))]),
+    h('div', { class: 'h2' }, '⭐ ' + t('skb_final')), skillNode(skillById('rootworld'), rows));
+  G.live = () => rows.forEach(f => f()); G.live();
+  return out;
+};
 
 /* === UI: aide === */
 const HELP = ['goal', 'money', 'machines', 'places', 'bills', 'security', 'cve', 'ops', 'team', 'clients', 'certs', 'incidents', 'fun', 'end', 'save'];
@@ -6019,11 +6143,25 @@ async function runSelfTest() {
       return { ok: true, info: L + ' pts' };
     } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
   });
+  await test('test_skills', () => {
+    const saved = S; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e6; computeDefense();
+    try {
+      if (learnSkill('angel')) return { ok: false, info: 'sans points' };
+      S.skills.pts = 30; const c0 = clickValue();
+      if (learnSkill('fibre') || !learnSkill('angel') || !learnSkill('fibre') || !(clickValue() >= c0 * 2 - 1e-9)) return { ok: false, info: 'ordre / clics' };
+      if (learnSkill('fibre') || S.skills.pts !== 28) return { ok: false, info: 'définitif' };
+      if (learnSkill('rootworld')) return { ok: false, info: 'finale verrouillée' };
+      ['loyal', 'unicorn', 'harden', 'intel', 'patch', 'zerotrust'].forEach(learnSkill);
+      if (!branchDone('eco') || !branchDone('sec') || !hasSec('fail2ban') || !skillOpen(skillById('rootworld'))) return { ok: false, info: 'branches' };
+      S.skills.pts += 5; const g0 = globalFpsMul(); if (!learnSkill('rootworld') || !(globalFpsMul() >= g0 * 2 - 1e-9)) return { ok: false, info: 'finale' };
+      return { ok: true, info: Object.keys(S.skills.own).length + ' compétences' };
+    } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
+  });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
     fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5' && fmt(0.012, 'short') === '0.012' && fmt(0.5, 'short') === '0.5');
   await test('test_storage', () => ({ ok: Save.ok, info: Save.ok ? '' : 'localStorage KO → export' }));
-  G.noLocks = nl0;
+  G.noLocks = nl0; G.hist.fill(0);   // les bacs à sable ne comptent pas dans le revenu affiché
   return out;
 }
 function renderTests(box, res) {
