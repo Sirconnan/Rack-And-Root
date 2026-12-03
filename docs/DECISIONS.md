@@ -273,6 +273,10 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
        au local) : netPerFps 0/20/15/10/5 → 1/4/3/2/1 (salle/local/micro-DC/Tier III/hyperscale),
        forfaits inchangés. iPhone : bandes noires en haut et en bas de la web app = bug d'iOS
        (WebKit 301994, rouvert, présent en iOS 27.2) ; rien à corriger dans le jeu.
+ - D100 Correction de D99 pour l'iPhone (v1.1.7) : le bug WebKit 301994 ne touche que le mode
+       plein écran (viewport-fit=cover + status-bar-style black-translucent). Une autre web app du
+       joueur, en « black » avec le même viewport, n'a pas les bandes → index.html passe en « black ».
+       Les marges de sécurité (--sat, --sab) restent gérées par le CSS.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

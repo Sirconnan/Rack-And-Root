@@ -1,5 +1,8 @@
 # Historique des versions
 
+## 1.1.7 — iPhone
+- Web app sur iPhone : barre d'état iOS en mode « black » au lieu de « black-translucent ». Le mode plein écran sous l'heure et la batterie déclenche un bug d'iOS (bandes noires en haut et en bas) ; le mode normal, comme sur d'autres web apps, l'évite. Il faut supprimer l'icône et la réinstaller depuis Safari.
+
 ## 1.1.6 — Facture internet
 - La facture internet ne bondit plus en arrivant dans le local acheté (800 $ → plus de 100K $). Le transit (coût par abonné/s produit) commence dès la salle louée puis baisse avec la taille du lieu : 1 $ (salle), 4 $ (local), 3 $ (micro-datacenter), 2 $ (Tier III), 1 $ (hyperscale), au lieu de 0 / 20 / 15 / 10 / 5 $.
 
