@@ -229,6 +229,9 @@
        sécurité : si la cible reste introuvable 3 s, un bouton « Passer cette
        étape » apparaît. La bulle se place du côté le plus dégagé et ne
        recouvre plus la cible.
+ - D60 Tutoriel : « Passer le tuto » se confirme dans la bulle (Oui / Non) au lieu d'une
+   fenêtre masquée par le voile ; défilement automatique vers chaque nouvelle cible
+   (ex. fail2ban dans Sécurité → Défenses).
  - D22 La « saveur Debian » (dist-upgrade) est dans Sécurité → Défenses :
        bookworm → trixie → forky → duke, chaque version renforce tous les vecteurs.
 =====================================================================
@@ -547,7 +550,7 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.5.3';
+const APP_VERSION = '0.5.4';
 const SAVE_VERSION = 6;
 const GAME_ID = 'rack-and-root';
 const PHASE = 5;
@@ -979,7 +982,7 @@ fr: {
   tut_issues_t:'Jour 5 · Réparer', tut_issues:'Voilà ce que le check-up a trouvé. Répare un problème : tu paies quelques secondes de revenus (ou, plus tard, tu confies le travail gratuitement à un sysadmin). Chaque réparation fait baisser la dette technique.',
   tut_energy_t:'Jour 5 · Tes consommations', tut_energy:'Ouvre Plus, puis Consommations : c\'est là que tu suis ce que coûte ton infra chaque mois.',
   tut_energyinfo_t:'Jour 5 · Lire ses factures', tut_energyinfo:'En haut : l\'estimation de la prochaine facture. Plus bas : l\'historique des 12 derniers mois (la dernière barre « ? » est la prévision), le détail par poste (électricité, internet, loyers, salaires…) et par lieu, avec le PUE et le prix du kWh. Les améliorations énergie (panneaux solaires, énergie verte) font baisser la note.',
-  tut_skip_step:'Passer cette étape', tut_skip:'Passer le tuto', tut_skip_q:'Passer le tutoriel ? Tu pourras le relancer dans les Paramètres.', tut_next:'Suivant', tut_go:'C\'est parti !', tut_step:'Tutoriel · Jour {d} · {a}/{b}',
+  tut_skip_step:'Passer cette étape', tut_skip:'Passer le tuto', tut_skip_q:'Passer le tutoriel ? Tu pourras le relancer dans les Paramètres.', tut_skip_yes:'Oui, passer', tut_skip_no:'Non, continuer', tut_next:'Suivant', tut_go:'C\'est parti !', tut_step:'Tutoriel · Jour {d} · {a}/{b}',
   tut_goal_t:'🎯 Ton objectif', tut_goal:'Tu démarres avec 42 $, une box fibre et un terminal. Le but : bâtir un hébergeur Debian, du Raspberry Pi aux datacenters du monde entier, sans te faire pirater. Pendant ce tuto, le temps est figé : chaque étape te fait avancer d\'un jour, sur tes 5 premiers jours. Ensuite, le temps reprend normalement, et les 2 premiers mois sont sans facture.',
   tut_tap_t:'Jour 1 · Tes premiers $', tut_tap:'Tape le terminal pour gagner des $. Tape vite pour monter le combo, et guette les coups critiques ×10. Tape 10 fois.',
   tut_shop_t:'Jour 1 · La boutique', tut_shop:'Ouvre la Boutique : c\'est là qu\'on achète machines et améliorations.',
@@ -1207,7 +1210,7 @@ en: {
   tut_issues_t:'Day 5 · Fix it', tut_issues:'Here is what the check found. Fix one issue: you pay a few seconds of income (or, later, hand the job to a sysadmin for free). Each fix lowers your technical debt.',
   tut_energy_t:'Day 5 · Your utilities', tut_energy:'Open More, then Utilities: that is where you track what your infra costs every month.',
   tut_energyinfo_t:'Day 5 · Reading your bills', tut_energyinfo:'At the top: the estimate of the next bill. Below: the last 12 months (the last "?" bar is the forecast), the detail by item (power, internet, rent, salaries…) and by site, with PUE and kWh price. Energy upgrades (solar panels, green energy) lower the bill.',
-  tut_skip_step:'Skip this step', tut_skip:'Skip tutorial', tut_skip_q:'Skip the tutorial? You can restart it from Settings.', tut_next:'Next', tut_go:'Let\'s go!', tut_step:'Tutorial · Day {d} · {a}/{b}',
+  tut_skip_step:'Skip this step', tut_skip:'Skip tutorial', tut_skip_q:'Skip the tutorial? You can restart it from Settings.', tut_skip_yes:'Yes, skip', tut_skip_no:'No, continue', tut_next:'Next', tut_go:'Let\'s go!', tut_step:'Tutorial · Day {d} · {a}/{b}',
   tut_goal_t:'🎯 Your goal', tut_goal:'You start with $42, a fiber box and a terminal. The goal: build a Debian hosting company, from a Raspberry Pi to datacenters worldwide, without getting hacked. During this tutorial time is frozen: each step moves you forward one day, over your first 5 days. Afterwards time runs normally, and the first 2 months have no bills.',
   tut_tap_t:'Day 1 · Your first $', tut_tap:'Tap the terminal to earn $. Tap fast to build the combo, and watch for ×10 critical hits. Tap 10 times.',
   tut_shop_t:'Day 1 · The shop', tut_shop:'Open the Shop: that\'s where you buy machines and upgrades.',
@@ -3623,10 +3626,10 @@ function startTutorial() {
   if (G.view !== 'map') showView('map');
 }
 function startTutorialResume() { S.flags.welcomed = true; if (S.tut.step === 0) S.tut.c0 = S.clicks; }
-function endTutorial() { S.tut.active = false; Save.soon(); const o = $('#tut'); if (o) o.remove(); G.tutKey = null; G.tutTarget = null; toast(t('tut_time_on')); }
+function endTutorial() { S.tut.active = false; G.tutAsk = false; Save.soon(); const o = $('#tut'); if (o) o.remove(); G.tutKey = null; G.tutTarget = null; toast(t('tut_time_on')); }
 function tutNext() {
   const prev = TUTORIAL[S.tut.step];
-  S.tut.step++; G.tutScrolled = false; G.tutLost = 0; sfx('upgrade');
+  S.tut.step++; G.tutScrolled = null; G.tutAsk = false; G.tutLost = 0; sfx('upgrade');
   // petits événements scénarisés
   if (prev && prev.id === 'security' && installedMachines().length) { resolveAttack(ATTACKS.find(a => a.id === 'sshbrute'), 'blocked'); toast(t('tut_first_block')); }
   const st = TUTORIAL[S.tut.step];
@@ -3651,14 +3654,18 @@ function updateTutorial() {
   if (found || st.next) G.tutLost = 0; else if (!G.tutLost) G.tutLost = performance.now();
   const lost = !!G.tutLost && performance.now() - G.tutLost > 3000;
   const showNext = (st.next && (!st.ready || st.ready())) || lost;
-  const key = S.tut.step + ':' + lang() + ':' + earn + ':' + showNext;
+  const key = S.tut.step + ':' + lang() + ':' + earn + ':' + showNext + ':' + !!G.tutAsk;
   if (G.tutKey !== key) {
     G.tutKey = key;
     const id = earn ? 'earn' : st.id;
-    bub.replaceChildren(...[h('div', { class: 'tut-step' }, t('tut_step', { d: st.day, a: S.tut.step + 1, b: TUTORIAL.length })),
+    // confirmation « passer le tuto » directement dans la bulle (pas de fenêtre cachée sous le voile)
+    if (G.tutAsk) bub.replaceChildren(h('b', null, t('tut_skip')), h('p', { class: 'tut-txt' }, t('tut_skip_q')),
+      h('div', { class: 'btns' }, h('button', { class: 'btn sm red', onclick: () => { G.tutAsk = false; endTutorial(); } }, t('tut_skip_yes')),
+        h('button', { class: 'btn sm', onclick: () => { G.tutAsk = false; } }, t('tut_skip_no'))));
+    else bub.replaceChildren(...[h('div', { class: 'tut-step' }, t('tut_step', { d: st.day, a: S.tut.step + 1, b: TUTORIAL.length })),
       h('b', null, t('tut_' + id + '_t')), h('p', { class: 'tut-txt' }, t('tut_' + id)),
       earn ? h('p', { class: 'tut-earn gold' }) : null,
-      h('div', { class: 'btns' }, h('button', { class: 'btn sm cy', onclick: () => confirmBox(t('tut_skip_q'), endTutorial) }, t('tut_skip')),
+      h('div', { class: 'btns' }, h('button', { class: 'btn sm cy', onclick: () => { G.tutAsk = true; } }, t('tut_skip')),
         showNext && (!earn || lost) ? h('button', { class: 'btn sm', onclick: tutNext }, lost && !st.next ? t('tut_skip_step') : S.tut.step === TUTORIAL.length - 1 ? t('tut_go') : t('tut_next')) : null)].filter(Boolean));
   }
   if (earn) setText(bub.querySelector('.tut-earn'), t('tut_earn_left', { v: money(need - S.money), n: money(need) }));
@@ -3667,7 +3674,11 @@ function updateTutorial() {
     G.tutTarget = el;
     let r = el.getBoundingClientRect();
     const bh = bub.offsetHeight + 24, scroller = el.closest('#view, .modal');
-    if (!G.tutScrolled && (r.top < 60 || r.bottom > vh - 80) && scroller) { el.scrollIntoView({ block: 'center' }); G.tutScrolled = true; r = el.getBoundingClientRect(); }
+    // on fait défiler une fois par cible (sélecteur) pour l'amener au centre de l'écran
+    if (G.tutScrolled !== sel && scroller) {
+      G.tutScrolled = sel;
+      if (r.top < 70 || r.bottom > vh - 90) { scroller.scrollTop += r.top + r.height / 2 - vh / 2; r = el.getBoundingClientRect(); }
+    }
     // la bulle va du côté où il y a le plus de place ; si elle ne tient nulle part, on fait défiler la cible sous la bulle
     const above = r.top, below = vh - r.bottom;
     if (bh > above && bh > below && scroller) { scroller.scrollTop += r.top - bh; r = el.getBoundingClientRect(); }

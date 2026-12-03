@@ -1,6 +1,6 @@
 {
   "name": "rack-and-root",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "description": "Rack & Root — idle game cybersécurité (Debian / Proxmox), empaqueté avec Capacitor",
   "engines": {
