@@ -233,6 +233,14 @@
    fenêtre masquée par le voile ; défilement automatique vers chaque nouvelle cible
    (ex. fail2ban dans Sécurité → Défenses).
  PHASE 6 (v0.6.0)
+ - D70 Certifications propres à chaque datacenter (micro-DC, Tier III, campus) : prérequis
+       physiques et sauvegardes du datacenter concerné, le reste (équipe, mesures, recherche)
+       au niveau de l'entreprise. Un client qui exige une certification n'est placé que sur
+       les nœuds des datacenters certifiés. Bonus de revenus : datacenter qui héberge le
+       client ; baisse d'électricité : datacenter certifié ; un incident grave ne menace que
+       les certifications du datacenter touché. Uptime Tier III : Tier III ou campus.
+       Anciennes sauvegardes : les certifications existantes sont recopiées dans chaque datacenter.
+ - D71 Certifications ~5× moins chères (par datacenter) ; audit annuel 20 % du prix.
  - D69 Audit en cours : le bouton devient jaune « Audit en cours · x % » (se remplit avec les jours),
        puis disparaît ; la carte passe au vert avec un tampon « ACQUIS ».
  - D68 Certifications aussi affichées dans Ops, pour chaque datacenter, sous les sauvegardes.
@@ -259,7 +267,7 @@
        n'existe pas (phase 7), le SLA 99,99 % exige la HA Proxmox.
  - D66 Certifications : audit payant de quelques jours si tous les prérequis concrets sont
        remplis (employés, mesures de sécurité, sécurité physique et sauvegardes dans chaque
-       datacenter…). Audit de surveillance annuel = 30 % du prix/an, facturé chaque mois
+       datacenter…). Audit de surveillance annuel = 20 % du prix/an, facturé chaque mois
        (catégorie Audits). Une attaque réussie de gravité ≥ 4 peut suspendre une
        certification (35 %, ou 17,5 % avec un RSSI). Uptime Tier III/IV en attendant les
        onduleurs (phase 7) : lieu Tier III, technicien DC, redondance, HA.
@@ -605,8 +613,8 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.6.2';
-const SAVE_VERSION = 7;
+const APP_VERSION = '0.6.3';
+const SAVE_VERSION = 8;
 const GAME_ID = 'rack-and-root';
 const PHASE = 6;
 
@@ -1006,20 +1014,21 @@ const CLIENT_NAMES = { pre:['Nova','Pixel','Hexa','Blue','Orbi','Kiwi','Lumen','
     bank:['Bank','Pay','Finance'], intl:['Global','Corp','Group'], public:['Admin','Agence','Gouv'] } };
 
 /* === DATA: certifications === */
+// Chaque datacenter (micro-DC, Tier III, campus) a ses propres certifications.
 // cost = audit initial · days = durée de l'audit · audit annuel = annual × cost (facturé chaque mois, catégorie Audits)
 // req : staff (rôles), sec (mesures), rs (recherche), phys / backup (niveau min. dans chaque datacenter), debian, up (améliorations), cert, place
-// kwhMul = baisse du prix de l'électricité · revMul = bonus sur tous les contrats · breach = peut être suspendue après un incident grave
-const CERT = { annual:0.3, breachChance:0.35, cisoBreach:0.5, dcTypes:['microdc','tier3','hyper'] };
+// kwhMul = baisse du prix de l'électricité du datacenter · revMul = bonus sur les contrats hébergés dans ce datacenter · breach = peut être suspendue après un incident grave
+const CERT = { annual:0.2, breachChance:0.35, cisoBreach:0.5, dcTypes:['microdc','tier3','hyper'] };
 const CERTS = [
-  { id:'iso27001', icon:'🔐', cost:5e8,   days:6,  breach:true, revMul:1.05, req:{ staff:['ciso'], sec:['mfa','auditd','cis'], phys:2, backup:2 } },
-  { id:'pcidss',   icon:'💳', cost:1e9,   days:6,  breach:true, req:{ sec:['waf','mfa','vlan'], phys:2 } },
-  { id:'hds',      icon:'🏥', cost:1.5e9, days:8,  breach:true, req:{ cert:['iso27001'], staff:['dpo'], sec:['vault'], backup:3 } },
-  { id:'soc2',     icon:'📋', cost:2e9,   days:8,  breach:true, req:{ cert:['iso27001'], staff:['soc'], sec:['wazuh'] } },
-  { id:'secnum',   icon:'🇫🇷', cost:2e10, days:15, breach:true, req:{ cert:['iso27001','hds'], staff:['ciso','dpo'], sec:['soc'], rs:['zerotrust'], phys:5, debian:2 } },
-  { id:'iso50001', icon:'⚡', cost:3e8,   days:5,  kwhMul:0.9,  req:{ up:['green','freecool'] } },
-  { id:'iso14001', icon:'🌱', cost:6e8,   days:5,  kwhMul:0.95, req:{ cert:['iso50001'], up:['solar'] } },
-  { id:'tier3',    icon:'🏛️', cost:1e10,  days:10, revMul:1.1,  req:{ place:'tier3', staff:['dctech'], up:['keepalived','geodns'], phys:4 } },
-  { id:'tier4',    icon:'🏰', cost:1e11,  days:15, revMul:1.15, req:{ cert:['tier3'], up:['pveha'], phys:6, backup:3 } } ];
+  { id:'iso27001', icon:'🔐', cost:1e8,   days:6,  breach:true, revMul:1.05, req:{ staff:['ciso'], sec:['mfa','auditd','cis'], phys:2, backup:2 } },
+  { id:'pcidss',   icon:'💳', cost:2e8,   days:6,  breach:true, req:{ sec:['waf','mfa','vlan'], phys:2 } },
+  { id:'hds',      icon:'🏥', cost:3e8,   days:8,  breach:true, req:{ cert:['iso27001'], staff:['dpo'], sec:['vault'], backup:3 } },
+  { id:'soc2',     icon:'📋', cost:4e8,   days:8,  breach:true, req:{ cert:['iso27001'], staff:['soc'], sec:['wazuh'] } },
+  { id:'secnum',   icon:'🇫🇷', cost:4e9,  days:15, breach:true, req:{ cert:['iso27001','hds'], staff:['ciso','dpo'], sec:['soc'], rs:['zerotrust'], phys:5, debian:2 } },
+  { id:'iso50001', icon:'⚡', cost:5e7,   days:5,  kwhMul:0.9,  req:{ up:['green','freecool'] } },
+  { id:'iso14001', icon:'🌱', cost:1e8,   days:5,  kwhMul:0.95, req:{ cert:['iso50001'], up:['solar'] } },
+  { id:'tier3',    icon:'🏛️', cost:2e9,   days:10, revMul:1.1,  req:{ types:['tier3','hyper'], staff:['dctech'], up:['keepalived','geodns'], phys:4 } },
+  { id:'tier4',    icon:'🏰', cost:2e10,  days:15, revMul:1.15, req:{ cert:['tier3'], up:['pveha'], phys:6, backup:3 } } ];
 
 /* === DATA: save === */
 const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
@@ -1096,24 +1105,24 @@ fr: {
   cl_no_vm:'Aucune VM : achète un nœud Proxmox (Boutique → Machines) puis crée des VM dans sa fiche.',
   cl_tab_offers:'Offres', cl_tab_contracts:'Contrats', cl_tab_certs:'Certifs', cl_tab_certs_long:'Certifications',
   cl_vms:'{n} VM', cl_months:'{n} mois', cl_req_cert:'Exige : {c}', cl_ddos:'Gaming : attire les DDoS', cl_expires:'Offre valable {d} j',
-  cl_need_vm:'Il manque {n} VM libre(s)', cl_need_cert:'Certification requise : {c}', cl_need_ha:'SLA 99,99 % : il faut la HA Proxmox',
+  cl_need_vm:'Il manque {n} VM libre(s)', cl_need_cert:'Certification requise : {c} (dans un de tes datacenters)', cl_need_vm_cert:'Il manque {n} VM libre(s) dans un datacenter certifié {c}', cl_need_ha:'SLA 99,99 % : il faut la HA Proxmox',
   cl_accept:'Signer', cl_decline:'Refuser', cl_no_offer:'Aucune offre pour l\'instant. Prochaine dans ~{d} j.', cl_offer_help:'Jusqu\'à {n} offres en attente. Les commerciaux (Équipe) en apportent plus, et mieux payées.',
   cl_no_contract:'Aucun contrat signé. Va dans Offres.', cl_sla_help:'Indisponibilité autorisée par mois : 99,5 % → 3,6 h · 99,9 % → 43 min · 99,95 % → 22 min · 99,99 % → 4 min. Une violation coûte une partie du mois et 10 points de satisfaction. Sous 25 %, le client peut partir. Les VM d\'un client remplissent tes nœuds dans l\'ordre : un nœud qui tombe ne coupe que les clients qu\'il héberge.',
-  cl_down:'Indispo ce mois : {a} / {b} autorisées', cl_cert_missing:'Certification perdue : {c}', cl_left:'Reste {n} mois', cl_viol:'{n} violation(s) de SLA',
+  cl_down:'Indispo ce mois : {a} / {b} autorisées', cl_cert_missing:'Pas assez de VM dans un datacenter certifié {c}', cl_left:'Reste {n} mois', cl_viol:'{n} violation(s) de SLA',
   cl_cancel:'Résilier', cl_cancel_q:'Résilier le contrat de {n} ? Pénalité : {v}.',
   cl_signed:'🤝 Contrat signé avec {n} : +{v}/mois', cl_new_offer:'🤝 Nouvelle offre client (Plus → Clients)', cl_breach:'🔓 Fuite de données chez tes clients : satisfaction en baisse',
   cl_lost_end:'👋 {n} ne renouvelle pas son contrat.', cl_lost_sat:'😠 {n} résilie son contrat (satisfaction trop basse).',
   cl_month:'🤝 Clients : {ok} SLA respecté(s), {v} violé(s)', cl_credit:'pénalités {v}', cl_renewed:'🔁 {n} renouvelle son contrat !',
   seg_startup:'Startup', seg_ecom:'E-commerce', seg_gaming:'Gaming', seg_health:'Santé', seg_bank:'Banque', seg_intl:'International', seg_public:'Secteur public',
   cert_iso27001:'ISO 27001', cert_pcidss:'PCI DSS', cert_hds:'HDS', cert_soc2:'SOC 2', cert_secnum:'SecNumCloud', cert_iso50001:'ISO 50001', cert_iso14001:'ISO 14001', cert_tier3:'Uptime Tier III', cert_tier4:'Uptime Tier IV',
-  certd_iso27001:'Grands comptes et banques. +5 % sur tous les contrats.', certd_pcidss:'E-commerce et paiement.', certd_hds:'Hébergement de données de santé.', certd_soc2:'Clients internationaux.',
-  certd_secnum:'Secteur public. La plus exigeante.', certd_iso50001:'Management de l\'énergie : électricité −10 %.', certd_iso14001:'Management environnemental : électricité −5 %.',
-  certd_tier3:'Datacenter Tier III : +10 % sur tous les contrats.', certd_tier4:'Datacenter Tier IV : +15 % sur tous les contrats.',
-  cert_help:'Une certification se passe par un audit payant de quelques jours, si tous les prérequis sont remplis (dans chaque datacenter pour la sécurité physique et les sauvegardes). Un audit de surveillance annuel est facturé chaque mois (Audits). Un incident grave peut la faire suspendre : un RSSI réduit ce risque.',
+  certd_iso27001:'Grands comptes et banques. +5 % sur les contrats hébergés ici.', certd_pcidss:'E-commerce et paiement.', certd_hds:'Hébergement de données de santé.', certd_soc2:'Clients internationaux.',
+  certd_secnum:'Secteur public. La plus exigeante.', certd_iso50001:'Management de l\'énergie : électricité de ce datacenter −10 %.', certd_iso14001:'Management environnemental : électricité de ce datacenter −5 %.',
+  certd_tier3:'Datacenter Tier III : +10 % sur les contrats hébergés ici.', certd_tier4:'Datacenter Tier IV : +15 % sur les contrats hébergés ici.',
+  cert_help:'Chaque datacenter passe ses propres certifications : audit payant de quelques jours, si tous les prérequis sont remplis (sécurité physique et sauvegardes de ce datacenter, équipe et mesures de sécurité de l\'entreprise). Un client qui exige une certification n\'est hébergé que dans les datacenters qui l\'ont. Audit de surveillance annuel facturé chaque mois (Audits). Un incident grave dans le datacenter peut la faire suspendre : un RSSI réduit ce risque.', cert_of:'Certifications · {p}', cert_none:'Aucune certification', cert_manage:'Gérer dans Ops',
   cert_audit_btn:'Audit · {v}', cert_running:'Audit en cours · {p} %', cert_stamp:'ACQUIS', cert_held:'Prochain audit de surveillance : {d} ({v}/an)', cert_auditing:'Audit en cours · {d} j',
   cert_audit_start:'🔎 Audit {c} lancé ({d})', cert_won_t:'Certification obtenue !', cert_won:'{c} : de nouveaux clients te font confiance.', cert_failed:'❌ Audit {c} échoué : un prérequis n\'est plus rempli.',
   cert_lost_audit:'❌ {c} perdue à l\'audit de surveillance (prérequis manquant).', cert_lost_breach:'🚨 {c} suspendue après un incident de sécurité grave !',
-  req_cert:'Certification {c}', req_staff:'Employé : {r}', req_rs:'Recherche : {r}', req_place:'Posséder : {p}', req_phys:'Sécurité physique ≥ {l} (datacenters)', req_backup:'Sauvegardes ≥ {l} (datacenters)',
+  req_cert:'Certification {c}', req_staff:'Employé : {r}', req_rs:'Recherche : {r}', req_place:'Type de lieu : {p}', req_phys:'Sécurité physique ≥ {l}', req_backup:'Sauvegardes ≥ {l}',
   vm_title:'VM Debian', vm_count:'{n} / {c}', vm_buy:'Créer une VM · {v}', vm_info:'Une VM libre produit {v} followers/s. Les VM louées servent tes clients (Plus → Clients). Production actuelle : {f} % des VM libres.',
   vm_short:'{n} VM', shop_pve:'Proxmox', pve_info:'Cluster, stockage Ceph et haute disponibilité pour tes nœuds Proxmox : indispensables pour des SLA élevés.',
   pve_need_nodes:'Requiert {n} nœuds Proxmox ({h}/{n})',
@@ -1358,24 +1367,24 @@ en: {
   cl_no_vm:'No VMs: buy a Proxmox node (Shop → Machines) then create VMs in its sheet.',
   cl_tab_offers:'Offers', cl_tab_contracts:'Contracts', cl_tab_certs:'Certs', cl_tab_certs_long:'Certifications',
   cl_vms:'{n} VM', cl_months:'{n} months', cl_req_cert:'Requires: {c}', cl_ddos:'Gaming: attracts DDoS', cl_expires:'Offer valid {d} d',
-  cl_need_vm:'Missing {n} free VM(s)', cl_need_cert:'Certification required: {c}', cl_need_ha:'99.99% SLA: Proxmox HA needed',
+  cl_need_vm:'Missing {n} free VM(s)', cl_need_cert:'Certification required: {c} (in one of your datacenters)', cl_need_vm_cert:'Missing {n} free VM(s) in a {c}-certified datacenter', cl_need_ha:'99.99% SLA: Proxmox HA needed',
   cl_accept:'Sign', cl_decline:'Decline', cl_no_offer:'No offers right now. Next one in ~{d} d.', cl_offer_help:'Up to {n} pending offers. Sales reps (Team) bring more, better paid ones.',
   cl_no_contract:'No signed contract. Check Offers.', cl_sla_help:'Allowed downtime per month: 99.5% → 3.6 h · 99.9% → 43 min · 99.95% → 22 min · 99.99% → 4 min. A breach costs part of the month and 10 satisfaction points. Below 25%, the client may leave. A client\'s VMs fill your nodes in order: a node going down only cuts the clients it hosts.',
-  cl_down:'Downtime this month: {a} / {b} allowed', cl_cert_missing:'Certification lost: {c}', cl_left:'{n} months left', cl_viol:'{n} SLA breach(es)',
+  cl_down:'Downtime this month: {a} / {b} allowed', cl_cert_missing:'Not enough VMs in a {c}-certified datacenter', cl_left:'{n} months left', cl_viol:'{n} SLA breach(es)',
   cl_cancel:'Terminate', cl_cancel_q:'Terminate the contract with {n}? Penalty: {v}.',
   cl_signed:'🤝 Contract signed with {n}: +{v}/month', cl_new_offer:'🤝 New client offer (More → Clients)', cl_breach:'🔓 Client data leak: satisfaction drops',
   cl_lost_end:'👋 {n} does not renew its contract.', cl_lost_sat:'😠 {n} terminates its contract (satisfaction too low).',
   cl_month:'🤝 Clients: {ok} SLA met, {v} breached', cl_credit:'penalties {v}', cl_renewed:'🔁 {n} renews its contract!',
   seg_startup:'Startup', seg_ecom:'E-commerce', seg_gaming:'Gaming', seg_health:'Healthcare', seg_bank:'Banking', seg_intl:'International', seg_public:'Public sector',
   cert_iso27001:'ISO 27001', cert_pcidss:'PCI DSS', cert_hds:'HDS', cert_soc2:'SOC 2', cert_secnum:'SecNumCloud', cert_iso50001:'ISO 50001', cert_iso14001:'ISO 14001', cert_tier3:'Uptime Tier III', cert_tier4:'Uptime Tier IV',
-  certd_iso27001:'Key accounts and banks. +5% on all contracts.', certd_pcidss:'E-commerce and payments.', certd_hds:'Health data hosting.', certd_soc2:'International clients.',
-  certd_secnum:'Public sector. The toughest one.', certd_iso50001:'Energy management: electricity −10%.', certd_iso14001:'Environmental management: electricity −5%.',
-  certd_tier3:'Tier III datacenter: +10% on all contracts.', certd_tier4:'Tier IV datacenter: +15% on all contracts.',
-  cert_help:'A certification needs a paid audit lasting a few days, once all prerequisites are met (in every datacenter for physical security and backups). A yearly surveillance audit is billed monthly (Audits). A serious incident can get it suspended: a CISO lowers that risk.',
+  certd_iso27001:'Key accounts and banks. +5% on contracts hosted here.', certd_pcidss:'E-commerce and payments.', certd_hds:'Health data hosting.', certd_soc2:'International clients.',
+  certd_secnum:'Public sector. The toughest one.', certd_iso50001:'Energy management: this datacenter\'s electricity −10%.', certd_iso14001:'Environmental management: this datacenter\'s electricity −5%.',
+  certd_tier3:'Tier III datacenter: +10% on contracts hosted here.', certd_tier4:'Tier IV datacenter: +15% on contracts hosted here.',
+  cert_help:'Each datacenter earns its own certifications: a paid audit lasting a few days, once all prerequisites are met (physical security and backups of that datacenter, company staff and security measures). A client requiring a certification is only hosted in datacenters that hold it. Yearly surveillance audit billed monthly (Audits). A serious incident in the datacenter can get it suspended: a CISO lowers that risk.', cert_of:'Certifications · {p}', cert_none:'No certification', cert_manage:'Manage in Ops',
   cert_audit_btn:'Audit · {v}', cert_running:'Audit in progress · {p}%', cert_stamp:'CERTIFIED', cert_held:'Next surveillance audit: {d} ({v}/yr)', cert_auditing:'Audit in progress · {d} d',
   cert_audit_start:'🔎 {c} audit started ({d})', cert_won_t:'Certification earned!', cert_won:'{c}: new clients trust you.', cert_failed:'❌ {c} audit failed: a prerequisite is no longer met.',
   cert_lost_audit:'❌ {c} lost at the surveillance audit (missing prerequisite).', cert_lost_breach:'🚨 {c} suspended after a serious security incident!',
-  req_cert:'{c} certification', req_staff:'Staff: {r}', req_rs:'Research: {r}', req_place:'Own: {p}', req_phys:'Physical security ≥ {l} (datacenters)', req_backup:'Backups ≥ {l} (datacenters)',
+  req_cert:'{c} certification', req_staff:'Staff: {r}', req_rs:'Research: {r}', req_place:'Site type: {p}', req_phys:'Physical security ≥ {l}', req_backup:'Backups ≥ {l}',
   vm_title:'Debian VMs', vm_count:'{n} / {c}', vm_buy:'Create a VM · {v}', vm_info:'A free VM produces {v} followers/s. Rented VMs serve your clients (More → Clients). Current output: {f}% of VMs free.',
   vm_short:'{n} VM', shop_pve:'Proxmox', pve_info:'Cluster, Ceph storage and high availability for your Proxmox nodes: a must for high SLAs.',
   pve_need_nodes:'Requires {n} Proxmox nodes ({h}/{n})',
@@ -1684,7 +1693,7 @@ function defaultState() {
     machines: [], nextId: 1, places: [{ id: 'home', type: 'home', region: HOME_REGION, racks: 0, off: false, paid: 0 }], milestones: {},
     nextPlaceId: 1, bills: [], debt: { since: null }, mapMax: 0,
     sec: { fw: [0, 0, 0, 0], items: {}, research: {}, debian: 0, rep: SECURITY.repStart, log: [], lastSuccess: 0 },
-    company: null, clients: { offers: [], list: [], next: null, nextId: 1, lost: 0 }, certs: {},
+    company: null, clients: { offers: [], list: [], next: null, nextId: 1, lost: 0 },
     cves: [], legends: {}, dayIndex: null, vulnAlert: false, patchN: 0, staff: [], nextStaffId: 1,
     stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0, placesBought: 0, billsPaid: 0, moves: 0,
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
@@ -1820,7 +1829,7 @@ function restorePlace(p) {
   return true;
 }
 function placePue(p) { const pt = placeType(p); return pt.rackSlots ? Math.max(PLACE.pueMin, pt.pue + effSum('pueAdd')) : pt.pue; }
-function kwhPrice(p) { const r = regionById(p.region); return certKwhMul() * placeType(p).kwh * (r ? r.kwh : 1) * effMul('kwhMul') * (p.type === 'home' ? effMul('homeElecMul') : 1); }
+function kwhPrice(p) { const r = regionById(p.region); return certKwhMul(p) * placeType(p).kwh * (r ? r.kwh : 1) * effMul('kwhMul') * (p.type === 'home' ? effMul('homeElecMul') : 1); }
 // Coûts mensuels d'un lieu (un lieu coupé ne coûte rien)
 function placeCosts(p) {
   const z = { elec: 0, water: 0, rent: 0, net: 0, ins: 0, secu: 0, ops: 0, salary: 0, audit: 0, total: 0, kw: 0, fps: 0 };
@@ -1882,6 +1891,7 @@ function computeProd() {
   const mul = cnt.map(n => Math.pow(MILESTONES.mult, MILESTONES.counts.filter(c => n >= c).length));
   G.prod = { cnt, mul, fps: 0 };
   const vs = vmState(); G.vmFree = vs.all ? 1 - vs.used / vs.all : 1;
+  G.vmMap = S.clients.list.length ? placeClientVms() : {};
   let fps = 0, cap = 0;
   for (const m of S.machines) {
     fps += machineFps(m);
@@ -2060,6 +2070,9 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
+  // 7 → 8 : les certifications deviennent propres à chaque datacenter (les anciennes sont recopiées dans chacun)
+  7: d => { const old = d.certs || {}; for (const p of d.places || []) if (['microdc', 'tier3', 'hyper'].includes(p.type)) p.certs = p.certs || JSON.parse(JSON.stringify(old));
+    delete d.certs; return d; },
   // 6 → 7 : phase 6 (entreprise, clients, certifications, VM Proxmox)
   6: d => { d.company = d.company || null; d.clients = d.clients || { offers: [], list: [], next: null, nextId: 1, lost: 0 }; d.certs = d.certs || {};
     for (const m of d.machines || []) if (m.tier === 6 && m.vms == null) m.vms = 2; return d; },
@@ -2368,7 +2381,7 @@ function resolveAttack(A, forced) {
     else if (A.ransom && p) { for (const x of machinesIn(p.id)) downMachine(x, SECURITY.ransomDays * (1 - det), 'ransom'); }
     else downMachine(m, SECURITY.downDays[A.sev] * (1 - det), 'attack');
     if (isPve(m) && A.sev >= 3 && CLIENTS.leakCats.includes(A.cat)) clientsBreach(A, m);
-    if (A.sev >= 4) certBreach();
+    if (A.sev >= 4 && p) certBreach(p);
     if (!G.silent) {
       if (saved) toast(t('bk_saved', { p: placeName(p), d: t('days_n', { n: OPS.restoreDays }) }));
       else if (A.ransom && p) toast(t('atk_ransom', { place: placeName(p), d: t('days_n', { n: +(SECURITY.ransomDays * (1 - det)).toFixed(1) }) }));
@@ -2595,18 +2608,25 @@ function vmState() {
 }
 // cluster : pendant un redémarrage planifié (patch), les VM migrent à chaud ; attaque partielle = dégradé mais en ligne
 const nodeUpForClients = m => !inTransit(m) && (!isDown(m) || m.downWhy === 'partial' || (m.downWhy === 'reboot' && hasUp('corosync')));
-// Placement des VM clients : on remplit les nœuds dans l'ordre (VM non placées = client en panne)
+// Placement des VM clients : on remplit les nœuds dans l'ordre (VM non placées = client en panne).
+// Un client qui exige une certification ne va que dans les datacenters qui l'ont ; ces clients sont placés en premier.
+const certOkNode = (m, cert) => !cert || hasCert(cert, placeById(m.place));
 function placeClientVms() {
   const nodes = S.machines.filter(m => isPve(m) && m.place && !(placeById(m.place) || {}).off).map(m => ({ m, free: m.vms || 0 })), map = {};
-  for (const c of S.clients.list) {
+  const order = S.clients.list.slice().sort((a, b) => (b.cert ? 1 : 0) - (a.cert ? 1 : 0));
+  for (const c of order) {
     let need = c.vms; const parts = [];
-    for (const nd of nodes) { if (!need) break; const k = Math.min(need, nd.free); if (k > 0) { parts.push([nd.m, k]); nd.free -= k; need -= k; } }
+    for (const nd of nodes) { if (!need) break; if (!certOkNode(nd.m, c.cert)) continue; const k = Math.min(need, nd.free); if (k > 0) { parts.push([nd.m, k]); nd.free -= k; need -= k; } }
     map[c.id] = parts;
   }
+  map.nodes = nodes;
   return map;
 }
 const clientVms = () => S.clients.list.reduce((a, c) => a + c.vms, 0);
-const freeVms = () => Math.max(0, vmState().all - clientVms());
+// VM libres, éventuellement seulement dans les datacenters qui ont la certification demandée
+const freeVms = cert => placeClientVms().nodes.reduce((a, nd) => a + (certOkNode(nd.m, cert) ? nd.free : 0), 0);
+const clientHosted = (c, map) => ((map || placeClientVms())[c.id] || []).reduce((a, x) => a + x[1], 0);
+const clientCertOk = (c, map) => !c.cert || clientHosted(c, map) >= c.vms;
 
 /* =====================================================================
    === SYSTEM: clients ===
@@ -2614,10 +2634,17 @@ const freeVms = () => Math.max(0, vmState().all - clientVms());
 const clientsOn = () => hasCompany();
 const segById = id => SEGMENTS.find(s => s.id === id);
 const certById = id => CERTS.find(c => c.id === id);
-const hasCert = id => !!(S.certs[id] && S.certs[id].ok);
+// p = datacenter ; sans p : au moins un datacenter a la certification
+const pcert = (p, id) => p && p.certs && p.certs[id];
+const hasCert = (id, p) => p ? !!(pcert(p, id) && pcert(p, id).ok) : dcPlaces().some(q => hasCert(id, q));
 const salesPow = () => Math.min(CLIENTS.salesMax * 2, staffPower('sales'));
-const certRevMul = () => CERTS.reduce((m, c) => m * (hasCert(c.id) && c.revMul ? c.revMul : 1), 1);
-const clientRev = c => c.rev * certRevMul();
+const certRevMul = p => CERTS.reduce((m, c) => m * (p && hasCert(c.id, p) && c.revMul ? c.revMul : 1), 1);
+// bonus des certifications du datacenter qui héberge la plus grande partie du client
+function clientRev(c) {
+  const parts = (G.vmMap || {})[c.id] || []; let best = null;
+  for (const x of parts) if (!best || x[1] > best[1]) best = x;
+  return c.rev * certRevMul(best && placeById(best[0].place));
+}
 const clientsIncomeSec = () => S.clients.list.reduce((a, c) => a + clientRev(c), 0) / MONTH_SEC;
 const offersMax = () => CLIENTS.offersMax + Math.floor(salesPow());
 function vmQuote() { return Math.max(CLIENTS.vmRevMin, CLIENTS.vmRevSec * S.followers * arpu()); }
@@ -2647,8 +2674,8 @@ function newOffer(opt) {
 // pourquoi une offre ne peut pas être acceptée (liste vide = ok)
 function offerBlocks(o) {
   const b = [];
-  if (freeVms() < o.vms) b.push(t('cl_need_vm', { n: o.vms - freeVms() }));
   if (o.cert && !hasCert(o.cert)) b.push(t('cl_need_cert', { c: t('cert_' + o.cert) }));
+  else { const f = freeVms(o.cert); if (f < o.vms) b.push(o.cert ? t('cl_need_vm_cert', { n: o.vms - f, c: t('cert_' + o.cert) }) : t('cl_need_vm', { n: o.vms - f })); }
   if (CLIENTS.sla[o.sla].ha && !hasUp('pveha')) b.push(t('cl_need_ha'));
   return b;
 }
@@ -2724,9 +2751,9 @@ function clientsMonth() {
     if (c.down > allowed) { const cr = clientRev(c) * sla.credit; S.money -= cr; rep.credit += cr; rep.viol++; c.viol++; c.sat = Math.max(0, c.sat - CLIENTS.satViol); }
     else { rep.ok++; c.sat = Math.min(100, c.sat + CLIENTS.satOk); }
     c.lastDown = c.down; c.down = 0;
-    if (c.cert && !hasCert(c.cert)) c.sat = Math.max(0, c.sat - CLIENTS.satCertLost);
+    if (!clientCertOk(c)) c.sat = Math.max(0, c.sat - CLIENTS.satCertLost);
     if (S.gameTime >= c.end) {
-      if (c.sat >= CLIENTS.renewMin && Math.random() < c.sat / 100 && !(c.cert && !hasCert(c.cert))) {
+      if (c.sat >= CLIENTS.renewMin && Math.random() < c.sat / 100 && clientCertOk(c)) {
         c.rev = Math.round(Math.max(c.rev * CLIENTS.renewBoost, c.vms * vmQuote() * segById(c.seg).mul * sla.mul * (c.cert ? CLIENTS.certBonus : 1)));
         c.end = S.gameTime + c.months * MONTH_SEC; rep.renewed.push(c.name);
       } else { rep.left.push(c.name); loseClient(c, 'end'); }
@@ -2739,58 +2766,61 @@ function clientsMonth() {
    === SYSTEM: certifications ===
    ===================================================================== */
 const dcPlaces = () => S.places.filter(p => CERT.dcTypes.includes(p.type));
-// liste des prérequis d'une certification : { ok, txt }
-function certReqs(c) {
+// liste des prérequis d'une certification pour le datacenter p : { ok, txt }
+function certReqs(c, p) {
   const r = c.req, out = [], add = (ok, txt) => out.push({ ok: !!ok, txt });
-  for (const x of r.cert || []) add(hasCert(x), t('req_cert', { c: t('cert_' + x) }));
+  for (const x of r.cert || []) add(hasCert(x, p), t('req_cert', { c: t('cert_' + x) }));
+  if (r.types) add(r.types.includes(p.type), t('req_place', { p: r.types.map(x => t('place_' + x)).join(' / ') }));
+  if (r.phys) add(physLvl(p) >= r.phys, t('req_phys', { l: t('phys_' + PHYS[r.phys].id) }));
+  if (r.backup) add(backupLvl(p) >= r.backup, t('req_backup', { l: t('bk_' + BACKUPS[r.backup].id) }));
   for (const x of r.staff || []) add(staffOf(x).length, t('req_staff', { r: t('role_' + x) }));
   for (const x of r.sec || []) add(hasSec(x), t('sec_' + x));
   for (const x of r.rs || []) add(hasRs(x), t('req_rs', { r: t('rs_' + x) }));
   for (const x of r.up || []) add(hasUp(x), t('up_' + x));
-  if (r.place) add(S.places.some(p => p.type === r.place), t('req_place', { p: t('place_' + r.place) }));
-  const dcs = dcPlaces();
-  if (r.phys) add(dcs.length && dcs.every(p => physLvl(p) >= r.phys), t('req_phys', { l: t('phys_' + PHYS[r.phys].id) }));
-  if (r.backup) add(dcs.length && dcs.every(p => backupLvl(p) >= r.backup), t('req_backup', { l: t('bk_' + BACKUPS[r.backup].id) }));
   if (r.debian) add((S.sec.debian || 0) >= r.debian, 'Debian ' + debName(DEBIAN[r.debian]));
   return out;
 }
-const certReady = c => certReqs(c).every(x => x.ok);
-const certAuditing = id => !!(S.certs[id] && S.certs[id].auditEnd && !S.certs[id].ok);
-function startAudit(id) {
+const certReady = (c, p) => certReqs(c, p).every(x => x.ok);
+const certAuditing = (id, p) => !!(pcert(p, id) && pcert(p, id).auditEnd && !pcert(p, id).ok);
+const certLabel = (id, p) => t('cert_' + id) + ' · ' + placeName(p);
+function startAudit(id, p) {
   const c = certById(id);
-  if (!c || hasCert(id) || certAuditing(id) || !certReady(c) || S.money < c.cost) { sfx('error'); return false; }
-  S.money -= c.cost; S.certs[id] = { ok: false, auditStart: S.gameTime, auditEnd: S.gameTime + c.days * TIME.daySec };
-  sfx('install'); if (!G.silent) toast(t('cert_audit_start', { c: t('cert_' + id), d: t('days_n', { n: c.days }) }));
+  if (!c || !p || !CERT.dcTypes.includes(p.type) || hasCert(id, p) || certAuditing(id, p) || !certReady(c, p) || S.money < c.cost) { sfx('error'); return false; }
+  S.money -= c.cost; p.certs = p.certs || {};
+  p.certs[id] = { ok: false, auditStart: S.gameTime, auditEnd: S.gameTime + c.days * TIME.daySec };
+  sfx('install'); if (!G.silent) toast(t('cert_audit_start', { c: certLabel(id, p), d: t('days_n', { n: c.days }) }));
   Save.soon(); return true;
 }
 function certsDay() {
-  for (const c of CERTS) {
-    const st = S.certs[c.id]; if (!st) continue;
+  for (const p of dcPlaces()) for (const c of CERTS) {
+    const st = pcert(p, c.id); if (!st) continue;
     if (!st.ok && st.auditEnd && S.gameTime >= st.auditEnd) {
-      if (certReady(c)) { st.ok = true; st.since = S.gameTime; st.next = S.gameTime + TIME.yearMonths * MONTH_SEC; delete st.auditEnd;
-        S.stats.certs = (S.stats.certs || 0) + 1; if (!G.silent) announce(c.icon, t('cert_won_t'), t('cert_won', { c: t('cert_' + c.id) })); }
-      else { delete S.certs[c.id]; if (!G.silent) toast(t('cert_failed', { c: t('cert_' + c.id) })); }
+      if (certReady(c, p)) { st.ok = true; st.since = S.gameTime; st.next = S.gameTime + TIME.yearMonths * MONTH_SEC; delete st.auditEnd;
+        S.stats.certs = (S.stats.certs || 0) + 1; if (!G.silent) announce(c.icon, t('cert_won_t'), t('cert_won', { c: certLabel(c.id, p) })); }
+      else { delete p.certs[c.id]; if (!G.silent) toast(t('cert_failed', { c: certLabel(c.id, p) })); }
     } else if (st.ok && S.gameTime >= st.next) {
       // audit de surveillance annuel
-      if (certReady(c)) st.next = S.gameTime + TIME.yearMonths * MONTH_SEC;
-      else loseCert(c.id, 'audit');
+      if (certReady(c, p)) st.next = S.gameTime + TIME.yearMonths * MONTH_SEC;
+      else loseCert(c.id, p, 'audit');
     }
   }
   G.bill = billEstimate();
 }
-function loseCert(id, why) {
-  if (!hasCert(id)) return;
-  delete S.certs[id]; S.stats.certsLost = (S.stats.certsLost || 0) + 1;
-  if (!G.silent) { sfx('alarm'); toast(t('cert_lost_' + why, { c: t('cert_' + id) })); }
-  G.bill = billEstimate(); computeDefense();
+function loseCert(id, p, why) {
+  if (!hasCert(id, p)) return;
+  delete p.certs[id]; S.stats.certsLost = (S.stats.certsLost || 0) + 1;
+  if (!G.silent) { sfx('alarm'); toast(t('cert_lost_' + why, { c: certLabel(id, p) })); }
+  G.bill = billEstimate(); computeProd();
 }
-// Incident grave : une certification peut être suspendue (moins probable avec un RSSI)
-function certBreach() {
+// Incident grave dans un datacenter : une de ses certifications peut être suspendue (moins probable avec un RSSI)
+function certBreach(p) {
+  if (!p || !p.certs) return;
   const k = CERT.breachChance * (staffOf('ciso').length ? CERT.cisoBreach : 1);
-  for (const c of CERTS) if (c.breach && hasCert(c.id) && Math.random() < k) { loseCert(c.id, 'breach'); break; }
+  for (const c of CERTS) if (c.breach && hasCert(c.id, p) && Math.random() < k) { loseCert(c.id, p, 'breach'); break; }
 }
-const certMonthly = () => CERTS.reduce((a, c) => a + (hasCert(c.id) ? c.cost * CERT.annual / TIME.yearMonths : 0), 0);
-const certKwhMul = () => CERTS.reduce((m, c) => m * (hasCert(c.id) && c.kwhMul ? c.kwhMul : 1), 1);
+const certMonthly = () => dcPlaces().reduce((a, p) => a + CERTS.reduce((b, c) => b + (hasCert(c.id, p) ? c.cost * CERT.annual / TIME.yearMonths : 0), 0), 0);
+const certKwhMul = p => CERTS.reduce((m, c) => m * (hasCert(c.id, p) && c.kwhMul ? c.kwhMul : 1), 1);
+const certCount = () => dcPlaces().reduce((a, p) => a + CERTS.filter(c => hasCert(c.id, p)).length, 0);
 
 /* =====================================================================
    === SYSTEM: ops (sauvegardes, check-ups, dette technique, sécurité physique) ===
@@ -3961,8 +3991,8 @@ VIEWS.ops = () => {
       bl ? h('div', { class: 'set-row' }, h('span', { class: 'up-desc' }, '🤖 ' + t('bk_auto') + (staffOf('sysadmin').length ? '' : ' (' + t('bk_auto_need') + ')')),
         sw(!!p.autoTest, () => { p.autoTest = !p.autoTest; Save.soon(); refreshOps(); }, t('bk_auto'))) : null));
   // --- certifications (datacenters) ---
-  if (CERT.dcTypes.includes(p.type)) add.push(h('div', { class: 'h2' }, '📜 ' + t('cl_tab_certs_long')), h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('cert_help')),
-    CERTS.map(c => certCard(c, rows)));
+  if (CERT.dcTypes.includes(p.type)) add.push(h('div', { class: 'h2' }, '📜 ' + t('cert_of', { p: placeName(p) })), h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('cert_help')),
+    CERTS.map(c => certCard(c, rows, p)));
   // --- maintenance ---
   add.push(h('div', { class: 'h2' }, '🔧 ' + t('ops_maint')),
     h('div', { class: 'card' }, h('div', { class: 'set-row' }, h('div', { class: 'grow' }, h('div', { class: 'up-name' }, t('ops_maint_contract')),
@@ -4059,14 +4089,14 @@ function openCompany(edit) {
 const slaTxt = i => 'SLA ' + (lang() === 'fr' ? String(CLIENTS.sla[i].v).replace('.', ',') + ' %' : CLIENTS.sla[i].v + '%');
 function fmtMin(min) { return min < 60 ? Math.round(min) + ' min' : min < 1440 ? (min / 60).toFixed(1) + ' h' : t('days_n', { n: +(min / 1440).toFixed(1) }); }
 function refreshClients() { if (G.view === 'clients') { const y = $('#view').scrollTop; showView('clients'); $('#view').scrollTop = y; } }
-const clSig = () => S.clients.offers.length + ':' + S.clients.list.length + ':' + CERTS.map(c => (hasCert(c.id) ? 1 : 0) + (certAuditing(c.id) ? 2 : 0)).join('');
+const clSig = () => S.clients.offers.length + ':' + S.clients.list.length + ':' + certCount() + ':' + dcPlaces().reduce((a, p) => a + CERTS.filter(c => certAuditing(c.id, p)).length, 0);
 function offerCard(o) {
   const seg = segById(o.seg), sla = CLIENTS.sla[o.sla], bl = offerBlocks(o);
   return h('div', { class: 'card', style: 'border-left:3px solid var(--cyan)' },
     h('div', { class: 'up' }, h('div', { class: 'up-ico' }, seg.icon), h('div', { class: 'grow' },
       h('div', { class: 'up-name' }, o.name, h('span', { class: 'lvl' }, t('seg_' + o.seg))),
       h('div', { class: 'up-desc' }, [t('cl_vms', { n: o.vms }), slaTxt(o.sla), t('cl_months', { n: o.months })].join(' · ')),
-      h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(o.rev * certRevMul()) })),
+      h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(o.rev) })),
       o.cert ? h('div', { class: 'up-desc' }, '📜 ' + t('cl_req_cert', { c: t('cert_' + o.cert) })) : null,
       seg.ddos ? h('div', { class: 'up-desc' }, '⚠️ ' + t('cl_ddos')) : null,
       h('div', { class: 'up-desc dim' }, '⏳ ' + t('cl_expires', { d: Math.max(1, Math.ceil((o.exp - S.gameTime) / TIME.daySec)) })),
@@ -4088,26 +4118,26 @@ function contractCard(c, rows) {
       h('div', { class: 'up-name' }, c.name, satTxt),
       h('div', { class: 'up-desc' }, [t('seg_' + c.seg), t('cl_vms', { n: c.vms }), slaTxt(c.sla)].join(' · ')),
       h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(clientRev(c)) })), down,
-      c.cert && !hasCert(c.cert) ? h('div', { class: 'up-desc red' }, '✗ ' + t('cl_cert_missing', { c: t('cert_' + c.cert) })) : null,
+      !clientCertOk(c) ? h('div', { class: 'up-desc red' }, '✗ ' + t('cl_cert_missing', { c: t('cert_' + c.cert) })) : null,
       h('div', { class: 'up-desc dim' }, t('cl_left', { n: Math.max(0, Math.ceil((c.end - S.gameTime) / MONTH_SEC)) }) + (c.viol ? ' · ' + t('cl_viol', { n: c.viol }) : '')))),
     h('div', { class: 'bar', style: 'visibility:visible' }, satBar),
     h('div', { class: 'btns', style: 'margin-top:8px' }, h('button', { class: 'btn sm red', onclick: () => confirmBox(t('cl_cancel_q', { n: c.name, v: money(cancelCost(c)) }), () => { if (cancelClient(c)) refreshClients(); }, true) }, t('cl_cancel'))));
 }
 // Carte d'une certification : le bouton d'audit devient « En cours · x % » (jaune) pendant l'audit,
 // puis disparaît ; la carte passe au vert avec un tampon « ACQUIS ». Se met à jour toute seule.
-const certState = id => hasCert(id) ? 'held' : certAuditing(id) ? 'aud' : 'free';
-function certProgress(c) {
-  const st = S.certs[c.id]; if (!st || !st.auditEnd) return 0;
+const certState = (id, p) => hasCert(id, p) ? 'held' : certAuditing(id, p) ? 'aud' : 'free';
+function certProgress(c, p) {
+  const st = pcert(p, c.id); if (!st || !st.auditEnd) return 0;
   const start = st.auditStart != null ? st.auditStart : st.auditEnd - c.days * TIME.daySec;
   return clamp((S.gameTime - start) / (st.auditEnd - start), 0, 1);
 }
-function certCard(c, rows) {
+function certCard(c, rows, p) {
   const card = h('div', { class: 'card cert-card' });
   let state = null, btn = null, reqs = [];
   const build = () => {
-    state = certState(c.id); reqs = certReqs(c);
-    const st = S.certs[c.id], held = state === 'held', aud = state === 'aud';
-    btn = held ? null : h('button', { class: 'btn sm' + (aud ? ' cert-run' : ''), disabled: aud, onclick: () => { if (startAudit(c.id)) build(); } });
+    state = certState(c.id, p); reqs = certReqs(c, p);
+    const st = pcert(p, c.id), held = state === 'held', aud = state === 'aud';
+    btn = held ? null : h('button', { class: 'btn sm' + (aud ? ' cert-run' : ''), disabled: aud, onclick: () => { if (startAudit(c.id, p)) build(); } });
     card.classList.toggle('cert-ok', held);
     card.replaceChildren(...[
       held ? h('div', { class: 'cert-stamp' }, t('cert_stamp')) : null,
@@ -4119,9 +4149,9 @@ function certCard(c, rows) {
   };
   build();
   rows.push(() => {
-    if (certState(c.id) !== state) { build(); if (state === 'held') { sfx('milestone'); card.classList.add('cert-new'); } }
+    if (certState(c.id, p) !== state) { build(); if (state === 'held') { sfx('milestone'); card.classList.add('cert-new'); } }
     if (!btn) return;
-    if (state === 'aud') { setText(btn, '⏳ ' + t('cert_running', { p: Math.floor(certProgress(c) * 100) })); btn.style.setProperty('--p', (certProgress(c) * 100).toFixed(1) + '%'); }
+    if (state === 'aud') { setText(btn, '⏳ ' + t('cert_running', { p: Math.floor(certProgress(c, p) * 100) })); btn.style.setProperty('--p', (certProgress(c, p) * 100).toFixed(1) + '%'); }
     else { setText(btn, '🔎 ' + t('cert_audit_btn', { v: money(c.cost) })); btn.disabled = !reqs.every(r => r.ok) || S.money < c.cost; btn.classList.toggle('ready', !btn.disabled); }
   });
   return card;
@@ -4159,7 +4189,14 @@ VIEWS.clients = () => {
     body = S.clients.list.length ? S.clients.list.map(c => contractCard(c, rows)) : [h('div', { class: 'card dim' }, t('cl_no_contract'))];
     body.push(h('p', { class: 'up-desc', style: 'margin:6px 2px' }, t('cl_sla_help')));
   } else {
-    body = [h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('cert_help'))].concat(CERTS.map(c => certCard(c, rows)));
+    body = [h('p', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('cert_help'))].concat(dcPlaces().map(p => {
+      const held = CERTS.filter(c => hasCert(c.id, p)), aud = CERTS.filter(c => certAuditing(c.id, p));
+      return h('div', { class: 'card' }, h('div', { class: 'up' }, h('div', { class: 'up-ico' }, placeType(p).icon), h('div', { class: 'grow' },
+        h('div', { class: 'up-name' }, placeName(p)),
+        h('div', { class: 'up-desc' }, held.length ? held.map(c => h('span', { class: 'chip', style: 'color:var(--green); border-color:var(--green)' }, c.icon + ' ' + t('cert_' + c.id))) : t('cert_none')),
+        aud.length ? h('div', { class: 'up-desc gold' }, '⏳ ' + aud.map(c => t('cert_' + c.id) + ' ' + Math.floor(certProgress(c, p) * 100) + ' %').join(' · ')) : null)),
+        h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn sm cy', onclick: () => { G.opsPlace = p.id; showView('ops'); setTimeout(() => { const e = [...document.querySelectorAll('#view .h2')].find(x => x.textContent.includes('📜')); if (e) e.scrollIntoView({ block: 'start' }); }, 30); } }, '📜 ' + t('cert_manage'))));
+    }));
   }
   G.live = () => rows.forEach(f => f()); G.live();
   return h('div', null, backBtn(), head, h('div', { style: 'margin:10px 0' }, tabs), body);
@@ -4340,7 +4377,7 @@ VIEWS.stats = () => {
     ['st_money', money(S.money)], ['st_total', money(S.totalMoney)], ['st_clicks', fmt(S.clicks)], ['st_crits', fmt(S.crits)],
     ['st_combo', '×' + (1 + S.bestCombo * CLICK.comboStep).toFixed(2)], ['st_play', fmtDur(S.playTime)], ['st_date', gameDate(S.gameTime)],
     ['st_company', S.company ? S.company.name : '—'], ['st_clients', S.clients.list.length + ' / ' + (S.stats.clients || 0)], ['st_cl_income', t('pl_month', { v: money(clientsIncomeSec() * MONTH_SEC) })],
-    ['st_certs', CERTS.filter(c => hasCert(c.id)).map(c => t('cert_' + c.id)).join(', ') || '—']
+    ['st_certs', CERTS.map(c => [c, dcPlaces().filter(p => hasCert(c.id, p)).length]).filter(x => x[1]).map(x => t('cert_' + x[0].id) + (x[1] > 1 ? ' ×' + x[1] : '')).join(', ') || '—']
   ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
   G.live();
   return h('div', null, backBtn(), h('div', { class: 'h2' }, '📊 ' + t('view_stats')), box);
@@ -4668,12 +4705,15 @@ async function runSelfTest() {
       if (!(c.down > 0)) return { ok: false, info: 'indispo' };
       const mm = S.money; clientsMonth(); if (!(c.sat < sat0 && S.money < mm && c.down === 0)) return { ok: false, info: 'SLA' };
       // certification : prérequis, audit, obtention, perte
-      const iso = certById('iso27001'); if (certReady(iso) || startAudit('iso27001')) return { ok: false, info: 'audit sans prérequis' };
-      hire('ciso'); ['mfa', 'auditd', 'cis'].forEach(buySec); for (const p of dcPlaces()) { while (physLvl(p) < 2) upgradePhys(p); while (backupLvl(p) < 2) upgradeBackup(p); }
-      if (!certReady(iso) || !startAudit('iso27001')) return { ok: false, info: 'audit' };
-      S.gameTime += iso.days * TIME.daySec + 1; certsDay(); if (!hasCert('iso27001') || !(billEstimate().audit > 0)) return { ok: false, info: 'obtention' };
+      const iso = certById('iso27001'); if (certReady(iso, dc) || startAudit('iso27001', dc)) return { ok: false, info: 'audit sans prérequis' };
+      hire('ciso'); ['mfa', 'auditd', 'cis'].forEach(buySec); while (physLvl(dc) < 2) upgradePhys(dc); while (backupLvl(dc) < 2) upgradeBackup(dc);
+      const dc2 = buyPlace('microdc', 'lille'); if (certReady(iso, dc2)) return { ok: false, info: 'prérequis par datacenter' };
+      if (!certReady(iso, dc) || !startAudit('iso27001', dc)) return { ok: false, info: 'audit' };
+      S.gameTime += iso.days * TIME.daySec + 1; certsDay(); if (!hasCert('iso27001', dc) || hasCert('iso27001', dc2) || !(billEstimate().audit > 0)) return { ok: false, info: 'obtention' };
       if (offerBlocks(bank).length !== 1) return { ok: false, info: 'offre certifiée' };
-      loseCert('iso27001', 'breach'); if (hasCert('iso27001')) return { ok: false, info: 'perte' };
+      // un nœud dans le datacenter non certifié ne sert pas au client exigeant
+      const n2 = buyMachine(6, dc2.id); if (freeVms('iso27001') !== freeVms(null) - n2.vms) return { ok: false, info: 'placement certifié' };
+      loseCert('iso27001', dc, 'breach'); if (hasCert('iso27001', dc)) return { ok: false, info: 'perte' };
       return { ok: true, info: money(clientsIncomeSec() * MONTH_SEC) + '/mois' };
     } finally { S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
   });
