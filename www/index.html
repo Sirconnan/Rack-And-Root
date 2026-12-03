@@ -233,6 +233,8 @@
    fenêtre masquée par le voile ; défilement automatique vers chaque nouvelle cible
    (ex. fail2ban dans Sécurité → Défenses).
  PHASE 6 (v0.6.0)
+ - D69 Audit en cours : le bouton devient jaune « Audit en cours · x % » (se remplit avec les jours),
+       puis disparaît ; la carte passe au vert avec un tampon « ACQUIS ».
  - D68 Certifications aussi affichées dans Ops, pour chaque datacenter, sous les sauvegardes.
        La grille de points de la carte remplit tout le cadre (plus de terres coupées net).
  - D61 Carte : marge intérieure autour des cartes géographiques, étiquettes gardées dans le
@@ -526,6 +528,18 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 .co-prev{display:flex; align-items:center; gap:12px; margin-top:8px; font-size:18px}
 .co-banner{display:flex; align-items:center; gap:10px; margin-bottom:10px}
 
+/* certifications : audit en cours (jaune + progression) puis tampon « ACQUIS » */
+.cert-card{position:relative; overflow:hidden}
+.card.cert-card.cert-ok{border-color:var(--green); background:linear-gradient(135deg, #0f3a22, #0a1d13 75%); box-shadow:0 0 14px #39ff8833}
+.cert-card.cert-ok .grow{padding-right:92px}
+.cert-card.cert-ok .up-name{color:var(--green)}
+.btn.cert-run, .btn.cert-run[disabled]{opacity:1; filter:none; color:#fff; text-shadow:0 1px 2px #000, 0 0 4px #000; border-color:var(--gold); font-weight:800;
+  background:linear-gradient(90deg, #d9a400 var(--p, 0%), #2e2508 var(--p, 0%))}
+.cert-stamp{position:absolute; right:10px; top:50%; margin-top:-16px; transform:rotate(-14deg); border:3px double var(--green); color:var(--green); border-radius:8px;
+  padding:2px 10px; font-weight:900; font-size:17px; letter-spacing:.14em; opacity:.85; text-shadow:0 0 6px #39ff8866; pointer-events:none}
+.cert-card.cert-new .cert-stamp{animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes stamp{0%{transform:rotate(-14deg) scale(3); opacity:0}100%{transform:rotate(-14deg) scale(1); opacity:.85}}
+
 /* === UI: tutorial === */
 #tut{position:fixed; inset:0; z-index:78; pointer-events:none}
 .tut-spot{position:absolute; border-radius:12px; border:2px solid var(--gold); box-shadow:0 0 0 9999px #000a, 0 0 18px var(--gold); transition:all .25s; display:none}
@@ -591,7 +605,7 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.6.1';
+const APP_VERSION = '0.6.2';
 const SAVE_VERSION = 7;
 const GAME_ID = 'rack-and-root';
 const PHASE = 6;
@@ -1096,7 +1110,7 @@ fr: {
   certd_secnum:'Secteur public. La plus exigeante.', certd_iso50001:'Management de l\'énergie : électricité −10 %.', certd_iso14001:'Management environnemental : électricité −5 %.',
   certd_tier3:'Datacenter Tier III : +10 % sur tous les contrats.', certd_tier4:'Datacenter Tier IV : +15 % sur tous les contrats.',
   cert_help:'Une certification se passe par un audit payant de quelques jours, si tous les prérequis sont remplis (dans chaque datacenter pour la sécurité physique et les sauvegardes). Un audit de surveillance annuel est facturé chaque mois (Audits). Un incident grave peut la faire suspendre : un RSSI réduit ce risque.',
-  cert_audit_btn:'Audit · {v}', cert_held:'Certifiée · prochain audit {d} ({v}/an)', cert_auditing:'Audit en cours · {d} j',
+  cert_audit_btn:'Audit · {v}', cert_running:'Audit en cours · {p} %', cert_stamp:'ACQUIS', cert_held:'Prochain audit de surveillance : {d} ({v}/an)', cert_auditing:'Audit en cours · {d} j',
   cert_audit_start:'🔎 Audit {c} lancé ({d})', cert_won_t:'Certification obtenue !', cert_won:'{c} : de nouveaux clients te font confiance.', cert_failed:'❌ Audit {c} échoué : un prérequis n\'est plus rempli.',
   cert_lost_audit:'❌ {c} perdue à l\'audit de surveillance (prérequis manquant).', cert_lost_breach:'🚨 {c} suspendue après un incident de sécurité grave !',
   req_cert:'Certification {c}', req_staff:'Employé : {r}', req_rs:'Recherche : {r}', req_place:'Posséder : {p}', req_phys:'Sécurité physique ≥ {l} (datacenters)', req_backup:'Sauvegardes ≥ {l} (datacenters)',
@@ -1358,7 +1372,7 @@ en: {
   certd_secnum:'Public sector. The toughest one.', certd_iso50001:'Energy management: electricity −10%.', certd_iso14001:'Environmental management: electricity −5%.',
   certd_tier3:'Tier III datacenter: +10% on all contracts.', certd_tier4:'Tier IV datacenter: +15% on all contracts.',
   cert_help:'A certification needs a paid audit lasting a few days, once all prerequisites are met (in every datacenter for physical security and backups). A yearly surveillance audit is billed monthly (Audits). A serious incident can get it suspended: a CISO lowers that risk.',
-  cert_audit_btn:'Audit · {v}', cert_held:'Certified · next audit {d} ({v}/yr)', cert_auditing:'Audit in progress · {d} d',
+  cert_audit_btn:'Audit · {v}', cert_running:'Audit in progress · {p}%', cert_stamp:'CERTIFIED', cert_held:'Next surveillance audit: {d} ({v}/yr)', cert_auditing:'Audit in progress · {d} d',
   cert_audit_start:'🔎 {c} audit started ({d})', cert_won_t:'Certification earned!', cert_won:'{c}: new clients trust you.', cert_failed:'❌ {c} audit failed: a prerequisite is no longer met.',
   cert_lost_audit:'❌ {c} lost at the surveillance audit (missing prerequisite).', cert_lost_breach:'🚨 {c} suspended after a serious security incident!',
   req_cert:'{c} certification', req_staff:'Staff: {r}', req_rs:'Research: {r}', req_place:'Own: {p}', req_phys:'Physical security ≥ {l} (datacenters)', req_backup:'Backups ≥ {l} (datacenters)',
@@ -2745,7 +2759,7 @@ const certAuditing = id => !!(S.certs[id] && S.certs[id].auditEnd && !S.certs[id
 function startAudit(id) {
   const c = certById(id);
   if (!c || hasCert(id) || certAuditing(id) || !certReady(c) || S.money < c.cost) { sfx('error'); return false; }
-  S.money -= c.cost; S.certs[id] = { ok: false, auditEnd: S.gameTime + c.days * TIME.daySec };
+  S.money -= c.cost; S.certs[id] = { ok: false, auditStart: S.gameTime, auditEnd: S.gameTime + c.days * TIME.daySec };
   sfx('install'); if (!G.silent) toast(t('cert_audit_start', { c: t('cert_' + id), d: t('days_n', { n: c.days }) }));
   Save.soon(); return true;
 }
@@ -4079,17 +4093,38 @@ function contractCard(c, rows) {
     h('div', { class: 'bar', style: 'visibility:visible' }, satBar),
     h('div', { class: 'btns', style: 'margin-top:8px' }, h('button', { class: 'btn sm red', onclick: () => confirmBox(t('cl_cancel_q', { n: c.name, v: money(cancelCost(c)) }), () => { if (cancelClient(c)) refreshClients(); }, true) }, t('cl_cancel'))));
 }
+// Carte d'une certification : le bouton d'audit devient « En cours · x % » (jaune) pendant l'audit,
+// puis disparaît ; la carte passe au vert avec un tampon « ACQUIS ». Se met à jour toute seule.
+const certState = id => hasCert(id) ? 'held' : certAuditing(id) ? 'aud' : 'free';
+function certProgress(c) {
+  const st = S.certs[c.id]; if (!st || !st.auditEnd) return 0;
+  const start = st.auditStart != null ? st.auditStart : st.auditEnd - c.days * TIME.daySec;
+  return clamp((S.gameTime - start) / (st.auditEnd - start), 0, 1);
+}
 function certCard(c, rows) {
-  const st = S.certs[c.id], held = hasCert(c.id), aud = certAuditing(c.id), reqs = certReqs(c);
-  const btn = held || aud ? null : h('button', { class: 'btn sm', onclick: () => { if (startAudit(c.id)) { refreshClients(); refreshOps(); } } });
-  if (btn) rows.push(() => { setText(btn, '🔎 ' + t('cert_audit_btn', { v: money(c.cost) })); btn.disabled = !reqs.every(r => r.ok) || S.money < c.cost; });
-  const status = held ? h('div', { class: 'up-desc green' }, '✅ ' + t('cert_held', { d: gameDate(st.next, true), v: money(c.cost * CERT.annual) }))
-    : aud ? h('div', { class: 'up-desc gold' }, '⏳ ' + t('cert_auditing', { d: Math.max(1, Math.ceil((st.auditEnd - S.gameTime) / TIME.daySec)) })) : null;
-  return h('div', { class: 'card', style: held ? 'border-left:3px solid var(--green)' : '' },
-    h('div', { class: 'up' }, h('div', { class: 'up-ico' }, c.icon), h('div', { class: 'grow' },
-      h('div', { class: 'up-name' }, t('cert_' + c.id)), h('div', { class: 'up-desc' }, t('certd_' + c.id)), status,
-      held ? null : h('div', { style: 'margin-top:4px' }, reqs.map(r => h('div', { class: 'up-desc ' + (r.ok ? 'green' : 'red') }, (r.ok ? '✓ ' : '✗ ') + r.txt))))),
-    btn ? h('div', { style: 'margin-top:8px' }, btn) : null);
+  const card = h('div', { class: 'card cert-card' });
+  let state = null, btn = null, reqs = [];
+  const build = () => {
+    state = certState(c.id); reqs = certReqs(c);
+    const st = S.certs[c.id], held = state === 'held', aud = state === 'aud';
+    btn = held ? null : h('button', { class: 'btn sm' + (aud ? ' cert-run' : ''), disabled: aud, onclick: () => { if (startAudit(c.id)) build(); } });
+    card.classList.toggle('cert-ok', held);
+    card.replaceChildren(...[
+      held ? h('div', { class: 'cert-stamp' }, t('cert_stamp')) : null,
+      h('div', { class: 'up' }, h('div', { class: 'up-ico' }, c.icon), h('div', { class: 'grow' },
+        h('div', { class: 'up-name' }, t('cert_' + c.id)), h('div', { class: 'up-desc' }, t('certd_' + c.id)),
+        held ? h('div', { class: 'up-desc green' }, t('cert_held', { d: gameDate(st.next, true), v: money(c.cost * CERT.annual) })) : null,
+        held ? null : h('div', { style: 'margin-top:4px' }, reqs.map(r => h('div', { class: 'up-desc ' + (r.ok ? 'green' : 'red') }, (r.ok ? '✓ ' : '✗ ') + r.txt))))),
+      btn ? h('div', { style: 'margin-top:8px' }, btn) : null].filter(Boolean));
+  };
+  build();
+  rows.push(() => {
+    if (certState(c.id) !== state) { build(); if (state === 'held') { sfx('milestone'); card.classList.add('cert-new'); } }
+    if (!btn) return;
+    if (state === 'aud') { setText(btn, '⏳ ' + t('cert_running', { p: Math.floor(certProgress(c) * 100) })); btn.style.setProperty('--p', (certProgress(c) * 100).toFixed(1) + '%'); }
+    else { setText(btn, '🔎 ' + t('cert_audit_btn', { v: money(c.cost) })); btn.disabled = !reqs.every(r => r.ok) || S.money < c.cost; btn.classList.toggle('ready', !btn.disabled); }
+  });
+  return card;
 }
 VIEWS.clients = () => {
   if (!clientsOn()) return h('div', null, backBtn(), h('div', { class: 'card soon' }, h('div', { class: 'big' }, '🤝'), h('h3', { class: 'green' }, t('cl_locked_t')), h('p', null, t('cl_locked'))));
