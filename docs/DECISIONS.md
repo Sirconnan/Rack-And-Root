@@ -293,6 +293,8 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
  - D104 Internet (v1.2.0, retour joueur : hyperscale vide à 110M $/mois) : forfait × max(10 %, remplissage)
        + transit. L'assurance reste fixe (le bâtiment est assuré, plein ou vide).
  - D105 Œuf « proxmox » (nœud Proxmox) : +2 VM sur ce nœud, +15 % de prod de ses VM ; crédits de fin.
+ - D106 Shell sans triches (v1.2.1, demande joueur) : plus de root ni de commandes d'admin dans le shell ;
+       tous les outils restent en boutons dans le panneau admin.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

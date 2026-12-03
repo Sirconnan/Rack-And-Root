@@ -783,11 +783,10 @@ function eggCheck(m, before) {
   if (k && k !== before) { computeDefense(); if (!G.silent) eggShow(k, m); unlockAch(k); }
   else if (!k && before) { computeDefense(); if (!G.silent) toast(t('egg_lost_' + before)); }
 }
-// Shell du joueur (v1.2.0) : commandes système simulées et œufs de Pâques pour tout le monde ;
-// les commandes d'admin (triches) seulement en root, c.-à-d. panneau admin déverrouillé.
-const isRoot = () => !!S.admin.unlocked;
-const shellUser = () => isRoot() ? 'root' : 'sysadmin';
-const shellPrompt = () => shellUser() + '@rack:~' + (isRoot() ? '# ' : '$ ');
+// Shell du joueur (v1.2.0) : commandes système simulées et œufs de Pâques. Aucune triche ici (v1.2.1) :
+// elles restent en boutons dans le panneau admin. Pas de root : sudo répond « pas dans les sudoers ».
+const shellUser = () => 'sysadmin';
+const shellPrompt = () => 'sysadmin@rack:~$ ';
 // DNS simulé : quelques noms connus, sinon une adresse stable tirée du nom
 const KNOWN_HOSTS = { localhost: '127.0.0.1', 'google.fr': '142.250.179.67', 'www.google.fr': '142.250.179.67', 'google.com': '142.250.178.142',
   'www.google.com': '142.250.178.142', 'dns.google': '8.8.8.8', 'one.one.one.one': '1.1.1.1', 'debian.org': '151.101.2.132', 'www.debian.org': '151.101.2.132' };
@@ -845,15 +844,15 @@ function shellCmd(line) {
   if (low === 'apt moo' || low.startsWith('cowsay')) { if (low === 'apt moo') { S.flags.moo = true; unlockAch('moo'); } return cowsay(low === 'apt moo' ? t('con_moo') : raw.slice(6).trim() || 'moo'); }
   if (/^(sudo )?rm -rf (\/|\/\*|--no-preserve-root \/)$/.test(low)) { S.flags.rmrf = true; unlockAch('rmrf'); return t('con_rmrf'); }
   if (low === 'konami' || low === '↑↑↓↓←→←→ba') { konamiWin(); return t('con_konami'); }
-  let cmdline = raw;
-  if (/^sudo\s+/i.test(raw)) { if (!isRoot()) return t('sh_sudoers', { u: shellUser() }); cmdline = raw.replace(/^sudo\s+/i, ''); }
-  const [cmd, ...args] = cmdline.split(/\s+/), c = cmd.toLowerCase(), a = (args[0] || '').toLowerCase(), n = parseFloat(args[0]);
+  const cmdline = raw;
+  if (/^sudo\s+/i.test(raw)) return t('sh_sudoers', { u: shellUser() });
+  const [cmd, ...args] = cmdline.split(/\s+/), c = cmd.toLowerCase(), a = (args[0] || '').toLowerCase();
   switch (c) {
-    case 'help': return t('sh_help') + (isRoot() ? '\n\n' + t('sh_help_root') + '\n' + t('con_help') : '');
+    case 'help': return t('sh_help');
     case 'whoami': return shellUser();
     case 'hostname': return 'rack';
-    case 'id': return isRoot() ? 'uid=0(root) gid=0(root) groups=0(root)' : 'uid=1000(sysadmin) gid=1000(sysadmin) groups=1000(sysadmin)';
-    case 'pwd': return isRoot() ? '/root' : '/home/sysadmin';
+    case 'id': return 'uid=1000(sysadmin) gid=1000(sysadmin) groups=1000(sysadmin)';
+    case 'pwd': return '/home/sysadmin';
     case 'ls': return 'backups/  logs/  todo.txt';
     case 'cat': return a === 'todo.txt' ? t('sh_todo') : 'cat: ' + (args[0] || '') + ': ' + t('sh_nofile');
     case 'echo': return cmdline.slice(4).trim();
@@ -865,21 +864,6 @@ function shellCmd(line) {
     case 'nslookup': case 'host': return nslookupCmd(args);
     case 'coffee': case 'café': case 'cafe': { const r = drinkCoffee(); return r === 'ok' ? '☕ ' + t('cof_drunk') : r === 'jitter' ? '☕ ' + t('cof_jitter') : t('cof_cant'); }
     case 'exit': case 'logout': return t('sh_exit');
-  }
-  if (isRoot()) switch (c) {
-    case 'money': if (!(n > 0)) return t('con_bad'); earn(n); return '+' + money(n);
-    case 'followers': if (!(n > 0)) return t('con_bad'); S.followers += n; return '+' + fmt(n) + ' 👥';
-    case 'ti': if (!(n > 0)) return t('con_bad'); S.ti += n; return '+' + fmt(n) + ' TI';
-    case 'speed': if (!ADMIN.speeds.includes(n)) return t('con_speed', { v: ADMIN.speeds.join(' / ') }); G.speed = n; return '×' + n;
-    case 'god': G.godmode = !G.godmode; return t('adm_god') + ' : ' + (G.godmode ? 'ON' : 'OFF');
-    case 'attack': { const A = ATTACKS.find(x => x.id === a); if (!A) return ATTACKS.map(x => x.id).join(' '); return resolveAttack(A, 'success') ? '🚨 ' + t('atk_' + A.id) : t('sec_no_machine'); }
-    case 'incident': { const I = incById(a); if (!I) return INCIDENTS.map(x => x.id).join(' '); S.incident = null; return newIncident(I.id) ? incTitle(I) : t('con_inc_none'); }
-    case 'month': S.gameTime += MONTH_SEC; checkMonth(); return '⏭ ' + gameDate(S.gameTime, true);
-    case 'unlock': adminUnlockAll(); return t('con_unlocked');
-    case 'ach': if (a === 'unlock') { ACHIEVEMENTS.forEach(x => unlockAch(x.id, true)); return t('con_ach_all'); } if (a === 'reset') { S.ach = {}; computeProd(); return t('con_ach_reset'); } return 'ach unlock | ach reset';
-    case 'tuto': startTutorial(); return t('con_tuto');
-    case 'golden': spawnGolden(true); return '✨';
-    case 'storm': setTimeout(() => startStorm(true), 50); return '🌪️';
   }
   return t('con_unknown', { c: cmd });
 }

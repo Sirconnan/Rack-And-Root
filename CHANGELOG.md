@@ -1,5 +1,8 @@
 # Historique des versions
 
+## 1.2.1 — Shell sans triches
+- Le shell n'a plus aucune commande de triche (`money`, `god`, `speed`, `unlock`…), même panneau admin déverrouillé : elles restent en boutons dans le panneau admin. `sudo` répond toujours « pas dans les sudoers » (sauf les œufs de Pâques).
+
 ## 1.2.0 — Shell, café et nœud Proxmox
 - **Shell** (Plus → Shell) pour tous les joueurs : `ping` (ex. `ping 8.8.8.8`, `-c N`), `nslookup` (ex. `nslookup google.fr`, ou une IP), `neofetch`, `whoami`, `uname -a`, `uptime`, `history`, `clear`… et les œufs de Pâques. Boutons raccourcis pour le téléphone. Les commandes d'admin (triches) n'y marchent qu'en root, c'est-à-dire panneau admin déverrouillé ; sinon `sudo` répond que tu n'es pas dans les sudoers. La console a quitté le panneau admin.
 - **Café** (Plus → Café) : ta concentration baisse en jouant (clics jusqu'à 2× moins forts) ; un café (2 $) la remet à 100 % et donne clics ×1,5 pendant 90 s. Trop de cafés d'affilée : tu trembles. Dès la première embauche, l'équipe boit 2 tasses par jour et par employé : réserve à remplir (paquets) ou abonnement sur la facture. Sans café, l'humeur baisse et l'équipe finit en grève (elle ne travaille plus mais reste payée) jusqu'au retour du café.

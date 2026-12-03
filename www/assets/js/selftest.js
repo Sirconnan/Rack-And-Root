@@ -306,12 +306,13 @@ async function runSelfTest() {
       if (!has('nslookup google.fr', 'Address: 142.250.179.67') || !has('nslookup 8.8.8.8', 'dns.google') || !has('nslookup a..b', 'NXDOMAIN')) return { ok: false, info: 'nslookup' };
       const m0 = S.money; adminCmd('money 5');
       if (S.money !== m0 || !has('sudo ls', 'sudoers') || adminCmd('whoami') !== 'sysadmin') return { ok: false, info: 'triche sans root' };
-      S.admin.unlocked = true; adminCmd('money 5');
-      if (S.money !== m0 + 5 || adminCmd('whoami') !== 'root') return { ok: false, info: 'root' };
+      // même panneau admin déverrouillé : aucune triche dans le shell (v1.2.1)
+      S.admin.unlocked = true; for (const x of ['money 5', 'god', 'sudo money 5', 'speed 10', 'unlock']) adminCmd(x);
+      if (S.money !== m0 || G.godmode || G.speed !== 1 || adminCmd('whoami') !== 'sysadmin') return { ok: false, info: 'triche via le shell' };
       // internet : forfait au prorata du remplissage (au moins netMin)
       G.noLocks = true; S.money = 1e15; const pl = buyPlace('microdc', regionsFor('microdc')[0].id);
       const c = placeCosts(pl); if (Math.abs(c.net - PLACE_TYPES.microdc.net * PLACE.netMin) > 1e-6) return { ok: false, info: 'internet lieu vide' };
-      return { ok: true, info: 'ping · nslookup · root · internet' };
+      return { ok: true, info: 'ping · nslookup · sans triche · internet' };
     });
   });
   await test('test_skills', () => {
