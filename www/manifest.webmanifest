@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Rack & Root — idle game cybersecurite",
+  "name": "Rack & Root — idle game cybersécurité",
   "short_name": "Rack & Root",
-  "description": "Idle game cybersecurite : monte ton hebergeur Debian, de la Raspberry Pi aux datacenters du monde entier, sans te faire hacker. Gratuit, hors ligne, sur telephone et PC.",
+  "description": "Idle game cybersécurité : monte ton hébergeur Debian, de la Raspberry Pi aux datacenters du monde entier, sans te faire hacker. Gratuit, hors ligne, sur téléphone et PC.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "./",
@@ -47,7 +47,7 @@
       "sizes": "780x1688",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "La carte du monde et le terminal sur telephone"
+      "label": "La carte du monde et le terminal sur téléphone"
     },
     {
       "src": "assets/img/screenshot-pc.png",

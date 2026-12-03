@@ -1,5 +1,8 @@
 # Historique des versions
 
+## 1.1.6 — Facture internet
+- La facture internet ne bondit plus en arrivant dans le local acheté (800 $ → plus de 100K $). Le transit (coût par abonné/s produit) commence dès la salle louée puis baisse avec la taille du lieu : 1 $ (salle), 4 $ (local), 3 $ (micro-datacenter), 2 $ (Tier III), 1 $ (hyperscale), au lieu de 0 / 20 / 15 / 10 / 5 $.
+
 ## 1.1.5 — Installation sur téléphone
 - Version web : la page du jeu vient toujours du serveur quand il y a du réseau (la copie hors ligne ne sert plus qu'hors connexion). Un téléphone qui avait gardé la page avec d'anciens réglages du serveur ne pouvait pas installer l'application, même après correction du serveur ; il se met maintenant à jour tout seul.
 

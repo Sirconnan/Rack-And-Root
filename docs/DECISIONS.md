@@ -269,6 +269,10 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
        était servie depuis le cache AVEC SES EN-TÊTES D'ORIGINE ; un téléphone venu avant l'ajout de
        manifest-src dans la CSP d'Apache gardait une CSP qui bloque le manifeste (« Impossible
        d'installer »), le PC venu après n'avait pas le problème. Le nouveau numéro force la mise à jour.
+ - D99 Transit internet rééquilibré (v1.1.6, retour joueur : 800 $ → 139K $ en passant de la salle
+       au local) : netPerFps 0/20/15/10/5 → 1/4/3/2/1 (salle/local/micro-DC/Tier III/hyperscale),
+       forfaits inchangés. iPhone : bandes noires en haut et en bas de la web app = bug d'iOS
+       (WebKit 301994, rouvert, présent en iOS 27.2) ; rien à corriger dans le jeu.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub
