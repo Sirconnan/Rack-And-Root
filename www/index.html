@@ -235,6 +235,26 @@
  - D77 VulnWatch : filtre « Me concerne » retiré (demande joueur). Les CVE corrigées chez nous
        gardent l'étiquette « Me concerne » dans « Toutes » / « Fermées ».
  - D76 Plus de pastille de notification sur VulnWatch (onglet Plus et tuile) : demande joueur.
+ PHASE 8 (v0.8.0)
+ - D78 74 succès en 10 catégories (dont 8 secrets « ??? »), +1 % de production chacun (cumul
+       additif). Vérifiés chaque seconde, toast doré animé au déblocage. « 24 h sans attaque »
+       devient « Calme plat » : 30 jours de jeu sans attaque réussie (10 machines min.).
+ - D79 Easter eggs : proxy-rasp (Raspberry Pi) = skin doré, DDoS −5 % global (une seule fois),
+       po-mmariet (PC fixe) = skin violet, clics +10 %, vache cowsay. Casse et espaces ignorés ;
+       le bonus disparaît si on renomme ou fait évoluer la machine. Autres œufs dans la console
+       admin : « sudo make me a sandwich », « apt moo » (clin d'œil Debian), « rm -rf / »,
+       et le Konami code (clavier, ou 8 balayages ↑↑↓↓←→←→ puis 2 taps) qui fait pleuvoir
+       des paquets dorés.
+ - D80 Paquet doré toutes les 2 à 5 min (pas pendant le tuto ni avec une fenêtre ouverte) :
+       bug bounty (90 s de revenus), revenus ×7 ou clics ×7 pendant 30 s, Threat Intel,
+       followers +10 %. Pastille de bonus en haut à droite.
+ - D81 Fil d'actu défilant sous la carte (fausses news cyber + news liées à ta partie).
+ - D82 Mini-tutos à la première ouverture de chaque onglet (et du PRA). Ceux couverts par le
+       tutoriel sont marqués vus à sa fin ; une partie déjà avancée ne les revoit pas.
+ - D83 Admin : console (help, money, followers, ti, speed, god, attack, incident, month,
+       unlock, ach, tuto, golden…), tout débloquer, succès (débloquer / réinitialiser),
+       relancer le tuto, paquet doré, chances de réussite par attaque. Séquence de fin : phase 9.
+
  PHASE 7 (v0.7.0)
  - D72 Alimentation secourue par lieu (Ops) : onduleurs (coupure ÷2), groupe électrogène
        (absorbe le secteur), double alimentation 2N (absorbe aussi la panne interne d'une
@@ -581,6 +601,33 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 .btn.inc-ch{display:flex; flex-direction:column; align-items:flex-start; text-align:left; gap:3px; padding:10px 12px; width:100%}
 .btn.inc-ch small{font-weight:400; font-size:11px; opacity:.85}
 
+/* === UI: succès, paquet doré, fil d'actu, easter eggs === */
+.toast.ach{display:flex; align-items:center; gap:10px; border-color:var(--gold); background:linear-gradient(90deg,#2a2208f2,#0b1612f2); box-shadow:0 0 18px #ffd44766; animation:achin .5s cubic-bezier(.2,1.6,.4,1)}
+.toast.ach small{display:block; color:var(--gold); font-size:10px; letter-spacing:.12em; text-transform:uppercase}
+.toast.ach .ach-ic{font-size:26px}
+@keyframes achin{0%{transform:translateY(-30px) scale(.6); opacity:0}100%{transform:none; opacity:1}}
+.ach-grid{display:grid; grid-template-columns:1fr; gap:8px; margin-bottom:10px}
+.ach-card{display:flex; gap:10px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--panel); opacity:.55}
+.ach-card.got{opacity:1; border-color:var(--gold); box-shadow:inset 0 0 14px #ffd44722}
+.ach-card .ach-ic{font-size:24px; width:36px; text-align:center; filter:grayscale(1)}
+.ach-card.got .ach-ic{filter:none}
+.gold-pk{position:fixed; z-index:62; width:48px; height:48px; border-radius:50%; border:2px solid #fff6c2; color:#3a2a00; font-size:24px; font-weight:900;
+  background:radial-gradient(circle at 35% 35%, #fff6c2, #ffd447 45%, #c98a00); box-shadow:0 0 22px #ffd447, 0 0 50px #ffa53d88; animation:goldfly linear forwards}
+@keyframes goldfly{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(calc(var(--dx) / 2), var(--dy)) rotate(180deg)}100%{transform:translate(var(--dx), 0) rotate(360deg)}}
+#buff{position:fixed; right:10px; top:calc(var(--sat) + 74px); z-index:61; background:#2a2208f2; border:1px solid var(--gold); color:var(--gold); border-radius:20px; padding:4px 10px; font-size:12px; font-weight:800}
+.ticker{display:flex; align-items:center; gap:8px; margin:8px 0 2px; border:1px solid var(--line); border-radius:10px; background:#050807; padding:4px 8px; overflow:hidden; font-size:11px; color:var(--dim)}
+.ticker-l{flex:none}
+.ticker-w{overflow:hidden; white-space:nowrap; flex:1}
+.ticker-t{display:inline-block; padding-left:100%; animation:ticker linear infinite}
+@keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.mach.egg-proxy{border-color:#ffd447 !important; background:linear-gradient(90deg,#3a2c05,#120d02 80%) !important; box-shadow:0 0 14px #ffd44788}
+.mach.egg-proxy b{color:#ffd447}
+.mach.egg-founder{border-color:#b388ff !important; background:linear-gradient(90deg,#2a1450,#0d0718 80%) !important; box-shadow:0 0 14px #b388ff88}
+.mach.egg-founder b{color:#d9c2ff}
+.mhead.egg-proxy b{color:#ffd447} .mhead.egg-founder b{color:#d9c2ff}
+#rootshell.egg-proxy{color:#ffd447} #rootshell.egg-founder{color:#d9c2ff}
+.con-out{max-height:46vh; overflow:auto; white-space:pre-wrap; font-size:11px}
+
 /* === UI: tutorial === */
 #tut{position:fixed; inset:0; z-index:78; pointer-events:none}
 .tut-spot{position:absolute; border-radius:12px; border:2px solid var(--gold); box-shadow:0 0 0 9999px #000a, 0 0 18px var(--gold); transition:all .25s; display:none}
@@ -646,10 +693,10 @@ select.txt{appearance:auto; min-height:44px; background:#000; color:var(--green)
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '0.7.3';
-const SAVE_VERSION = 9;
+const APP_VERSION = '0.8.0';
+const SAVE_VERSION = 10;
 const GAME_ID = 'rack-and-root';
-const PHASE = 7;
+const PHASE = 8;
 
 const START_MONEY = 42;   // la réponse à la grande question sur la vie, l'univers et le reste
 
@@ -1096,6 +1143,100 @@ const INCIDENTS = [
 const PRA = { base:2e7, perKm:2e4, monthlyBase:2e5, monthlyPerKm:50, syncKm:400, rto:{ sync:5, async:30 }, rpoSat:{ sync:0, async:3 },
   ok:[0.75, 0.97], drpOk:0.05, drpRto:0.5, testedDays:90, drillDays:1, drillIncomeSec:60, drillMin:1e6, drillTi:40, drillRep:3, drillDebt:20 };
 
+/* === DATA: succès === */
+// cat = catégorie · secret = affiché « ??? » tant qu'il n'est pas débloqué · chaque succès donne bonus × production (cumul additif)
+const ACH = { bonus:0.01, checkEverySec:1 };
+const ACH_CATS = ['click','eco','machines','places','sec','ops','clients','certs','fun','secret'];
+const ACHIEVEMENTS = [
+  { id:'hello',     cat:'click', icon:'👋', test: () => S.clicks >= 1 },
+  { id:'click100',  cat:'click', icon:'🖱️', test: () => S.clicks >= 100 },
+  { id:'click1k',   cat:'click', icon:'⌨️', test: () => S.clicks >= 1e3 },
+  { id:'click10k',  cat:'click', icon:'🦾', test: () => S.clicks >= 1e4 },
+  { id:'click100k', cat:'click', icon:'🤖', test: () => S.clicks >= 1e5 },
+  { id:'crit1',     cat:'click', icon:'⚡', test: () => S.crits >= 1 },
+  { id:'crit100',   cat:'click', icon:'💥', test: () => S.crits >= 100 },
+  { id:'combo25',   cat:'click', icon:'🔥', test: () => S.bestCombo >= 25 },
+  { id:'combo50',   cat:'click', icon:'🌋', test: () => S.bestCombo >= 50 },
+  { id:'money1k',   cat:'eco', icon:'💵', test: () => S.totalMoney >= 1e3 },
+  { id:'money1m',   cat:'eco', icon:'💰', test: () => S.totalMoney >= 1e6 },
+  { id:'money1b',   cat:'eco', icon:'🏦', test: () => S.totalMoney >= 1e9 },
+  { id:'money1t',   cat:'eco', icon:'🪙', test: () => S.totalMoney >= 1e12 },
+  { id:'fol1k',     cat:'eco', icon:'👥', test: () => S.followers >= 1e3 },
+  { id:'fol1m',     cat:'eco', icon:'📣', test: () => S.followers >= 1e6 },
+  { id:'fol1b',     cat:'eco', icon:'🌍', test: () => S.followers >= 1e9 },
+  { id:'bill1',     cat:'eco', icon:'🧾', test: () => S.stats.billsPaid > 0 },
+  { id:'monet',     cat:'eco', icon:'📈', test: () => UPGRADES.filter(u => u.cat === 'monet').every(u => lvl(u.id) >= u.max) },
+  { id:'first',     cat:'machines', icon:'🍓', test: () => S.stats.bought >= 1 },
+  { id:'homelab',   cat:'machines', icon:'🏠', test: () => placeUsed('home') >= PLACE_TYPES.home.slots },
+  { id:'m25',       cat:'machines', icon:'🗄️', test: () => S.machines.length >= 25 },
+  { id:'m100',      cat:'machines', icon:'🏗️', test: () => S.machines.length >= 100 },
+  { id:'m500',      cat:'machines', icon:'🏭', test: () => S.machines.length >= 500 },
+  { id:'evolve',    cat:'machines', icon:'⬆️', test: () => S.stats.evolved >= 1 },
+  { id:'maxed',     cat:'machines', icon:'🧠', test: () => S.machines.some(allMaxed) },
+  { id:'milestone', cat:'machines', icon:'🎯', test: () => (G.prod.mul || []).some(x => x > 1) },
+  { id:'proxmox',   cat:'machines', icon:'🧊', test: () => S.machines.some(isPve) },
+  { id:'vm50',      cat:'machines', icon:'🐧', test: () => S.machines.reduce((a, m) => a + (m.vms || 0), 0) >= 50 },
+  { id:'room',      cat:'places', icon:'🏢', test: () => S.places.some(p => p.type === 'room') },
+  { id:'local',     cat:'places', icon:'🏭', test: () => S.places.some(p => p.type === 'local') },
+  { id:'microdc',   cat:'places', icon:'🏬', test: () => S.places.some(p => p.type === 'microdc') },
+  { id:'tier3',     cat:'places', icon:'🏛️', test: () => S.places.some(p => p.type === 'tier3') },
+  { id:'hyper',     cat:'places', icon:'🌐', test: () => S.places.some(p => p.type === 'hyper') },
+  { id:'regions5',  cat:'places', icon:'🗺️', test: () => new Set(S.places.map(p => p.region)).size >= 5 },
+  { id:'conts3',    cat:'places', icon:'✈️', test: () => new Set(S.places.map(p => (regionById(p.region) || {}).cont)).size >= 3 },
+  { id:'conts5',    cat:'places', icon:'🌏', test: () => new Set(S.places.map(p => (regionById(p.region) || {}).cont)).size >= 5 },
+  { id:'block100',  cat:'sec', icon:'🛡️', test: () => S.stats.attacks.blocked >= 100 },
+  { id:'block10k',  cat:'sec', icon:'🏰', test: () => S.stats.attacks.blocked >= 1e4 },
+  { id:'ddos100',   cat:'sec', icon:'🌊', test: () => (S.stats.attackTypes.ddos || 0) + (S.stats.attackTypes.megaddos || 0) >= 100 },
+  { id:'calm',      cat:'sec', icon:'😌', test: () => S.machines.length >= 10 && S.gameTime - (S.sec.lastSuccess || 0) >= MONTH_SEC },
+  { id:'fwmax',     cat:'sec', icon:'🧱', test: () => S.sec.fw.some(l => l >= FIREWALL.levels.length) },
+  { id:'forky',     cat:'sec', icon:'🐧', test: () => (S.sec.debian || 0) >= 2 },
+  { id:'cve10',     cat:'sec', icon:'🩹', test: () => S.stats.cvePatched >= 10 },
+  { id:'legend',    cat:'sec', icon:'🦠', test: () => S.stats.legendsSurvived >= 1 },
+  { id:'research',  cat:'sec', icon:'🧪', test: () => RESEARCH.every(r => hasRs(r.id)) },
+  { id:'checkup',   cat:'ops', icon:'🩺', test: () => (S.stats.checkups || 0) >= 1 },
+  { id:'fix10',     cat:'ops', icon:'🔧', test: () => (S.stats.issuesFixed || 0) >= 10 },
+  { id:'backup',    cat:'ops', icon:'💾', test: () => (S.stats.restoresSaved || 0) >= 1 },
+  { id:'genset',    cat:'ops', icon:'🔋', test: () => S.places.some(p => (p.power || 0) >= 2) },
+  { id:'staff10',   cat:'ops', icon:'👥', test: () => S.staff.length >= 10 },
+  { id:'senior',    cat:'ops', icon:'🎓', test: () => S.staff.some(x => x.lvl >= 2) },
+  { id:'incident5', cat:'ops', icon:'🚒', test: () => (S.stats.incidents || 0) >= 5 },
+  { id:'failover',  cat:'ops', icon:'🔁', test: () => (S.stats.failovers || 0) >= 1 },
+  { id:'drill',     cat:'ops', icon:'🎯', test: () => (S.stats.drills || 0) >= 1 },
+  { id:'company',   cat:'clients', icon:'🏢', test: () => !!S.company },
+  { id:'client1',   cat:'clients', icon:'🤝', test: () => (S.stats.clients || 0) >= 1 },
+  { id:'client10',  cat:'clients', icon:'📇', test: () => (S.stats.clients || 0) >= 10 },
+  { id:'sla9999',   cat:'clients', icon:'💎', test: () => S.clients.list.some(c => c.sla === 3) },
+  { id:'b2b',       cat:'clients', icon:'💼', test: () => clientsIncomeSec() > 0 && clientsIncomeSec() > incomePerSec() },
+  { id:'iso27001',  cat:'certs', icon:'🔐', test: () => hasCert('iso27001') },
+  { id:'hds',       cat:'certs', icon:'🏥', test: () => hasCert('hds') },
+  { id:'secnum',    cat:'certs', icon:'🇫🇷', test: () => hasCert('secnum') },
+  { id:'tier4',     cat:'certs', icon:'🏰', test: () => hasCert('tier4') },
+  { id:'cert5',     cat:'certs', icon:'📜', test: () => certCount() >= 5 },
+  { id:'golden1',   cat:'fun', icon:'✨', test: () => (S.stats.golden || 0) >= 1 },
+  { id:'golden50',  cat:'fun', icon:'🌟', test: () => (S.stats.golden || 0) >= 50 },
+  { id:'answer',    cat:'fun', icon:'🐬', secret:true, test: () => S.machines.length === 42 },
+  { id:'insomnia',  cat:'secret', icon:'🌙', secret:true, test: () => { const hr = new Date().getHours(); return hr >= 2 && hr < 5 && S.playTime > 60; } },
+  { id:'proxy',     cat:'secret', icon:'🪄', secret:true, test: () => !!eggMachine('proxy') },
+  { id:'founder',   cat:'secret', icon:'👑', secret:true, test: () => !!eggMachine('founder') },
+  { id:'sandwich',  cat:'secret', icon:'🥪', secret:true, test: () => !!S.flags.sandwich },
+  { id:'moo',       cat:'secret', icon:'🐄', secret:true, test: () => !!S.flags.moo },
+  { id:'konami',    cat:'secret', icon:'🎮', secret:true, test: () => !!S.flags.konami },
+  { id:'rmrf',      cat:'secret', icon:'☠️', secret:true, test: () => !!S.flags.rmrf } ];
+
+/* === DATA: easter eggs === */
+// host = nom de machine (casse et espaces ignorés) · tier = palier exigé · ddos = baisse globale de réussite DDoS · click = bonus de clic
+const EGGS = { proxy:{ host:'proxy-rasp', tier:'rpi', ddos:0.05 }, founder:{ host:'po-mmariet', tier:'pc', click:0.1 } };
+const EGG_ICON = { proxy:'🪄', founder:'👑' };
+const KONAMI = ['up','up','down','down','left','right','left','right','b','a'];
+
+/* === DATA: paquet doré === */
+// apparaît toutes les minSec–maxSec (temps réel), traverse l'écran en lifeSec ; récompenses : w = poids
+const GOLD = { minSec:120, maxSec:300, lifeSec:9, buffSec:30, mult:7, bountySec:90, bountyMin:100, tiBase:30, followersPct:0.1,
+  rewards:[ { id:'bounty', w:3 }, { id:'frenzy', w:2 }, { id:'clickfrenzy', w:2 }, { id:'ti', w:1.5 }, { id:'viral', w:1.5 } ] };
+
+/* === DATA: fil d'actu === */
+const NEWS = { count:6, secPerChar:0.13 };
+
 /* === DATA: save === */
 const SAVE = { prefix:'rr.', slots:3, autosaveSec:15, exportReminderSec:3600 };
 
@@ -1139,11 +1280,10 @@ const TABS = [
 const MORE_VIEWS = [
   {id:'place', icon:'🏠', key:'view_place'}, {id:'vulnwatch', icon:'🐞', key:'view_vuln'},
   {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients'},
-  {id:'team', icon:'👥', key:'view_team'}, {id:'achievements', icon:'🏆', key:'view_ach', phase:8},
+  {id:'team', icon:'👥', key:'view_team'}, {id:'achievements', icon:'🏆', key:'view_ach'},
   {id:'stats', icon:'📊', key:'view_stats'}, {id:'settings', icon:'⚙️', key:'view_settings'}
 ];
-const SOON = {
-  achievements:{icon:'🏆', phase:8, key:'teaser_ach'} };
+const SOON = {};
 
 /* =====================================================================
    === DATA: i18n ===
@@ -1161,6 +1301,67 @@ fr: {
   teaser_clients:'Contrats B2B, SLA et certifications, dès ton premier micro-datacenter.',
   teaser_ach:'Une soixantaine de succès, dont quelques secrets.',
   map_level_0:'Quartier', map_home:'Maison',
+  ach_unlocked:'Succès débloqué', ach_total:'{n} / {m} succès', ach_secret:'Succès secret', ach_help:'Chaque succès donne +{v} % de production, pour toujours.',
+  achc_click:'Clics', achc_eco:'Économie', achc_machines:'Machines', achc_places:'Lieux', achc_sec:'Sécurité', achc_ops:'Ops', achc_clients:'Clients', achc_certs:'Certifications', achc_fun:'Bonus', achc_secret:'Secrets',
+  egg_proxy_lines:'root@{h}:~# apt install --legendary nginx\nRéveil du proxy originel…\n[ OK ] reverse-proxy légendaire en ligne\n[ OK ] DDoS : −5 % de réussite sur tout le parc\n✨ Ce Raspberry Pi a vu naître Internet. Respect.',
+  egg_founder_lines:'root@{h}:~# whoami\npo-mmariet — fondateur\n[ OK ] clics +10 %',
+  egg_founder_cow:'Bravo fondateur, tout a commencé ici !', egg_lost_proxy:'🪄 Le proxy originel redevient un simple Raspberry Pi.', egg_lost_founder:'👑 Le poste du fondateur redevient un PC comme les autres.',
+  egg_proxy_name:'Proxy originel', egg_founder_name:'Poste du fondateur',
+  adm_console:'Console', adm_unlock_all:'Tout débloquer', adm_unlock_q:'Ajouter 1e18 $, 100 000 TI, toute la recherche et une entreprise ?', adm_ach_all:'Débloquer les succès', adm_ach_reset:'Réinitialiser les succès',
+  adm_tuto:'Relancer le tutoriel', adm_golden:'Paquet doré', adm_end:'Séquence de fin (phase 9)', adm_probas:'Réussite des attaques (machine au hasard)',
+  con_welcome:'Rack & Root — console root. Tape « help ».', con_help:'money N · followers N · ti N · speed 1|10|100 · god · attack ID · incident ID · month · unlock · ach unlock|reset · tuto · golden · whoami · uptime · clear',
+  con_bad:'Valeur invalide.', con_speed:'Vitesses : {v}', con_inc_none:'Pas d\'incident (lieu protégé ou incident en cours).', con_unlocked:'Tout est débloqué.', con_ach_all:'Tous les succès débloqués.', con_ach_reset:'Succès réinitialisés.',
+  con_tuto:'Tutoriel relancé.', con_unknown:'{c} : commande introuvable', con_sandwich:'Okay. 🥪', con_nosandwich:'What? Make it yourself.', con_moo:'Cette machine a des pouvoirs de super vache.',
+  con_rmrf:'rm: il est dangereux d\'opérer récursivement sur « / »\nrm: utilise --no-preserve-root pour… non. Juste non. 💀', con_konami:'+30 vies. 🎮',
+  gold_aria:'Paquet doré', gold_bounty:'Bug bounty ! +{v}', gold_frenzy:'Trafic viral : revenus ×{m} pendant {s} s', gold_clickfrenzy:'Overclocking : clics ×{m} pendant {s} s', gold_ti:'Fuite de renseignements : +{v} Threat Intel', gold_viral:'Ton post fait le buzz : +{v} followers',
+  st_ach:'Succès', st_golden:'Paquets dorés',
+  news_you:'un inconnu', news_fleet:'{c} fait tourner {n} serveurs Debian, les voisins se plaignent du bruit des ventilos',
+  news_ransom:'Vague de ransomwares : les experts rappellent que la règle 3-2-1 n\'est pas une option',
+  news_company:'{c} recrute « un admin sys passionné, payé en stickers »', news_legend:'ALERTE : {n} fait trembler le monde, les équipes sécu annulent leurs vacances',
+  news_clients:'{c} signe son {n}e client, son DSI aurait souri', news_cert:'{c} affiche fièrement ses certifications à l\'accueil',
+  news_hyper:'{c} inaugure un campus hyperscale, le maire coupe un câble RJ45 en guise de ruban', news_proxy:'Légende urbaine : un Raspberry Pi nommé proxy-rasp aurait arrêté un DDoS à lui seul',
+  news_founder:'Le poste du fondateur, po-mmariet, est classé monument historique', news_breach:'Fuite chez {c} : « nous prenons la sécurité très au sérieux », assure le communiqué',
+  news_gen:'Un stagiaire lance « rm -rf » en prod, le PRA tient bon|DNS : c\'était encore le DNS|Une étude révèle que 99 % des mots de passe sont « admin »|Debian sort une nouvelle version, personne n\'est surpris que ce soit stable|Un datacenter chauffe désormais une piscine municipale|Record : un admin a fait un reboot sans que personne ne s\'en rende compte|« It works on my machine » élu excuse de l\'année|Un câble mal branché a causé 3 h de panne, le coupable court toujours|Les pingouins de Debian réclament la clim|Le patch de vendredi 17 h a encore frappé|Un chat s\'est endormi sur un serveur, le load average a doublé|Selon un sondage, 42 est la réponse à 42 % des tickets',
+  tip_shop_t:'La boutique', tip_shop:'Machines, monétisation, améliorations de clic et lieux. Une barre se remplit tant qu\'il te manque de l\'argent : le bouton s\'allume quand tu peux acheter.',
+  tip_security_t:'La sécurité', tip_security:'Pare-feu, supervision, durcissement et recherche (payée en Threat Intel, gagnée en bloquant des attaques). Le journal montre chaque attaque et ce qui l\'a arrêtée.',
+  tip_ops_t:'Les opérations', tip_ops:'Check-ups contre la dette technique, sauvegardes, maintenance, sécurité physique et disponibilité. Choisis le lieu avec les pastilles en haut.',
+  tip_vulnwatch_t:'VulnWatch', tip_vulnwatch:'Les CVE du monde entier. Avec debsecan, tu vois celles qui te touchent. Patche (prix qui augmente dans le mois) ou mitige en attendant.',
+  tip_energy_t:'Consommations', tip_energy:'Le détail de ta facture mensuelle par lieu et par poste, l\'historique sur 12 mois et la prévision du mois suivant.',
+  tip_team_t:'L\'équipe', tip_team:'Chaque rôle automatise ou renforce quelque chose. Les salaires tombent chaque mois : attention au découvert, les mieux payés partent en premier.',
+  tip_place_t:'Le lieu', tip_place:'Touche une machine pour l\'améliorer, la renommer, la déplacer ou la vendre. Un emplacement vide se remplit depuis la boutique ou ton stock.',
+  tip_achievements_t:'Les succès', tip_achievements:'Chaque succès donne un petit bonus de production permanent. Certains sont secrets… cherche bien (les noms de machines, la console…).',
+  tip_stats_t:'Statistiques', tip_stats:'Tout ce que tu as accompli depuis le début de la partie.',
+  tip_pra_t:'Le PRA', tip_pra:'Plus bas dans ce datacenter : relie-le à un autre datacenter pour pouvoir basculer tes clients pendant un incident. Fais des exercices pour fiabiliser la bascule.',
+  ach_hello_t:'Hello World', ach_hello_d:'Premier clic.', ach_click100_t:'Échauffement', ach_click100_d:'100 clics.', ach_click1k_t:'Clavier mécanique', ach_click1k_d:'1 000 clics.',
+  ach_click10k_t:'Tendinite', ach_click10k_d:'10 000 clics.', ach_click100k_t:'Script kiddie humain', ach_click100k_d:'100 000 clics.', ach_crit1_t:'Coup critique', ach_crit1_d:'Premier clic critique.',
+  ach_crit100_t:'Fortune favorise', ach_crit100_d:'100 clics critiques.', ach_combo25_t:'En rythme', ach_combo25_d:'Combo de 25.', ach_combo50_t:'Mode turbo', ach_combo50_d:'Combo de 50.',
+  ach_money1k_t:'Premier salaire', ach_money1k_d:'1 000 $ gagnés au total.', ach_money1m_t:'Millionnaire', ach_money1m_d:'1 M$ gagnés au total.', ach_money1b_t:'Licorne', ach_money1b_d:'1 B$ gagnés au total.',
+  ach_money1t_t:'GAFAM ? Non, mieux.', ach_money1t_d:'1 T$ gagnés au total.', ach_fol1k_t:'Petite communauté', ach_fol1k_d:'1 000 followers.', ach_fol1m_t:'Influenceur infra', ach_fol1m_d:'1 M de followers.',
+  ach_fol1b_t:'Tout Internet', ach_fol1b_d:'1 milliard de followers.', ach_bill1_t:'Adulte responsable', ach_bill1_d:'Payer une première facture.',
+  ach_monet_t:'Business model', ach_monet_d:'Toutes les améliorations de monétisation au max.', ach_first_t:'Premier serveur', ach_first_d:'Acheter une première machine.',
+  ach_homelab_t:'Homelab', ach_homelab_d:'Remplir les 10 slots de la maison.', ach_m25_t:'Ferme de serveurs', ach_m25_d:'25 machines.', ach_m100_t:'Centurion', ach_m100_d:'100 machines.',
+  ach_m500_t:'Usine à baies', ach_m500_d:'500 machines.', ach_evolve_t:'Montée en gamme', ach_evolve_d:'Faire évoluer une machine.',
+  ach_maxed_t:'Tuning complet', ach_maxed_d:'Une machine avec ses 4 améliorations au max.', ach_milestone_t:'Effet d\'échelle', ach_milestone_d:'Atteindre un jalon (production ×2).',
+  ach_proxmox_t:'Bienvenue chez Proxmox', ach_proxmox_d:'Posséder un nœud Proxmox.', ach_vm50_t:'Cinquante nuances de VM', ach_vm50_d:'50 VM Debian.', ach_room_t:'Sortir de la maison', ach_room_d:'Louer une salle.',
+  ach_local_t:'Propriétaire', ach_local_d:'Acheter un local.', ach_microdc_t:'Micro mais costaud', ach_microdc_d:'Acheter un micro-datacenter.', ach_tier3_t:'Tier III', ach_tier3_d:'Acheter un datacenter Tier III.',
+  ach_hyper_t:'Hyperscaler', ach_hyper_d:'Acheter un campus hyperscale.', ach_regions5_t:'Multi-régions', ach_regions5_d:'Des lieux dans 5 régions.',
+  ach_conts3_t:'Intercontinental', ach_conts3_d:'Des lieux sur 3 continents.', ach_conts5_t:'Le soleil ne se couche jamais', ach_conts5_d:'Des lieux sur les 5 continents.',
+  ach_block100_t:'Pare-balles', ach_block100_d:'100 attaques bloquées.', ach_block10k_t:'Forteresse', ach_block10k_d:'10 000 attaques bloquées.', ach_ddos100_t:'100 DDoS encaissés', ach_ddos100_d:'Subir 100 DDoS.',
+  ach_calm_t:'Calme plat', ach_calm_d:'30 jours sans attaque réussie (10 machines min.).', ach_fwmax_t:'Mur de feu', ach_fwmax_d:'Un emplacement de pare-feu au niveau max.',
+  ach_forky_t:'Fourchette', ach_forky_d:'Passer à Debian 14 « forky ».', ach_cve10_t:'Patch Tuesday', ach_cve10_d:'Corriger 10 CVE.', ach_legend_t:'Survivant', ach_legend_d:'Survivre à une CVE légendaire.',
+  ach_research_t:'Threat hunter', ach_research_d:'Toute la recherche débloquée.', ach_checkup_t:'Docteur', ach_checkup_d:'Premier check-up.', ach_fix10_t:'Réparateur', ach_fix10_d:'10 problèmes réparés.',
+  ach_backup_t:'Le backup m\'a sauvé', ach_backup_d:'Restaurer après un ransomware.', ach_genset_t:'Groupe électrogène', ach_genset_d:'Installer un groupe électrogène.',
+  ach_staff10_t:'Start-up nation', ach_staff10_d:'10 employés.', ach_senior_t:'Expérience', ach_senior_d:'Un employé senior.', ach_incident5_t:'Pompier', ach_incident5_d:'5 incidents.',
+  ach_failover_t:'Failover réussi', ach_failover_d:'Réussir une bascule PRA.', ach_drill_t:'Exercice !', ach_drill_d:'Réussir un exercice de bascule.',
+  ach_company_t:'Entrepreneur', ach_company_d:'Fonder ton entreprise.', ach_client1_t:'Premier client', ach_client1_d:'Signer un premier contrat.', ach_client10_t:'Portefeuille', ach_client10_d:'10 contrats signés.',
+  ach_sla9999_t:'Quatre neufs', ach_sla9999_d:'Un client en SLA 99,99 %.', ach_b2b_t:'Le B2B paie', ach_b2b_d:'Les clients rapportent plus que les followers.',
+  ach_iso27001_t:'Certifié ISO 27001', ach_iso27001_d:'Obtenir ISO 27001.', ach_hds_t:'Certifié HDS', ach_hds_d:'Obtenir HDS.', ach_secnum_t:'SecNumCloud', ach_secnum_d:'Obtenir SecNumCloud.',
+  ach_tier4_t:'Tier IV', ach_tier4_d:'Obtenir Uptime Tier IV.', ach_cert5_t:'Collectionneur', ach_cert5_d:'5 certifications actives.', ach_golden1_t:'Paquet doré', ach_golden1_d:'Attraper un paquet doré.',
+  ach_golden50_t:'Chercheur d\'or', ach_golden50_d:'50 paquets dorés.', ach_answer_t:'La grande question', ach_answer_d:'Exactement 42 machines.',
+  ach_insomnia_t:'Insomnie', ach_insomnia_d:'Jouer entre 2 h et 5 h du matin.', ach_proxy_t:'Le proxy originel', ach_proxy_d:'Un Raspberry Pi nommé… tu sais.',
+  ach_founder_t:'Poste du fondateur', ach_founder_d:'Un PC fixe au nom du fondateur.', ach_sandwich_t:'sudo sandwich', ach_sandwich_d:'Okay.',
+  ach_moo_t:'Super vache', ach_moo_d:'Cette machine a des pouvoirs de super vache.', ach_konami_t:'↑↑↓↓←→←→BA', ach_konami_d:'+30 vies.', ach_rmrf_t:'Ne fais jamais ça', ach_rmrf_d:'rm -rf /',
+  adm_tools:'Outils',
   pw_title:'Alimentation secourue', pw_none:'Aucune protection', pw_ups:'Onduleurs', pw_genset:'Groupe électrogène', pw_dual:'Double alimentation 2N',
   pwd_ups:'coupure de courant 2× plus courte (extinction propre)', pwd_genset:'absorbe les coupures du secteur', pwd_dual:'absorbe aussi la panne d\'une chaîne électrique interne',
   en_ups_info:'Onduleurs et groupe électrogène : Ops → Alimentation secourue, pour chaque lieu.',
@@ -1434,7 +1635,7 @@ fr: {
   rec_step2:'Refais exactement la même séquence, puis « Terminer ».', rec_done:'🔐 Nouvelle séquence enregistrée',
   rec_mismatch:'Les deux séquences diffèrent. Recommence.', rec_badlen:'Il faut entre {a} et {b} actions en moins de 60 s.',
   rec_finish:'Terminer', rec_count:'{n} actions',
-  test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
+  test_ach:'Succès, easter eggs, paquet doré', test_incidents:'Incidents, alimentation, PRA', test_clients:'Entreprise, clients, SLA, certifications', test_i18n:'Clés i18n FR/EN', test_save:'Aller-retour export → import', test_cost:'Coûts croissants', test_sha:'SHA-256 (JS et natif)',
   test_fmt:'Formatage des nombres', test_migrate:'Migration de sauvegarde', test_hash:'Constante de la combinaison', test_storage:'Stockage local',
   test_all_ok:'✅ Tous les tests passent', test_fail:'❌ {n} test(s) en échec',
   int_click:'Valeur du clic', int_crit:'Chance critique', int_critmult:'Multiplicateur critique', int_combo:'Combo max (paliers)',
@@ -1453,6 +1654,64 @@ en: {
   teaser_clients:'B2B contracts, SLAs and certifications, from your first micro-datacenter.',
   teaser_ach:'About sixty achievements, a few of them secret.',
   map_level_0:'Neighborhood', map_home:'Home',
+  ach_unlocked:'Achievement unlocked', ach_total:'{n} / {m} achievements', ach_secret:'Secret achievement', ach_help:'Each achievement gives +{v}% output, forever.',
+  achc_click:'Clicks', achc_eco:'Economy', achc_machines:'Machines', achc_places:'Sites', achc_sec:'Security', achc_ops:'Ops', achc_clients:'Clients', achc_certs:'Certifications', achc_fun:'Bonus', achc_secret:'Secrets',
+  egg_proxy_lines:'root@{h}:~# apt install --legendary nginx\nAwakening the original proxy…\n[ OK ] legendary reverse proxy online\n[ OK ] DDoS: −5% success across the fleet\n✨ This Raspberry Pi saw the Internet being born. Respect.',
+  egg_founder_lines:'root@{h}:~# whoami\npo-mmariet — founder\n[ OK ] clicks +10%',
+  egg_founder_cow:'Well done founder, it all started here!', egg_lost_proxy:'🪄 The original proxy is a plain Raspberry Pi again.', egg_lost_founder:'👑 The founder\'s desk is an ordinary PC again.',
+  egg_proxy_name:'Original proxy', egg_founder_name:'Founder\'s desk',
+  adm_console:'Console', adm_unlock_all:'Unlock everything', adm_unlock_q:'Add 1e18 $, 100,000 TI, all research and a company?', adm_ach_all:'Unlock achievements', adm_ach_reset:'Reset achievements',
+  adm_tuto:'Restart tutorial', adm_golden:'Golden packet', adm_end:'Ending sequence (phase 9)', adm_probas:'Attack success (random machine)',
+  con_welcome:'Rack & Root — root console. Type "help".', con_help:'money N · followers N · ti N · speed 1|10|100 · god · attack ID · incident ID · month · unlock · ach unlock|reset · tuto · golden · whoami · uptime · clear',
+  con_bad:'Invalid value.', con_speed:'Speeds: {v}', con_inc_none:'No incident (site protected or incident already running).', con_unlocked:'Everything unlocked.', con_ach_all:'All achievements unlocked.', con_ach_reset:'Achievements reset.',
+  con_tuto:'Tutorial restarted.', con_unknown:'{c}: command not found', con_sandwich:'Okay. 🥪', con_nosandwich:'What? Make it yourself.', con_moo:'This machine has super cow powers.',
+  con_rmrf:'rm: it is dangerous to operate recursively on \'/\'\nrm: use --no-preserve-root to… no. Just no. 💀', con_konami:'+30 lives. 🎮',
+  gold_aria:'Golden packet', gold_bounty:'Bug bounty! +{v}', gold_frenzy:'Viral traffic: income ×{m} for {s} s', gold_clickfrenzy:'Overclocking: clicks ×{m} for {s} s', gold_ti:'Intel leak: +{v} Threat Intel', gold_viral:'Your post goes viral: +{v} followers',
+  st_ach:'Achievements', st_golden:'Golden packets',
+  news_you:'a nobody', news_fleet:'{c} runs {n} Debian servers, neighbours complain about fan noise',
+  news_ransom:'Ransomware wave: experts remind everyone that the 3-2-1 rule is not optional',
+  news_company:'{c} is hiring "a passionate sysadmin, paid in stickers"', news_legend:'ALERT: {n} shakes the world, security teams cancel their holidays',
+  news_clients:'{c} signs client #{n}, its CIO reportedly smiled', news_cert:'{c} proudly hangs its certifications in the lobby',
+  news_hyper:'{c} opens a hyperscale campus, the mayor cuts an RJ45 cable instead of a ribbon', news_proxy:'Urban legend: a Raspberry Pi named proxy-rasp stopped a DDoS on its own',
+  news_founder:'The founder\'s desk, po-mmariet, listed as a historic monument', news_breach:'Leak at {c}: "we take security very seriously", says the statement',
+  news_gen:'Intern runs "rm -rf" in prod, the DRP holds|DNS: it was DNS again|Study finds 99% of passwords are "admin"|Debian ships a new release, nobody is surprised it is stable|A datacenter now heats a public pool|Record: an admin rebooted without anyone noticing|"It works on my machine" voted excuse of the year|A loose cable caused 3 h of downtime, the culprit is still at large|Debian penguins demand air conditioning|The Friday 5 pm patch strikes again|A cat fell asleep on a server, load average doubled|Survey: 42 is the answer to 42% of tickets',
+  tip_shop_t:'The shop', tip_shop:'Machines, monetization, click upgrades and sites. A bar fills up while you are short of money: the button lights up when you can buy.',
+  tip_security_t:'Security', tip_security:'Firewall, monitoring, hardening and research (paid in Threat Intel, earned by blocking attacks). The log shows every attack and what stopped it.',
+  tip_ops_t:'Operations', tip_ops:'Check-ups against technical debt, backups, maintenance, physical security and availability. Pick the site with the chips at the top.',
+  tip_vulnwatch_t:'VulnWatch', tip_vulnwatch:'CVEs from around the world. With debsecan, you see the ones that affect you. Patch (price rises within the month) or mitigate meanwhile.',
+  tip_energy_t:'Consumption', tip_energy:'Your monthly bill by site and by item, the 12-month history and next month\'s forecast.',
+  tip_team_t:'The team', tip_team:'Each role automates or boosts something. Salaries are paid monthly: beware of overdraft, the best paid leave first.',
+  tip_place_t:'The site', tip_place:'Tap a machine to upgrade, rename, move or sell it. Fill an empty slot from the shop or your stock.',
+  tip_achievements_t:'Achievements', tip_achievements:'Each achievement gives a small permanent output bonus. Some are secret… look around (machine names, the console…).',
+  tip_stats_t:'Statistics', tip_stats:'Everything you have done since the start of the game.',
+  tip_pra_t:'The DRP', tip_pra:'Further down in this datacenter: link it to another datacenter to fail your clients over during an incident. Run drills to make failovers reliable.',
+  ach_hello_t:'Hello World', ach_hello_d:'First click.', ach_click100_t:'Warm-up', ach_click100_d:'100 clicks.', ach_click1k_t:'Mechanical keyboard', ach_click1k_d:'1,000 clicks.',
+  ach_click10k_t:'Tendinitis', ach_click10k_d:'10,000 clicks.', ach_click100k_t:'Human script kiddie', ach_click100k_d:'100,000 clicks.', ach_crit1_t:'Critical hit', ach_crit1_d:'First critical click.',
+  ach_crit100_t:'Fortune favours', ach_crit100_d:'100 critical clicks.', ach_combo25_t:'In the groove', ach_combo25_d:'25 combo.', ach_combo50_t:'Turbo mode', ach_combo50_d:'50 combo.',
+  ach_money1k_t:'First paycheck', ach_money1k_d:'1,000 $ earned in total.', ach_money1m_t:'Millionaire', ach_money1m_d:'1 M$ earned in total.', ach_money1b_t:'Unicorn', ach_money1b_d:'1 B$ earned in total.',
+  ach_money1t_t:'Big Tech? Better.', ach_money1t_d:'1 T$ earned in total.', ach_fol1k_t:'Small community', ach_fol1k_d:'1,000 followers.', ach_fol1m_t:'Infra influencer', ach_fol1m_d:'1 M followers.',
+  ach_fol1b_t:'The whole Internet', ach_fol1b_d:'1 billion followers.', ach_bill1_t:'Responsible adult', ach_bill1_d:'Pay a first bill.', ach_monet_t:'Business model', ach_monet_d:'All monetization upgrades maxed.',
+  ach_first_t:'First server', ach_first_d:'Buy a first machine.', ach_homelab_t:'Homelab', ach_homelab_d:'Fill the 10 home slots.', ach_m25_t:'Server farm', ach_m25_d:'25 machines.',
+  ach_m100_t:'Centurion', ach_m100_d:'100 machines.', ach_m500_t:'Rack factory', ach_m500_d:'500 machines.', ach_evolve_t:'Upgrade path', ach_evolve_d:'Evolve a machine.',
+  ach_maxed_t:'Fully tuned', ach_maxed_d:'A machine with all 4 upgrades maxed.', ach_milestone_t:'Economies of scale', ach_milestone_d:'Reach a milestone (output ×2).',
+  ach_proxmox_t:'Welcome to Proxmox', ach_proxmox_d:'Own a Proxmox node.', ach_vm50_t:'Fifty shades of VM', ach_vm50_d:'50 Debian VMs.', ach_room_t:'Leaving home', ach_room_d:'Rent a room.',
+  ach_local_t:'Owner', ach_local_d:'Buy a building.', ach_microdc_t:'Micro but mighty', ach_microdc_d:'Buy a micro-datacenter.', ach_tier3_t:'Tier III', ach_tier3_d:'Buy a Tier III datacenter.',
+  ach_hyper_t:'Hyperscaler', ach_hyper_d:'Buy a hyperscale campus.', ach_regions5_t:'Multi-region', ach_regions5_d:'Sites in 5 regions.', ach_conts3_t:'Intercontinental', ach_conts3_d:'Sites on 3 continents.',
+  ach_conts5_t:'The sun never sets', ach_conts5_d:'Sites on all 5 continents.', ach_block100_t:'Bulletproof', ach_block100_d:'100 attacks blocked.', ach_block10k_t:'Fortress', ach_block10k_d:'10,000 attacks blocked.',
+  ach_ddos100_t:'100 DDoS absorbed', ach_ddos100_d:'Take 100 DDoS attacks.', ach_calm_t:'Dead calm', ach_calm_d:'30 days without a successful attack (10+ machines).',
+  ach_fwmax_t:'Wall of fire', ach_fwmax_d:'A firewall slot at max level.', ach_forky_t:'Fork in the road', ach_forky_d:'Upgrade to Debian 14 "forky".', ach_cve10_t:'Patch Tuesday', ach_cve10_d:'Patch 10 CVEs.',
+  ach_legend_t:'Survivor', ach_legend_d:'Survive a legendary CVE.', ach_research_t:'Threat hunter', ach_research_d:'All research unlocked.', ach_checkup_t:'Doctor', ach_checkup_d:'First check-up.',
+  ach_fix10_t:'Fixer', ach_fix10_d:'10 issues fixed.', ach_backup_t:'The backup saved me', ach_backup_d:'Restore after ransomware.', ach_genset_t:'Generator', ach_genset_d:'Install a generator.',
+  ach_staff10_t:'Startup nation', ach_staff10_d:'10 employees.', ach_senior_t:'Experience', ach_senior_d:'A senior employee.', ach_incident5_t:'Firefighter', ach_incident5_d:'5 incidents.',
+  ach_failover_t:'Successful failover', ach_failover_d:'Succeed a DR failover.', ach_drill_t:'Drill!', ach_drill_d:'Succeed a failover drill.', ach_company_t:'Entrepreneur', ach_company_d:'Found your company.',
+  ach_client1_t:'First client', ach_client1_d:'Sign a first contract.', ach_client10_t:'Portfolio', ach_client10_d:'10 contracts signed.', ach_sla9999_t:'Four nines', ach_sla9999_d:'A client on a 99.99% SLA.',
+  ach_b2b_t:'B2B pays', ach_b2b_d:'Clients earn more than followers.', ach_iso27001_t:'ISO 27001 certified', ach_iso27001_d:'Earn ISO 27001.', ach_hds_t:'HDS certified', ach_hds_d:'Earn HDS.',
+  ach_secnum_t:'SecNumCloud', ach_secnum_d:'Earn SecNumCloud.', ach_tier4_t:'Tier IV', ach_tier4_d:'Earn Uptime Tier IV.', ach_cert5_t:'Collector', ach_cert5_d:'5 active certifications.',
+  ach_golden1_t:'Golden packet', ach_golden1_d:'Catch a golden packet.', ach_golden50_t:'Gold digger', ach_golden50_d:'50 golden packets.', ach_answer_t:'The ultimate question', ach_answer_d:'Exactly 42 machines.',
+  ach_insomnia_t:'Insomnia', ach_insomnia_d:'Play between 2 and 5 am.', ach_proxy_t:'The original proxy', ach_proxy_d:'A Raspberry Pi named… you know.',
+  ach_founder_t:'Founder\'s desk', ach_founder_d:'A desktop named after the founder.', ach_sandwich_t:'sudo sandwich', ach_sandwich_d:'Okay.', ach_moo_t:'Super cow', ach_moo_d:'This machine has super cow powers.',
+  ach_konami_t:'↑↑↓↓←→←→BA', ach_konami_d:'+30 lives.', ach_rmrf_t:'Never do that', ach_rmrf_d:'rm -rf /',
+  adm_tools:'Tools',
   pw_title:'Backup power', pw_none:'No protection', pw_ups:'UPS', pw_genset:'Generator', pw_dual:'2N dual power',
   pwd_ups:'power cuts 2× shorter (clean shutdown)', pwd_genset:'absorbs grid outages', pwd_dual:'also absorbs the failure of an internal power chain',
   en_ups_info:'UPS and generator: Ops → Backup power, for each site.',
@@ -1726,7 +1985,7 @@ en: {
   rec_step2:'Repeat exactly the same sequence, then tap “Finish”.', rec_done:'🔐 New sequence saved',
   rec_mismatch:'The two sequences differ. Start over.', rec_badlen:'You need {a} to {b} actions within 60 s.',
   rec_finish:'Finish', rec_count:'{n} actions',
-  test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
+  test_ach:'Achievements, easter eggs, golden packet', test_incidents:'Incidents, power, DRP', test_clients:'Company, clients, SLAs, certifications', test_i18n:'i18n keys FR/EN', test_save:'Export → import round trip', test_cost:'Increasing costs', test_sha:'SHA-256 (JS and native)',
   test_fmt:'Number formatting', test_migrate:'Save migration', test_hash:'Combination constant', test_storage:'Local storage',
   test_all_ok:'✅ All tests pass', test_fail:'❌ {n} test(s) failing',
   int_click:'Tap value', int_crit:'Crit chance', int_critmult:'Crit multiplier', int_combo:'Max combo (steps)',
@@ -1825,7 +2084,7 @@ function defaultState() {
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
     settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
-    flags: { welcomed: false, firstBill: false },
+    flags: { welcomed: false, firstBill: false, tips: {} }, ach: {},
     lastExportPlay: 0, lastSeen: Date.now(), created: Date.now(), savedAt: 0
   };
 }
@@ -1843,7 +2102,7 @@ const lvl = id => S.upgrades[id] || 0;
 function upCost(u, n) { return Math.ceil(u.base * Math.pow(u.growth, n)); }
 function effSum(eff) { let s = 0; for (const u of UPGRADES) if (u.eff === eff) s += u.val * lvl(u.id); return s; }
 function effMul(eff) { let m = 1; for (const u of UPGRADES) if (u.eff === eff) m *= Math.pow(u.val, lvl(u.id)); return m; }
-function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul'); }
+function clickValue() { return (CLICK.base + effSum('clickAdd')) * effMul('clickMul') * (eggMachine('founder') ? 1 + EGGS.founder.click : 1) * clickFrenzyMul(); }
 function critChance() { return clamp(CLICK.critChance + effSum('critChance'), 0, 1); }
 function critMult() { return CLICK.critMult + effSum('critMult'); }
 function comboMaxSteps() { return CLICK.comboMax + effSum('comboMax'); }
@@ -1863,7 +2122,7 @@ function flowStep(F0, P, c, a, dt) {
 function advance(dt, offline) {
   const ci = clientsIncomeSec() * dt;
   if (ci > 0) { if (offline) { S.money += ci; S.totalMoney += ci; } else earn(ci); }
-  const r = flowStep(S.followers, followersPerSec(), churnRate() + extraChurn(), arpu() * (G.avail == null ? 1 : G.avail), dt);
+  const r = flowStep(S.followers, followersPerSec(), churnRate() + extraChurn(), arpu() * (G.avail == null ? 1 : G.avail) * (offline ? 1 : frenzyMul()), dt);
   S.followers = Math.max(0, r.F);
   if (r.money > 0) { if (offline) { S.money += r.money; S.totalMoney += r.money; } else earn(r.money); }
 }
@@ -2006,7 +2265,7 @@ const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
 const machineW = m => TIERS[m.tier].w + (isPve(m) ? (m.vms || 0) * PVE.vmW : 0);
 // production de base : un nœud Proxmox produit via ses VM libres (non louées à des clients)
 const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) : TIERS[m.tier].fps;
-function globalFpsMul() { return 1; /* phases suivantes : succès, recherche… */ }
+function globalFpsMul() { return 1 + ACH.bonus * achCount(); }
 function machineFps(m) {
   if (!m.place || inTransit(m) || isDown(m)) return 0;
   const p = placeById(m.place); if (!p || p.off) return 0;
@@ -2109,7 +2368,7 @@ function stockMachine(m) { m.place = null; m.moveUntil = 0; machinesChanged(); }
 function renameMachine(m, name) {
   const v = String(name || '').trim().toLowerCase();
   if (!new RegExp('^[a-z0-9]([a-z0-9-]{0,' + (MACHINE.hostMax - 2) + '}[a-z0-9])?$').test(v)) return false;
-  m.host = v; Save.soon();
+  const before = eggOf(m); m.host = v; Save.soon(); eggCheck(m, before);
   return true;
 }
 
@@ -2197,6 +2456,9 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
+  // 9 → 10 : phase 8 (succès, mini-tutos) — une partie déjà avancée ne revoit pas les tutos des onglets connus
+  9: d => { d.ach = d.ach || {}; d.flags = d.flags || {}; d.flags.tips = d.flags.tips || {};
+    if ((d.machines || []).length) for (const k of ['shop', 'security', 'ops', 'energy', 'place', 'team', 'vulnwatch', 'stats']) d.flags.tips[k] = true; return d; },
   // 8 → 9 : phase 7 (incidents, PRA, alimentation secourue)
   8: d => { d.incident = d.incident || null; d.links = d.links || []; d.nextLinkId = d.nextLinkId || 1; return d; },
   // 7 → 8 : les certifications deviennent propres à chaque datacenter (les anciennes sont recopiées dans chacun)
@@ -2396,6 +2658,7 @@ function defenseParts(cat) {
   for (const it of SEC_ITEMS) if (hasSec(it.id) && it.def && it.def[cat]) parts.push([it.def[cat], t('sec_' + it.id)]);
   for (const r of RESEARCH) if (hasRs(r.id) && r.def && r.def[cat]) parts.push([r.def[cat], t('rs_' + r.id)]);
   const deb = debianCur(); if (deb.all) parts.push([deb.all, 'Debian ' + deb.v]);
+  if (cat === 'ddos' && eggMachine('proxy')) parts.push([EGGS.proxy.ddos, t('egg_proxy_name')]);
   return parts;
 }
 function computeDefense() {
@@ -3123,6 +3386,99 @@ function resolveIncident(choice, auto) {
 }
 
 /* =====================================================================
+   === SYSTEM: succès ===
+   ===================================================================== */
+const achCount = () => Object.keys(S.ach).length;
+const achById = id => ACHIEVEMENTS.find(a => a.id === id);
+function unlockAch(id, quiet) {
+  if (S.ach[id] || !achById(id)) return false;
+  S.ach[id] = S.gameTime || 1; computeProd(); Save.soon();
+  if (!quiet && !G.silent) achToast(achById(id));
+  return true;
+}
+function checkAchievements() {
+  for (const a of ACHIEVEMENTS) if (!S.ach[a.id]) { let ok = false; try { ok = a.test(); } catch (e) {} if (ok) unlockAch(a.id); }
+}
+
+/* =====================================================================
+   === SYSTEM: easter eggs ===
+   ===================================================================== */
+const eggMachine = k => S.machines.find(m => (m.host || '').trim().toLowerCase() === EGGS[k].host && TIERS[m.tier].id === EGGS[k].tier);
+const eggOf = m => Object.keys(EGGS).find(k => (m.host || '').trim().toLowerCase() === EGGS[k].host && TIERS[m.tier].id === EGGS[k].tier) || null;
+// appelé après un renommage : bonus actif tant que le nom (et le palier) correspondent
+function eggCheck(m, before) {
+  const k = eggOf(m);
+  if (k && k !== before) { computeDefense(); if (!G.silent) eggShow(k, m); unlockAch(k); }
+  else if (!k && before) { computeDefense(); if (!G.silent) toast(t('egg_lost_' + before)); }
+}
+// mini-console admin : quelques commandes (et des œufs de Pâques)
+function adminCmd(line) {
+  const raw = String(line || '').trim(), [cmd, ...args] = raw.split(/\s+/), a = (args[0] || '').toLowerCase(), n = parseFloat(args[0]);
+  const low = raw.toLowerCase();
+  if (!raw) return '';
+  if (low === 'sudo make me a sandwich') { S.flags.sandwich = true; unlockAch('sandwich'); return t('con_sandwich'); }
+  if (low === 'make me a sandwich') return t('con_nosandwich');
+  if (low === 'apt moo' || low.startsWith('cowsay')) { if (low === 'apt moo') { S.flags.moo = true; unlockAch('moo'); } return cowsay(low === 'apt moo' ? t('con_moo') : raw.slice(6).trim() || 'moo'); }
+  if (/^(sudo )?rm -rf (\/|\/\*|--no-preserve-root \/)$/.test(low)) { S.flags.rmrf = true; unlockAch('rmrf'); return t('con_rmrf'); }
+  if (low === 'konami' || low === '↑↑↓↓←→←→ba') { konamiWin(); return t('con_konami'); }
+  switch (cmd.toLowerCase()) {
+    case 'help': return t('con_help');
+    case 'whoami': return 'root';
+    case 'uptime': return fmtDur(S.playTime) + ' · ' + gameDate(S.gameTime);
+    case 'money': if (!(n > 0)) return t('con_bad'); earn(n); return '+' + money(n);
+    case 'followers': if (!(n > 0)) return t('con_bad'); S.followers += n; return '+' + fmt(n) + ' 👥';
+    case 'ti': if (!(n > 0)) return t('con_bad'); S.ti += n; return '+' + fmt(n) + ' TI';
+    case 'speed': if (!ADMIN.speeds.includes(n)) return t('con_speed', { v: ADMIN.speeds.join(' / ') }); G.speed = n; return '×' + n;
+    case 'god': G.godmode = !G.godmode; return t('adm_god') + ' : ' + (G.godmode ? 'ON' : 'OFF');
+    case 'attack': { const A = ATTACKS.find(x => x.id === a); if (!A) return ATTACKS.map(x => x.id).join(' '); return resolveAttack(A, 'success') ? '🚨 ' + t('atk_' + A.id) : t('sec_no_machine'); }
+    case 'incident': { const I = incById(a); if (!I) return INCIDENTS.map(x => x.id).join(' '); S.incident = null; return newIncident(I.id) ? I.icon + ' ' + t('inc_' + I.id + '_t') : t('con_inc_none'); }
+    case 'month': S.gameTime += MONTH_SEC; checkMonth(); return '⏭ ' + gameDate(S.gameTime, true);
+    case 'unlock': adminUnlockAll(); return t('con_unlocked');
+    case 'ach': if (a === 'unlock') { ACHIEVEMENTS.forEach(x => unlockAch(x.id, true)); return t('con_ach_all'); } if (a === 'reset') { S.ach = {}; computeProd(); return t('con_ach_reset'); } return 'ach unlock | ach reset';
+    case 'tuto': startTutorial(); return t('con_tuto');
+    case 'golden': spawnGolden(true); return '✨';
+    default: return t('con_unknown', { c: cmd });
+  }
+}
+function adminUnlockAll() {
+  earn(1e18); S.ti += 1e5; S.sec.rep = 100;
+  for (const r of RESEARCH) S.sec.research[r.id] = true;
+  if (!S.company) foundCompany('Root & Co', COMPANY.colors[1]);
+  computeDefense(); computeProd(); G.bill = billEstimate(); Save.soon();
+}
+function cowsay(msg) {
+  // bulle sur plusieurs lignes (28 caractères max) pour tenir sur un écran de téléphone
+  const words = String(msg).slice(0, 120).split(/\s+/), L = [];
+  for (const w of words) { if (L.length && (L[L.length - 1] + ' ' + w).length <= 28) L[L.length - 1] += ' ' + w; else L.push(w); }
+  const W = Math.max(...L.map(x => x.length)), pad = x => x + ' '.repeat(W - x.length);
+  const body = L.length === 1 ? ['< ' + pad(L[0]) + ' >'] : L.map((x, i) => (i === 0 ? '/ ' : i === L.length - 1 ? '\\ ' : '| ') + pad(x) + (i === 0 ? ' \\' : i === L.length - 1 ? ' /' : ' |'));
+  return [' ' + '_'.repeat(W + 2), ...body, ' ' + '-'.repeat(W + 2), '        \\   ^__^', '         \\  (oo)\\_______', '            (__)\\       )\\/\\', '                ||----w |', '                ||     ||'].join('\n');
+}
+function konamiWin() {
+  if (!S.flags.konami) { S.flags.konami = true; unlockAch('konami'); }
+  if (!G.silent) { sfx('milestone'); for (let k = 0; k < 3; k++) setTimeout(() => spawnGolden(true), k * 700); }
+}
+
+/* =====================================================================
+   === SYSTEM: paquet doré ===
+   ===================================================================== */
+const buffOn = id => G.buff && G.buff.id === id && performance.now() < G.buff.until;
+const frenzyMul = () => buffOn('frenzy') ? GOLD.mult : 1;
+const clickFrenzyMul = () => buffOn('clickfrenzy') ? GOLD.mult : 1;
+function goldReward() {
+  const tot = GOLD.rewards.reduce((a, r) => a + r.w, 0); let r = Math.random() * tot;
+  const R = GOLD.rewards.find(x => (r -= x.w) < 0) || GOLD.rewards[0];
+  S.stats.golden = (S.stats.golden || 0) + 1;
+  switch (R.id) {
+    case 'bounty': { const v = Math.max(GOLD.bountyMin, GOLD.bountySec * (incomePerSec() + clientsIncomeSec())); earn(v); return t('gold_bounty', { v: money(v) }); }
+    case 'frenzy': G.buff = { id: 'frenzy', until: performance.now() + GOLD.buffSec * 1000 }; return t('gold_frenzy', { m: GOLD.mult, s: GOLD.buffSec });
+    case 'clickfrenzy': G.buff = { id: 'clickfrenzy', until: performance.now() + GOLD.buffSec * 1000 }; return t('gold_clickfrenzy', { m: GOLD.mult, s: GOLD.buffSec });
+    case 'ti': { const v = GOLD.tiBase * curEra(); S.ti += v; return t('gold_ti', { v }); }
+    default: { const v = Math.max(10, S.followers * GOLD.followersPct); S.followers += v; return t('gold_viral', { v: fmt(v) }); }
+  }
+}
+
+/* =====================================================================
    === SYSTEM: ops (sauvegardes, check-ups, dette technique, sécurité physique) ===
    ===================================================================== */
 const opsScale = p => OPS.scale[p.type] || 1;
@@ -3241,6 +3597,7 @@ function tick(dtReal) {
   G.bill = billEstimate();
   if (S.debt.since != null && S.money >= 0) { S.debt.since = null; toast(t('debt_cleared')); }
   if (performance.now() - G.lastClickAt > CLICK.comboGraceMs && G.combo > 0) G.combo = Math.max(0, G.combo - CLICK.comboDropPerSec * dtReal);
+  G.achT = (G.achT || 0) + dtReal; if (G.achT >= ACH.checkEverySec) { G.achT = 0; checkAchievements(); }
   G.autosaveIn -= dtReal;
   if (G.autosaveIn <= 0) { G.autosaveIn = SAVE.autosaveSec; Save.now(); }
   if (!Native.isNative && S.playTime - S.lastExportPlay >= SAVE.exportReminderSec && !Modal.count()) {
@@ -3455,7 +3812,7 @@ function renderNav() {
 function showView(id) {
   G.view = id; G.live = null;
   const v = $('#view'); v.replaceChildren(VIEWS[id] ? VIEWS[id]() : VIEWS.map()); v.scrollTop = 0;
-  renderNav();
+  renderNav(); tipOnce(id); if (id === 'ops' && isDc(placeById(G.opsPlace))) tipOnce('pra');
 }
 function renderAll() { computeDefense(); computeProd(); document.documentElement.lang = lang(); renderHud(); showView(G.view); }
 
@@ -3675,7 +4032,7 @@ VIEWS.map = () => {
     h('div', { class: 'tap-leds' }, h('i'), h('i'), h('i')));
   const comboBar = h('i'), comboTxt = h('b');
   const el = h('div', null,
-    mapBox(),
+    mapBox(), newsTicker(),
     h('div', { class: 'tap-zone' }, tap,
       h('div', { class: 'combo' }, h('div', { class: 'combo-txt' }, h('span', null, t('combo')), comboTxt), h('div', { class: 'bar' }, comboBar)),
       h('div', { class: 'tap-info dim' }, S.machines.length ? t('map_tap_home') : t('tap_hint'))));
@@ -3792,8 +4149,9 @@ function machineBlock(m, refs) {
   const tr = TIERS[m.tier];
   const fps = h('span', { class: 'mfps' }), pips = h('div', { class: 'mpips' }), evo = h('span', { class: 'evo' }, '⬆');
   for (const u of MACHINE_UPS) for (let k = 0; k < u.max; k++) pips.append(h('i'));
-  const el = h('button', { class: 'mach s' + tr.size, style: `--s:${tr.size}; --c:${tr.c}`, onclick: () => openMachine(m.id) },
-    h('span', { class: 'led', style: `animation-delay:-${(m.id * 0.37) % 1.3}s` }), h('span', { class: 'mi' }, tr.icon),
+  const egg = eggOf(m);
+  const el = h('button', { class: 'mach s' + tr.size + (egg ? ' egg-' + egg : ''), style: `--s:${tr.size}; --c:${tr.c}`, onclick: () => openMachine(m.id) },
+    h('span', { class: 'led', style: `animation-delay:-${(m.id * 0.37) % 1.3}s` }), h('span', { class: 'mi' }, egg ? EGG_ICON[egg] : tr.icon),
     h('div', { class: 'grow' }, h('b', null, m.host), h('small', null, tierName(m.tier) + (isPve(m) ? ' · ' + t('vm_short', { n: m.vms || 0 }) : ''))), fps, pips);
   refs.push(() => {
     const mv = inTransit(m), dn = isDown(m); el.classList.toggle('moving', mv); el.classList.toggle('down', dn);
@@ -3926,7 +4284,7 @@ function openMachine(id) {
     });
     const p = m.place && placeById(m.place);
     body.replaceChildren(
-      h('div', { class: 'mhead' }, h('span', { class: 'mi' }, tr.icon), h('div', { class: 'grow' }, h('b', null, m.host), h('div', { class: 'up-desc' }, tierName(m.tier))),
+      h('div', { class: 'mhead' + (eggOf(m) ? ' egg-' + eggOf(m) : '') }, h('span', { class: 'mi' }, eggOf(m) ? EGG_ICON[eggOf(m)] : tr.icon), h('div', { class: 'grow' }, h('b', null, m.host), h('div', { class: 'up-desc' }, eggOf(m) ? t('egg_' + eggOf(m) + '_name') : tierName(m.tier))),
         h('button', { class: 'btn sm cy', onclick: () => openRename(m, build) }, '✏️')),
       h('div', null, fpsChip, h('span', { class: 'chip' }, t('slots_n', { n: tr.size })), h('span', { class: 'chip' }, t('watts', { v: tr.w })),
         h('span', { class: 'chip' }, '🐧 Debian ' + debName(debianCur())), h('span', { class: 'chip' }, p ? t('m_where', { p: placeName(p) }) : t('m_in_stock')),
@@ -4617,6 +4975,125 @@ function powerSection(p, rows) {
 }
 
 /* =====================================================================
+   === UI: succès ===
+   ===================================================================== */
+function achToast(a) {
+  const box = $('#toasts'); if (!box) return;
+  sfx('milestone'); vib(FX.vibBuy);
+  const e = h('div', { class: 'toast ach' }, h('span', { class: 'ach-ic' }, a.icon), h('div', null, h('small', null, '🏆 ' + t('ach_unlocked')), h('b', null, t('ach_' + a.id + '_t'))));
+  box.append(e); while (box.childElementCount > 3) box.firstChild.remove();
+  setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 320); }, 3600);
+}
+VIEWS.achievements = () => {
+  const n = achCount(), cats = ACH_CATS.map(c => {
+    const list = ACHIEVEMENTS.filter(a => a.cat === c); if (!list.length) return null;
+    return [h('div', { class: 'h2' }, t('achc_' + c) + ' · ' + list.filter(a => S.ach[a.id]).length + '/' + list.length),
+      h('div', { class: 'ach-grid' }, list.map(a => {
+        const got = !!S.ach[a.id], hide = a.secret && !got;
+        return h('div', { class: 'ach-card' + (got ? ' got' : '') }, h('div', { class: 'ach-ic' }, hide ? '❔' : a.icon),
+          h('div', { class: 'grow' }, h('b', null, hide ? '???' : t('ach_' + a.id + '_t')), h('div', { class: 'up-desc' }, hide ? t('ach_secret') : t('ach_' + a.id + '_d'))));
+      }))];
+  });
+  return h('div', null, backBtn(), h('div', { class: 'card' }, h('div', { class: 'row' }, h('span', { class: 'grow' }, '🏆 ' + t('ach_total', { n, m: ACHIEVEMENTS.length })), h('b', { class: 'gold' }, '+' + Math.round(n * ACH.bonus * 100) + ' %')),
+    h('div', { class: 'bar', style: 'visibility:visible' }, h('i', { style: 'width:' + (n / ACHIEVEMENTS.length * 100) + '%' })), h('p', { class: 'up-desc' }, t('ach_help', { v: Math.round(ACH.bonus * 100) }))), cats);
+};
+
+/* === UI: easter eggs === */
+function eggShow(k, m) {
+  sfx('root'); vib(FX.vibCrit);
+  const el = h('div', { id: 'rootshell', class: 'egg-' + k, onclick: () => el.remove() });
+  document.body.append(el);
+  const lines = k === 'proxy' ? t('egg_proxy_lines', { h: m.host }).split('\n') : (t('egg_founder_lines', { h: m.host }) + '\n' + cowsay(t('egg_founder_cow'))).split('\n');
+  lines.forEach((l, i) => setTimeout(() => { el.textContent += l + '\n'; }, 120 * i));
+  particles(innerWidth / 2, innerHeight / 2, FX.critParticles * 2, ['#ffd447', '#ffa53d', '#fff6c2']);
+  setTimeout(() => el.remove(), 120 * lines.length + 3200);
+}
+function openConsole() {
+  const out = h('pre', { class: 'term con-out' }, t('con_welcome'));
+  const inp = h('input', { class: 'txt', placeholder: 'help', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+  const run = () => { const v = inp.value; inp.value = ''; if (!v.trim()) return; if (v.trim() === 'clear') { out.textContent = ''; return; }
+    out.textContent += '\nroot@rack:~# ' + v + '\n' + adminCmd(v); out.scrollTop = out.scrollHeight; Save.soon(); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+  Modal.open({ cls: 'admin', title: '⌨️ ' + t('adm_console'), body: [out, h('div', { class: 'row', style: 'gap:6px; margin-top:8px' }, inp, h('button', { class: 'btn sm', onclick: run }, '⏎'))],
+    buttons: [{ label: t('close'), cls: 'cy' }] });
+  setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
+}
+// Konami : clavier (↑↑↓↓←→←→BA) ou balayages sur l'écran tactile (↑↑↓↓←→←→ puis 2 taps)
+(() => {
+  const buf = [];
+  const push = k => { buf.push(k); if (buf.length > KONAMI.length) buf.shift(); if (buf.join() === KONAMI.join()) { buf.length = 0; konamiWin(); } };
+  const keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', b: 'b', B: 'b', a: 'a', A: 'a' };
+  document.addEventListener('keydown', e => { if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = keys[e.key]; if (k) push(k); else buf.length = 0; });
+  let x0 = 0, y0 = 0, t0 = 0, taps = 0;
+  document.addEventListener('touchstart', e => { const p = e.changedTouches[0]; x0 = p.clientX; y0 = p.clientY; t0 = Date.now(); }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const p = e.changedTouches[0], dx = p.clientX - x0, dy = p.clientY - y0, d = Math.hypot(dx, dy);
+    if (Date.now() - t0 > 800) return;
+    if (d > 50) { taps = 0; push(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); }
+    else if (d < 12 && buf.length >= 8) push(taps++ % 2 ? 'a' : 'b');
+  }, { passive: true });
+})();
+
+/* === UI: paquet doré === */
+function spawnGolden(force) {
+  if ($('#gold') && !force) return;
+  const el = h('button', { class: 'gold-pk', id: force && $('#gold') ? null : 'gold', 'aria-label': t('gold_aria') }, '✦');
+  const y0 = 120 + Math.random() * (innerHeight - 320), dir = Math.random() < 0.5 ? 1 : -1;
+  el.style.top = y0 + 'px'; el.style.left = (dir > 0 ? -60 : innerWidth + 10) + 'px';
+  el.style.setProperty('--dx', (dir * (innerWidth + 80)) + 'px'); el.style.setProperty('--dy', ((Math.random() - 0.5) * 160) + 'px');
+  el.style.animationDuration = GOLD.lifeSec + 's';
+  el.addEventListener('animationend', () => el.remove());
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const r = el.getBoundingClientRect(); el.remove();
+    const msg = goldReward(); sfx('crit'); vib(FX.vibCrit); particles(r.left + r.width / 2, r.top + r.height / 2, FX.critParticles, ['#ffd447', '#fff6c2', '#ffa53d']);
+    floatText(r.left, r.top, '✨', 'crit'); toast('✨ ' + msg); });
+  document.body.append(el);
+}
+function updateGolden(now) {
+  if (G.goldNext == null) G.goldNext = now + (GOLD.minSec + Math.random() * (GOLD.maxSec - GOLD.minSec)) * 1000;
+  if (now < G.goldNext) return;
+  if (tutOn() || Modal.count() || document.hidden || !S.machines.length) { G.goldNext = now + 5000; return; }
+  G.goldNext = now + (GOLD.minSec + Math.random() * (GOLD.maxSec - GOLD.minSec)) * 1000;
+  spawnGolden();
+}
+function updateBuff() {
+  let el = $('#buff');
+  if (!G.buff || performance.now() >= G.buff.until) { if (el) el.remove(); return; }
+  if (!el) { el = h('div', { id: 'buff' }); document.body.append(el); }
+  setText(el, (G.buff.id === 'frenzy' ? '💸 ' : '🖱️ ') + '×' + GOLD.mult + ' · ' + Math.ceil((G.buff.until - performance.now()) / 1000) + ' s');
+}
+
+/* === UI: fil d'actu === */
+function newsItems() {
+  const gen = t('news_gen').split('|'), ctx = [];
+  const co = S.company ? S.company.name : t('news_you');
+  if (S.machines.length) ctx.push(t('news_fleet', { n: S.machines.length, c: co }));
+  if (curEra() >= 3) ctx.push(t('news_ransom'));
+  if (S.company) ctx.push(t('news_company', { c: co }));
+  const leg = S.cves.find(c => c.legend && c.status === 'open'); if (leg) ctx.push(t('news_legend', { n: t('legend_' + leg.legend) }));
+  if (S.clients.list.length) ctx.push(t('news_clients', { c: co, n: S.clients.list.length }));
+  if (certCount()) ctx.push(t('news_cert', { c: co }));
+  if (S.places.some(p => p.type === 'hyper')) ctx.push(t('news_hyper', { c: co }));
+  if (eggMachine('proxy')) ctx.push(t('news_proxy'));
+  if (eggMachine('founder')) ctx.push(t('news_founder'));
+  if (S.gameTime - (S.sec.lastSuccess || 0) < 2 * TIME.daySec && S.sec.lastSuccess) ctx.push(t('news_breach', { c: co }));
+  const pool = ctx.concat(gen.sort(() => Math.random() - 0.5)).slice(0, NEWS.count);
+  return pool.sort(() => Math.random() - 0.5);
+}
+function newsTicker() {
+  const txt = newsItems().join('   ◆   ');
+  const sp = h('span', { class: 'ticker-t' }, txt);
+  sp.style.animationDuration = Math.max(20, txt.length * NEWS.secPerChar) + 's';
+  return h('div', { class: 'ticker' }, h('b', { class: 'ticker-l' }, '📰'), h('div', { class: 'ticker-w' }, sp));
+}
+
+/* === UI: mini-tutos contextuels (première ouverture d'un onglet) === */
+const TIPS = ['shop', 'security', 'ops', 'vulnwatch', 'energy', 'team', 'place', 'achievements', 'stats', 'pra'];
+function tipOnce(key) {
+  if (!TIPS.includes(key) || S.flags.tips[key] || tutOn() || G.silent) return;
+  setTimeout(() => { if (Modal.count() || S.flags.tips[key]) return; S.flags.tips[key] = true; Save.soon(); Modal.open({ title: '💡 ' + t('tip_' + key + '_t'), body: h('p', null, t('tip_' + key)), buttons: [{ label: t('ok') }] }); }, 80);
+}
+
+/* =====================================================================
    === UI: tutorial ===
    ===================================================================== */
 // Pendant le tuto, le temps est figé : chaque étape correspond à un jour en jeu (day),
@@ -4682,7 +5159,7 @@ function startTutorial() {
   if (G.view !== 'map') showView('map');
 }
 function startTutorialResume() { S.flags.welcomed = true; if (S.tut.step === 0) S.tut.c0 = S.clicks; }
-function endTutorial() { S.tut.active = false; G.tutAsk = false; Save.soon(); const o = $('#tut'); if (o) o.remove(); G.tutKey = null; G.tutTarget = null; toast(t('tut_time_on')); }
+function endTutorial() { S.tut.active = false; G.tutAsk = false; for (const k of ['shop', 'security', 'ops', 'energy', 'place']) S.flags.tips[k] = true; Save.soon(); const o = $('#tut'); if (o) o.remove(); G.tutKey = null; G.tutTarget = null; toast(t('tut_time_on')); }
 function tutNext() {
   const prev = TUTORIAL[S.tut.step];
   S.tut.step++; G.tutScrolled = null; G.tutAsk = false; G.tutLost = 0; sfx('upgrade');
@@ -4777,6 +5254,7 @@ VIEWS.stats = () => {
     ['st_money', money(S.money)], ['st_total', money(S.totalMoney)], ['st_clicks', fmt(S.clicks)], ['st_crits', fmt(S.crits)],
     ['st_combo', '×' + (1 + S.bestCombo * CLICK.comboStep).toFixed(2)], ['st_play', fmtDur(S.playTime)], ['st_date', gameDate(S.gameTime)],
     ['st_company', S.company ? S.company.name : '—'], ['st_clients', S.clients.list.length + ' / ' + (S.stats.clients || 0)], ['st_cl_income', t('pl_month', { v: money(clientsIncomeSec() * MONTH_SEC) })],
+    ['st_ach', achCount() + ' / ' + ACHIEVEMENTS.length], ['st_golden', fmt(S.stats.golden || 0)],
     ['st_incidents', (S.stats.incidents || 0) + ' (' + (S.stats.incAuto || 0) + ')'], ['st_failovers', (S.stats.failovers || 0) + ' / ' + (S.stats.drills || 0)],
     ['st_certs', CERTS.map(c => [c, dcPlaces().filter(p => hasCert(c.id, p)).length]).filter(x => x[1]).map(x => t('cert_' + x[0].id) + (x[1] > 1 ? ' ×' + x[1] : '')).join(', ') || '—']
   ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, v))));
@@ -4871,7 +5349,9 @@ function openAdmin() {
     ['int_click', money(clickValue())], ['int_crit', Math.round(critChance() * 100) + ' %'], ['int_critmult', '×' + critMult()],
     ['int_combo', comboMaxSteps()], ['int_speed', '×' + G.speed], ['int_platform', t(Native.isNative ? 'plat_native' : 'plat_web')],
     ['int_storage', t(Save.ok ? 'yes' : 'no')], ['int_crypto', t((await sha256native('')) ? 'yes' : 'no')]
-  ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, String(v)))));
+  ].map(([k, v]) => h('div', { class: 'kv' }, h('span', null, t(k)), h('b', null, String(v)))),
+    h('div', { class: 'up-desc', style: 'margin-top:8px' }, t('adm_probas')),
+    ...(() => { const m = installedMachines()[0]; return m ? ATTACKS.filter(A => A.era <= curEra()).map(A => h('div', { class: 'kv' }, h('span', null, t('atk_' + A.id)), h('b', null, Math.round(successChance(A, m) * 100) + ' %'))) : [h('div', { class: 'dim' }, '—')]; })());
   fillInternals();
   const balance = h('div');
   const fillBalance = () => {
@@ -4912,7 +5392,15 @@ function openAdmin() {
       h('button', { class: 'btn sm cy', onclick: startRecording }, '⏺ ' + t('adm_rec')),
       S.admin.seqHash ? h('button', { class: 'btn sm cy', onclick: () => { S.admin.seqHash = null; S.admin.seqLen = 0; Save.now(); toast(t('adm_seq_restored')); Modal.closeAll(); } }, t('adm_seq_default')) : null,
       h('button', { class: 'btn sm red', onclick: () => { S.admin.unlocked = false; Save.now(); Modal.closeAll(); toast(t('adm_locked')); } }, '🔒 ' + t('adm_lock'))),
-    h('p', { class: 'dim', style: 'margin-top:12px; font-size:12px' }, t('adm_more'))
+    h('div', { class: 'h2' }, '🧰 ' + t('adm_tools')),
+    h('div', { class: 'btns' },
+      h('button', { class: 'btn sm', onclick: openConsole }, '⌨️ ' + t('adm_console')),
+      h('button', { class: 'btn sm gold', onclick: () => confirmBox(t('adm_unlock_q'), () => { adminUnlockAll(); toast(t('con_unlocked')); }) }, '🔓 ' + t('adm_unlock_all')),
+      h('button', { class: 'btn sm cy', onclick: () => { ACHIEVEMENTS.forEach(x => unlockAch(x.id, true)); toast(t('con_ach_all')); } }, '🏆 ' + t('adm_ach_all')),
+      h('button', { class: 'btn sm red', onclick: () => { S.ach = {}; computeProd(); toast(t('con_ach_reset')); } }, '🗑 ' + t('adm_ach_reset')),
+      h('button', { class: 'btn sm cy', onclick: () => { Modal.closeAll(); startTutorial(); } }, '🎓 ' + t('adm_tuto')),
+      h('button', { class: 'btn sm gold', onclick: () => { Modal.closeAll(); spawnGolden(true); } }, '✨ ' + t('adm_golden')),
+      h('button', { class: 'btn sm', disabled: true }, '🌪️ ' + t('adm_end')))
   ], buttons: [{ label: t('close'), cls: 'cy' }] });
   let at = 0; admRec.live = () => { if (++at % 10 === 0) fillBalance(); };
 }
@@ -5147,6 +5635,22 @@ async function runSelfTest() {
       return { ok: true, info: S.stats.incidents + ' incidents' };
     } finally { Math.random = rnd0; S = saved; G.silent = false; computeDefense(); computeProd(); G.bill = billEstimate(); }
   });
+  await test('test_ach', () => {
+    const saved = S; G.silent = true; S = defaultState(); S.tut.active = false; S.money = 1e6; computeDefense();
+    try {
+      const ids = new Set(ACHIEVEMENTS.map(a => a.id)); if (ids.size !== ACHIEVEMENTS.length) return { ok: false, info: 'doublon' };
+      for (const a of ACHIEVEMENTS) if (!I18N.fr['ach_' + a.id + '_t'] || !I18N.en['ach_' + a.id + '_d']) return { ok: false, info: 'texte ' + a.id };
+      S.clicks = 1; checkAchievements(); if (!S.ach.hello || !(globalFpsMul() > 1)) return { ok: false, info: 'hello' };
+      const rpi = buyMachine(0), d0 = defenseParts('ddos').length;
+      renameMachine(rpi, '  Proxy-Rasp '); if (!eggMachine('proxy') || defenseParts('ddos').length !== d0 + 1 || !S.ach.proxy) return { ok: false, info: 'proxy-rasp' };
+      renameMachine(rpi, 'deb-rpi-01'); if (eggMachine('proxy')) return { ok: false, info: 'proxy retiré' };
+      S.money = 1e9; const pc = buyMachine(2); const c0 = clickValue(); renameMachine(pc, 'po-mmariet');
+      if (!(clickValue() > c0 * 1.09) || !S.ach.founder) return { ok: false, info: 'po-mmariet' };
+      adminCmd('sudo make me a sandwich'); adminCmd('apt moo'); if (!S.ach.sandwich || !S.ach.moo) return { ok: false, info: 'console' };
+      const g0 = S.stats.golden || 0; goldReward(); if ((S.stats.golden || 0) !== g0 + 1) return { ok: false, info: 'paquet doré' };
+      return { ok: true, info: ACHIEVEMENTS.length + ' succès' };
+    } finally { S = saved; G.silent = false; G.buff = null; computeDefense(); computeProd(); G.bill = billEstimate(); }
+  });
   await test('test_hash', () => /^[0-9a-f]{64}$/.test(ADMIN_SEQ_SHA256));
   await test('test_fmt', () => fmt(1234, 'short') === '1.23K' && fmt(5.6e9, 'short') === '5.60B' && fmt(1e15, 'short') === '1.00aa' &&
     fmt(1e18, 'short') === '1.00ab' && fmt(1234, 'sci') === '1.23e3' && fmt(999, 'short') === '999' && fmt(2.5, 'short') === '2.5' && fmt(0.012, 'short') === '0.012' && fmt(0.5, 'short') === '0.5');
@@ -5177,7 +5681,7 @@ function frame(now) {
   if (now - G.lastLive > 100) {
     G.lastLive = now;
     try { updateTutorial(); } catch (e) { if (S.tut) S.tut.active = false; }
-    try { updateIncidentBar(); } catch (e) {}
+    try { updateIncidentBar(); updateGolden(now); updateBuff(); } catch (e) {}
     if (!S.company && !G.companyOpen && !G.silent && !tutOn() && !Modal.count() && !$('.announce') && S.places.some(p => p.type === COMPANY.unlock)) openCompany();
     if (G.placeDirty && !Modal.count()) { G.placeDirty = false; refreshPlace(); }
     if (G.live) try { G.live(); } catch (e) { G.live = null; }
