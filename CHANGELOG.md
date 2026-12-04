@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 1.3.1 — Grande phase de test
+- **Plantage corrigé** : en temps accéléré (vitesse ×100) ou lors de rafales d'événements, des centaines de sons joués dans la même fraction de seconde saturaient le moteur audio et le navigateur fermait l'onglet. Les sons (et vibrations) sont maintenant limités : un même son au plus toutes les 40 ms, 10 sons par quart de seconde au maximum, rien en arrière-plan.
+- Les annonces plein écran (« Jalon atteint ! ») et les animations des noms spéciaux ne s'empilent plus quand plusieurs arrivent en même temps : elles passent une par une.
+- Après une Renaissance, un retour avant la tempête, un import ou une remise à zéro, le revenu affiché (« +1,01B/s ») et les notifications de l'ancienne partie ne restent plus à l'écran.
+- Aide du jeu : nouvelles sections Café et Shell.
+- Testé de A à Z : tutoriel joué au doigt (téléphone, PC, petit PC, FR/EN), tous les écrans et fenêtres (téléphone, PC, 320 px, paysage), chaque bouton de chaque écran et du panneau admin, partie complète jusqu'à la tempête (perdue puis gagnée), mode infini, Renaissance, 31 000 jours de jeu accélérés, sauvegarde/rechargement, hors ligne, export/import, vieille sauvegarde, sauvegarde corrompue.
+
 ## 1.3.0 — Tempête à risque, VM en lot
 - **La Grande Tempête peut être perdue** : beaucoup plus de paquets, et le bouclier peut tomber à 0 %. Un **blindage** réduit les dégâts : plus ta sécurité (défense moyenne) et tes certifications sont complètes, plus tu encaisses (affiché dans Objectif final et pendant la tempête). Tout sécurisé avec toutes les certifications, on tient presque sans toucher l'écran ; au strict minimum, il faut détruire environ 2 paquets par seconde.
 - **Défaite** : cinématique (carte qui s'éteint, terminal de crise), puis la partie revient exactement à son état d'avant la tempête. Le nombre de défaites est affiché.

@@ -47,13 +47,31 @@ function particles(x, y, n, colors) {
     p.addEventListener('animationend', () => p.remove()); fx.append(p);
   }
 }
+// Quand la partie change d'un coup (Renaissance, retour avant la tempête, import, nouvelle partie) :
+// on oublie ce qui appartenait à l'ancienne (revenu affiché, notifications, annonces, combo, analyses en cours)
+function resetSession() {
+  G.hist.fill(0); G.combo = 0; G.checkups = {}; G.disp.money = S.money; G.disp.followers = S.followers;
+  anQ.length = 0; document.querySelectorAll('.announce, #rootshell').forEach(e => e.remove());
+  const box = $('#toasts'); if (box) box.replaceChildren();
+  if (typeof bulkCache !== 'undefined') bulkCache.clear();
+}
+// Annonces plein écran en file d'attente (v1.3.1) : une à la fois, plus courtes quand d'autres attendent,
+// au plus 5 en attente (les plus anciennes en attente sont abandonnées)
+const anQ = [];
 function announce(icon, title, desc) {
   if (G.silent) return;
-  const el = h('div', { class: 'announce', onclick: () => el.remove() }, h('div', { class: 'an-box' }, h('div', { class: 'an-ic' }, icon), h('div', { class: 'an-t' }, title), h('div', { class: 'an-d' }, desc)));
+  anQ.push([icon, title, desc]); if (anQ.length > 5) anQ.splice(1, anQ.length - 5);
+  if (anQ.length === 1) announceNext();
+}
+function announceNext() {
+  const x = anQ[0]; if (!x) return;
+  let done = false;
+  const close = () => { if (done) return; done = true; el.remove(); anQ.shift(); announceNext(); };
+  const el = h('div', { class: 'announce', onclick: close }, h('div', { class: 'an-box' }, h('div', { class: 'an-ic' }, x[0]), h('div', { class: 'an-t' }, x[1]), h('div', { class: 'an-d' }, x[2])));
   document.body.append(el);
   particles(innerWidth / 2, innerHeight / 2, FX.critParticles * 2, ['#ffd447', '#ff3df0', '#22e6ff', '#39ff88']);
   sfx('milestone'); vib(FX.vibCrit);
-  setTimeout(() => el.remove(), FX.announceMs);
+  setTimeout(close, anQ.length > 1 ? FX.announceMs * 0.6 : FX.announceMs);
 }
 function shake() { const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); setTimeout(() => a.classList.remove('shake'), FX.shakeMs); }
 function exportReminder() {

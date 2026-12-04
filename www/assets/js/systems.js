@@ -1057,8 +1057,8 @@ const stormSnapshot = () => JSON.stringify(Save.wrap(S));
 function stormRestore(snap) {
   const lost = ((S.stats && S.stats.stormLost) || 0) + 1, st = Save.unwrap(JSON.parse(snap));
   S = st; S.lastSeen = Date.now(); S.stats.stormLost = lost;
-  bulkCache.clear(); machinesChanged(); defChanged();
-  if (!G.silent) Save.now();   // jamais pendant les auto-tests (bac à sable)
+  machinesChanged(); defChanged();
+  if (!G.silent) { resetSession(); Save.now(); }   // jamais pendant les auto-tests (bac à sable)
   return true;
 }
 function newGamePlus() {
@@ -1069,7 +1069,7 @@ function newGamePlus() {
   S.money = START_MONEY + LEGACY.money * legacyPts() + (hasSkill('angel') ? skillVal('angel') : 0);
   if (hasSkill('harden')) for (const id of skillVal('harden')) S.sec.items[id] = true;
   unlockAch('ngplus', true);
-  G.disp.money = S.money; G.disp.followers = 0; G.view = 'map'; G.storm = null; Save.now(); renderAll();
+  G.view = 'map'; G.storm = null; resetSession(); Save.now(); renderAll();
 }
 
 /* =====================================================================

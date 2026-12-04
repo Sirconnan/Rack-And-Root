@@ -241,7 +241,7 @@ VIEWS.settings = () => {
         h('button', { class: 'btn cy', onclick: x(openExport) }, '⬆ ' + t('export')),
         h('button', { class: 'btn cy', onclick: x(openImport) }, '⬇ ' + t('import')),
         h('button', { class: 'btn red', onclick: x(() => confirmBox(t('reset_q1'), () => confirmBox(t('reset_q2'), () => {
-          Save.resetSlot(); G.disp.money = S.money; G.disp.followers = 0; G.view = 'map'; renderAll(); startTutorial(); toast(t('reset_done')); }, true), true)) }, '🗑 ' + t('reset'))),
+          Save.resetSlot(); resetSession(); G.view = 'map'; renderAll(); startTutorial(); toast(t('reset_done')); }, true), true)) }, '🗑 ' + t('reset'))),
       saveAgo),
     // version web : installer le jeu comme une application (Android/PC : bouton ; iPhone : marche à suivre)
     Pwa.on && !Pwa.standalone && (Pwa.prompt || Pwa.ios) ? [h('div', { class: 'h2' }, t('pwa_section')),

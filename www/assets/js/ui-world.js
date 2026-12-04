@@ -271,6 +271,8 @@ VIEWS.achievements = () => {
 
 /* === UI: easter eggs === */
 function eggShow(k, m) {
+  // une animation à la fois : la suivante attend que la précédente soit fermée
+  if (document.getElementById('rootshell')) { setTimeout(() => eggShow(k, m), 700); return; }
   sfx('root'); vib(FX.vibCrit);
   const el = h('div', { id: 'rootshell', class: 'egg-' + k, onclick: () => el.remove() });
   document.body.append(el);
@@ -522,6 +524,6 @@ VIEWS.skills = () => {
 };
 
 /* === UI: aide === */
-const HELP = ['goal', 'money', 'machines', 'places', 'bills', 'security', 'cve', 'ops', 'team', 'clients', 'certs', 'incidents', 'fun', 'end', 'save'];
+const HELP = ['goal', 'money', 'machines', 'places', 'bills', 'security', 'cve', 'ops', 'team', 'coffee', 'clients', 'certs', 'incidents', 'shell', 'fun', 'end', 'save'];
 VIEWS.help = () => h('div', null, backBtn(), h('div', { class: 'card' }, h('p', null, t('help_intro'))),
   HELP.map(k => h('details', { class: 'card help' }, h('summary', null, t('help_' + k + '_t')), h('p', null, t('help_' + k)))));

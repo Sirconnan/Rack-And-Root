@@ -305,6 +305,11 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
        en mode infini (Objectif final).
  - D110 Sécurité : prix × 1,15^(achats de sécurité en $ déjà faits). VM en lot par lieu (lieux
        acceptant le palier Proxmox), préfixe le moins cher d'abord, comme « Tout améliorer ».
+ - D111 Grande phase de test (v1.3.1). Cause du plantage « Target crashed » : saturation audio
+       (journal Chrome « ASR: No room in socket buffer » puis « Tab Killed ») ; Snd.play limité
+       (40 ms par son, 10 sons / 250 ms, rien si document.hidden ou G.silent), vib limité à 1 / 80 ms.
+       Annonces et œufs en file d'attente. resetSession() appelée à chaque changement de partie
+       (Renaissance, restauration, import, remise à zéro). Outils de test dans tests/qa (hors du jeu).
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

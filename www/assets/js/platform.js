@@ -20,8 +20,10 @@ const Native = (() => {
   };
   return { isNative, plugin, call };
 })();
+let vibAt = 0;
 function vib(ms) {
-  if (!S.settings.vib) return;
+  if (!S.settings.vib || G.silent) return;
+  const now = performance.now(); if (now - vibAt < 80) return; vibAt = now;   // pas de rafales de vibrations
   if (Native.isNative) Native.call('Haptics', 'impact', { style: ms >= FX.vibCrit ? 'MEDIUM' : 'LIGHT' });
   else try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {}
 }
@@ -89,9 +91,18 @@ const Snd = (() => {
       ctx = new AC(); master = ctx.createGain(); master.connect(ctx.destination); } catch (e) { ctx = null; }
     return ctx;
   }
+  // Garde-fou (v1.3.1) : en temps accéléré ou en rafale (achats en lot, attaques en série), des centaines de sons
+  // dans la même fraction de seconde saturaient le moteur audio et faisaient fermer l'onglet par le navigateur.
+  // Un même son au plus toutes les 40 ms, au plus 10 sons par quart de seconde, rien en arrière-plan ni en auto-test.
+  const last = {}; let winStart = 0, winN = 0;
   function play(name) {
     const vol = S.settings.volume / 100;
-    if (vol <= 0 || !SFX[name]) return;
+    if (vol <= 0 || !SFX[name] || G.silent || document.hidden) return;
+    const now = performance.now();
+    if (now - (last[name] || -1e9) < 40) return;
+    if (now - winStart > 250) { winStart = now; winN = 0; }
+    if (++winN > 10) return;
+    last[name] = now;
     const c = ensure(); if (!c) return;
     master.gain.value = vol;
     const t0 = c.currentTime + 0.005;
@@ -232,7 +243,7 @@ function openImport() {
     { label: t('import_file'), cls: 'cy', keep: true, onClick: () => file.click() },
     { label: t('import'), keep: true, onClick: () => {
       let st; try { st = Save.parseImport(ta.value); } catch (e) { sfx('error'); toast(t('import_bad')); return; }
-      confirmBox(t('import_confirm'), () => { S = st; S.lastSeen = Date.now(); Save.now(); Modal.closeAll(); applySettings(); renderAll(); toast(t('import_ok')); });
+      confirmBox(t('import_confirm'), () => { S = st; S.lastSeen = Date.now(); resetSession(); Save.now(); Modal.closeAll(); applySettings(); renderAll(); toast(t('import_ok')); });
     } },
     { label: t('cancel'), cls: 'sm' }
   ] });
