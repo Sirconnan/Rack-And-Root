@@ -477,3 +477,7 @@ details.help p{margin:8px 0 0}
 @keyframes jwglow{0%,100%{box-shadow:0 0 10px #ff4d6a33}50%{box-shadow:0 0 26px #ff4d6a88}}
 @keyframes jwshield{0%,100%{transform:scale(1) rotate(0)}25%{transform:scale(1.15) rotate(-8deg)}50%{transform:scale(1) rotate(0)}75%{transform:scale(1.15) rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){ .julit-win,.jw-sh{animation:none} }
+/* === v1.5.0 : cases de niveau === */
+.lvpips{display:flex; gap:3px; margin:3px 0 2px}
+.lvpips i{width:14px; height:5px; border-radius:2px; background:var(--line)}
+.lvpips i.on{background:var(--green); box-shadow:0 0 6px #39ff8866}

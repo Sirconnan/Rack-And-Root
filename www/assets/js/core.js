@@ -120,9 +120,25 @@ const G = { speed: 1, combo: 0, lastClickAt: 0, hist: new Float64Array(CLICK.rat
 
 /* === CORE: economy === */
 const lvl = id => S.upgrades[id] || 0;
-function upCost(u, n) { return Math.ceil(u.base * Math.pow(u.growth, n)); }
-function effSum(eff) { let s = 0; for (const u of UPGRADES) if (u.eff === eff) s += u.val * lvl(u.id); return s; }
-function effMul(eff) { let m = 1; for (const u of UPGRADES) if (u.eff === eff) m *= Math.pow(u.val, lvl(u.id)); return m; }
+function upCost(u, n) { return u.costs ? (u.costs[Math.min(n, u.costs.length - 1)] || 0) : Math.ceil(u.base * Math.pow(u.growth, n)); }
+// effet d'une amélioration au niveau L : somme des paliers (steps) ou val × L
+const upEffAdd = (u, L) => u.steps ? u.steps.slice(0, L).reduce((a, x) => a + x, 0) : (u.val || 0) * L;
+// les améliorations de redondance sont par site (redSum), jamais globales
+function effSum(eff) { let s = 0; for (const u of UPGRADES) if (u.eff === eff && u.cat !== 'redund') s += upEffAdd(u, lvl(u.id)); return s; }
+function effMul(eff) { let m = 1; for (const u of UPGRADES) if (u.eff === eff && u.cat !== 'redund') m *= Math.pow(u.val, lvl(u.id)); return m; }
+// Redondance par site (v1.5.0) : niveaux dans p.red, prix × OPS.scale du site
+const REDUND = () => UPGRADES.filter(u => u.cat === 'redund');
+const redLvl = (p, id) => (p && p.red && p.red[id]) || 0;
+const redSum = p => REDUND().reduce((a, u) => a + u.val * redLvl(p, u.id), 0);
+const redCost = (p, u) => Math.ceil(upCost(u, redLvl(p, u.id)) * (OPS.scale[p.type] || 1));
+function redPrevMissing(p, u) { const L = REDUND(), i = L.indexOf(u); return !G.noLocks && i > 0 && redLvl(p, L[i - 1].id) < 1 ? L[i - 1] : null; }
+function buyRed(p, id) {
+  const u = UPGRADES.find(x => x.id === id && x.cat === 'redund'), L = redLvl(p, id);
+  if (!u || L >= u.max || redPrevMissing(p, u)) { sfx('error'); return false; }
+  if (!pay(redCost(p, u))) return false;
+  p.red = p.red || {}; p.red[id] = L + 1; S.stats.upgradesBought++;
+  sfx('buy'); vib(FX.vibBuy); machinesChanged(); return true;
+}
 function clickValue() { return focusMul() * (CLICK.base + effSum('clickAdd')) * effMul('clickMul') * (eggMachine('founder') ? 1 + EGGS.founder.click : 1) * clickFrenzyMul() * (1 + LEGACY.click * legacyPts()) * (hasSkill('fibre') ? skillVal('fibre') : 1); }
 function critChance() { return clamp(CLICK.critChance + effSum('critChance'), 0, 1); }
 function critMult() { return CLICK.critMult + effSum('critMult'); }
@@ -167,7 +183,7 @@ const upLocked = u => !!upPrevMissing(u) || (u.nodes && pveNodes().length < u.no
 function canBuy(u) { return !(u.max && lvl(u.id) >= u.max) && !upLocked(u) && S.money >= upCost(u, lvl(u.id)); }
 function buyUpgrade(id) {
   const u = UPGRADES.find(x => x.id === id);
-  if (!u || !canBuy(u)) { sfx('error'); return false; }
+  if (!u || u.cat === 'redund' || !canBuy(u)) { sfx('error'); return false; }   // redondance : buyRed(site, id)
   S.money -= upCost(u, lvl(u.id));
   S.upgrades[id] = lvl(id) + 1;
   if (u.cat === 'pve') machinesChanged();
@@ -330,7 +346,7 @@ const allMaxed = m => MACHINE_UPS.every(u => mupLvl(m, u.id) >= u.max);
 const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
 const machineW = m => TIERS[m.tier].w + (isPve(m) ? (m.vms || 0) * PVE.vmW : 0);
 // production de base : un nœud Proxmox produit via ses VM libres (non louées à des clients)
-const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) * (isEgg(m, 'pve') ? 1 + EGGS.pve.fps : 1) : TIERS[m.tier].fps;
+const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * cephFpsMul() * (isEgg(m, 'pve') ? 1 + EGGS.pve.fps : 1) : TIERS[m.tier].fps;
 const companyEgg = () => !!(S.company && String(S.company.name).trim().toLowerCase() === COMPANY_EGG.name);
 function globalFpsMul() { return (companyEgg() ? 1 + COMPANY_EGG.fps : 1) * (1 + ACH.bonus * achCount()) * (1 + LEGACY.prod * legacyPts()) * (hasSkill('rootworld') ? skillVal('rootworld') : 1); }
 // production brute d'une machine installée (sans pannes ni bridage) ; G.prod.gmul = bonus globaux, calculés une fois par computeProd
@@ -347,14 +363,17 @@ function computeProd() {
   G.prod = { cnt, mul, fps: 0, gmul: globalFpsMul() };
   const vs = vmState(); G.vmFree = vs.all ? 1 - vs.used / vs.all : 1;
   G.vmMap = S.clients.list.length ? placeClientVms() : {};
-  let fps = 0, cap = 0;
+  // disponibilité par site : la redondance d'un site couvre les machines coupées de CE site
+  let fps = 0, cap = 0; const per = {};
   for (const m of S.machines) {
-    fps += machineFps(m);
+    const f = machineFps(m); fps += f;
     const p = m.place && placeById(m.place);
-    if (p && !p.off) cap += rawFps(m, mul);
+    if (p && !p.off) { const r = rawFps(m, mul), x = per[p.id] || (per[p.id] = { fps: 0, cap: 0 }); x.fps += f; x.cap += r; cap += r; }
   }
   G.prod.fps = fps; G.prod.cap = cap;
-  G.avail = cap > 0 ? clamp(fps * (1 + effSum('redundancy')) / cap, 0, 1) : 1;
+  let served = 0; G.availP = {};
+  for (const id in per) { const p = placeById(id), x = per[id], a = x.cap > 0 ? clamp(x.fps * (1 + redSum(p)) / x.cap, 0, 1) : 1; G.availP[id] = a; served += a * x.cap; }
+  G.avail = cap > 0 ? clamp(served / cap, 0, 1) : 1;
 }
 function hostDefault(tier, n) { return 'deb-' + TIERS[tier].prefix + '-' + String(n).padStart(MACHINE.hostDigits, '0'); }
 // Noms de machines uniques (comme sur un vrai réseau) : un nom déjà pris est refusé, un nom par défaut pris reçoit un suffixe

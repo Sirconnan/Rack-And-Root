@@ -356,7 +356,11 @@ function foundCompany(name, color) {
 const isPve = m => TIERS[m.tier].id === 'pve';
 const hasUp = id => lvl(id) > 0;
 const pveNodes = () => S.machines.filter(m => isPve(m) && m.place);
-const vmCap = m => PVE.vmMax + (hasUp('corosync') ? PVE.clusterVm : 0) + (m && isEgg(m, 'pve') ? EGGS.pve.vm : 0);
+const vmCap = m => PVE.vmMax + (hasUp('corosync') ? PVE.clusterVm + PVE.clusterVmLvl * (lvl('corosync') - 1) : 0) + (m && isEgg(m, 'pve') ? EGGS.pve.vm : 0);
+// Ceph et HA renforcés par niveau (v1.5.0)
+const cephFpsMul = () => hasUp('ceph') ? PVE.cephFps + PVE.cephFpsLvl * (lvl('ceph') - 1) : 1;
+const cephBreakMul = () => hasUp('ceph') ? PVE.cephBreak * Math.pow(PVE.cephBreakLvl, lvl('ceph') - 1) : 1;
+const haRestart = () => PVE.haRestartMin * Math.pow(PVE.haRestartLvl, Math.max(0, lvl('pveha') - 1));
 const vmCost = m => Math.ceil(PVE.vmBase * Math.pow(PVE.vmGrowth, m.vms || 0));
 function buyVm(m) {
   if (!isPve(m) || (m.vms || 0) >= vmCap(m)) return false;
@@ -515,7 +519,7 @@ function clientsTick(dt) {
 function pveNodeDown(m, why) {
   if (why === 'reboot' || why === 'partial' || why === 'failover' || !S.clients.list.length || !hasUp('pveha')) return;
   const map = placeClientVms();
-  for (const c of S.clients.list) if ((map[c.id] || []).some(x => x[0] === m)) c.down += PVE.haRestartMin;
+  for (const c of S.clients.list) if ((map[c.id] || []).some(x => x[0] === m)) c.down += haRestart();
 }
 // Attaque réussie sur un nœud qui héberge des clients : fuite de données
 function clientsBreach(A, node) {
@@ -567,7 +571,7 @@ function certReqs(c, p) {
   for (const x of r.staff || []) add(staffOf(x).length, t('req_staff', { r: t('role_' + x) }));
   for (const x of r.sec || []) add(hasSec(x), t('sec_' + x));
   for (const x of r.rs || []) add(hasRs(x), t('req_rs', { r: t('rs_' + x) }));
-  for (const x of r.up || []) add(hasUp(x), t('up_' + x));
+  for (const x of r.up || []) add(UPGRADES.some(u => u.id === x && u.cat === 'redund') ? redLvl(p, x) >= 1 : hasUp(x), t('up_' + x) + (UPGRADES.some(u => u.id === x && u.cat === 'redund') ? ' · ' + t('req_this_site') : ''));
   if (r.power) add(powerLvl(p) >= r.power, t('req_power', { l: t('pw_' + POWER[r.power].id) }));
   if (r.pra) add(linksOf(p).length, t('req_pra'));
   if (r.debian) add((S.sec.debian || 0) >= r.debian, 'Debian ' + debName(DEBIAN[r.debian]));
@@ -1157,7 +1161,7 @@ function opsDay() {
     // pannes matérielles
     if (Math.random() < breakdownChance(p)) {
       const ms = machinesIn(p.id).filter(m => !isDown(m)), m = ms[Math.floor(Math.random() * ms.length)];
-      if (m) { downMachine(m, OPS.breakDays * (p.maint ? OPS.maintDown : 1) * dctechDownMul() * (isPve(m) && hasUp('ceph') ? PVE.cephBreak : 1), 'hardware'); S.stats.breakdowns = (S.stats.breakdowns || 0) + 1;
+      if (m) { downMachine(m, OPS.breakDays * (p.maint ? OPS.maintDown : 1) * dctechDownMul() * (isPve(m) ? cephBreakMul() : 1), 'hardware'); S.stats.breakdowns = (S.stats.breakdowns || 0) + 1;
         if (!G.silent) toast(t('ops_breakdown', { host: m.host, p: placeName(p) })); }
     }
     // tests de restauration

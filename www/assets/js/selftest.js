@@ -40,7 +40,7 @@ async function runSelfTest() {
     const w = { game: GAME_ID, version: 0, data: old, sum: checksum(JSON.stringify(old)) };
     const st = Save.unwrap(w);
     let corrupted = false; try { Save.unwrap(Object.assign({}, w, { sum: 'bad' })); } catch (e) { corrupted = true; }
-    return st.money === 42 && st.upgrades.kb === 3 && st.settings.volume === defaultState().settings.volume && corrupted;
+    return st.money === 42 && st.upgrades.kb === 2 && st.settings.volume === defaultState().settings.volume && corrupted;
   });
   await test('test_cost', () => {
     for (const u of UPGRADES) { const n = u.max || 60; for (let i = 0; i + 1 < n; i++) if (!(upCost(u, i + 1) > upCost(u, i))) return { ok: false, info: u.id + '@' + i }; }
@@ -412,6 +412,34 @@ async function runSelfTest() {
       if (Math.abs(globalFpsMul() / g0 - 1.05) > 1e-9 || Math.abs(billEstimate().total / raw - 0.95) > 1e-9) return { ok: false, info: 'nom spécial' };
       foundCompany('Autre', COMPANY.colors[0]); if (globalFpsMul() !== g0) return { ok: false, info: 'nom spécial retiré' };
       return { ok: true, info: '350 / 500 slots' };
+    });
+  });
+  await test('test_v150', () => {
+    return sandbox(1e15, () => {
+      if (UPGRADES.some(u => u.max !== 5 || !u.costs || u.costs.length !== 5)) return { ok: false, info: '5 niveaux' };
+      // au niveau 5 : même effet total qu'avant (×1,25 → ×1,25 ; ×0,9³ → ×0,729 ; ×2 → ×2)
+      const tot = (id, L) => { const u = UPGRADES.find(x => x.id === id); return Math.pow(u.val, L); };
+      if (Math.abs(tot('ads', 5) - 1.25) > 0.002 || Math.abs(tot('newsletter', 5) - 0.729) > 0.002 || Math.abs(tot('alias', 5) - 2) > 0.002 || Math.abs(tot('solar', 5) - 0.512) > 0.002) return { ok: false, info: 'effet total' };
+      // migration 14 → 15
+      const d = MIGRATIONS[14]({ upgrades: { kb: 96, nvim: 62, ads: 1, solar: 2, newsletter: 3, macro: 1, corosync: 1, haproxy: 1, keepalived: 1 }, places: [{ id: 'home' }, { id: 'p1', red: { geodns: 2 } }] });
+      const U = d.upgrades;
+      if (U.kb !== 5 || U.nvim !== 4 || U.ads !== 5 || U.solar !== 4 || U.newsletter !== 5 || U.macro !== 2 || U.corosync !== 1 || U.haproxy || U.keepalived) return { ok: false, info: 'migration ' + JSON.stringify(U) };
+      if (d.places[0].red.haproxy !== 5 || d.places[0].red.keepalived !== 5 || d.places[0].red.geodns || d.places[1].red.geodns !== 2) return { ok: false, info: 'migration redondance' };
+      if (!(upEffAdd(UPGRADES[0], 5) >= 96) || !(upEffAdd(UPGRADES.find(u => u.id === 'nvim'), 4) >= 310)) return { ok: false, info: 'clic conservé' };
+      // redondance par site : ordre, prix selon le site, effet sur la disponibilité de CE site seulement
+      const home = S.places[0], room = buyPlace('room', 'lyon'), hp = UPGRADES.find(u => u.id === 'haproxy');
+      G.noLocks = false; if (buyRed(home, 'keepalived') || redCost(room, hp) !== Math.ceil(hp.costs[0] * OPS.scale.room)) return { ok: false, info: 'ordre / prix' };
+      G.noLocks = true; const a = [0, 1, 2].map(() => buyMachine(1, home.id)), b = [0, 1].map(() => buyMachine(1, room.id));
+      if (a.some(m => m.place !== home.id) || b.some(m => m.place !== room.id)) return { ok: false, info: 'installation' };
+      downMachine(a[0], 5, 'hardware'); computeProd();
+      const a0 = G.availP[home.id]; if (Math.abs(a0 - 2 / 3) > 1e-6 || G.availP[room.id] !== 1) return { ok: false, info: 'dispo par site ' + a0 };
+      for (let k = 0; k < 5; k++) buyRed(home, 'haproxy'); computeProd();
+      if (Math.abs(G.availP[home.id] - 2 / 3 * 1.15) > 1e-6 || redLvl(room, 'haproxy') !== 0 || effSum('redundancy') !== 0) return { ok: false, info: 'redondance du site' };
+      const exp = (G.availP[home.id] * 3 + 2) / 5; if (Math.abs(G.avail - exp) > 1e-6) return { ok: false, info: 'moyenne ' + G.avail + ' ≠ ' + exp };
+      // Proxmox par niveau
+      S.upgrades.corosync = 3; S.upgrades.ceph = 5; S.upgrades.pveha = 3;
+      if (vmCap() !== PVE.vmMax + PVE.clusterVm + 2 || Math.abs(cephFpsMul() - 1.35) > 1e-9 || Math.abs(haRestart() - PVE.haRestartMin * 0.5625) > 1e-9) return { ok: false, info: 'Proxmox' };
+      return { ok: true, info: UPGRADES.length + ' améliorations × 5' };
     });
   });
   await test('test_skills', () => {

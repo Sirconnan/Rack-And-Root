@@ -123,6 +123,23 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
+  // 14 → 15 (v1.5.0) : toutes les améliorations à 5 niveaux ; la progression est gardée en proportion (arrondi au-dessus :
+  // rien ne baisse). Clavier et Neovim : le plus petit niveau qui donne au moins le bonus de clic d'avant. Proxmox : niveau 1 = la
+  // fonction d'avant. Redondance : désormais par site, chaque site reçoit les niveaux que l'entreprise avait.
+  14: d => {
+    const up = d.upgrades || {}, oldMax = { alias:1, tmux:5, macro:4, awk:3, ed25519:1, ads:1, newsletter:3, donate:1, seo:5, statuspage:1, premium:1, sponsor:1, solar:3, green:1, freecool:3 };
+    const out = {};
+    for (const k in up) {
+      const L = up[k] || 0; if (!L) continue;
+      if (k === 'kb' || k === 'nvim') { const u = UPGRADES.find(x => x.id === k), old = L * (k === 'kb' ? 1 : 5); let n = 1; while (n < 5 && upEffAdd(u, n) < old) n++; out[k] = n; }
+      else if (oldMax[k]) out[k] = Math.min(5, Math.ceil(L * 5 / oldMax[k]));
+      else if (['corosync', 'ceph', 'pveha'].includes(k)) out[k] = Math.min(5, L);
+    }
+    const red = {}; for (const k of ['haproxy', 'keepalived', 'geodns']) if (up[k]) red[k] = 5;
+    if (Object.keys(red).length) for (const p of d.places || []) p.red = Object.assign({}, red, p.red || {});
+    d.upgrades = out;
+    return d;
+  },
   // 13 → 14 (v1.4.1) : Tier III 350 slots, hyperscale 500 (baies de 50) ; baies en trop remboursées au prix payé,
   // machines gardées même au-delà de la capacité ; noms de machines en double renommés (-2, -3…)
   13: d => {

@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 1.5.0 — 5 niveaux partout, Ops par site
+- **Toutes les améliorations ont 5 niveaux** (avant : 1, 3, 4 ou sans fin), dans Achat (clic, followers, énergie, Proxmox) comme dans Ops (redondance).
+  - Anciennes améliorations à 1 ou 3 niveaux : au niveau 5, l'effet total est le même qu'avant (ex. publicité ×1,25 = 5 × ×1,046 ; newsletter −27 % de désabonnements = 5 × −6,1 %), pour un prix total proche. Le premier niveau est donc beaucoup moins cher qu'avant.
+  - Clavier mécanique (+1, +4, +15, +50, +150 $ par clic) et Neovim (+10, +40, +150, +500, +1 500 $ par clic) : 5 niveaux bien plus forts, au lieu de niveaux sans fin.
+  - Chaque carte affiche « niv. X/5 », 5 cases de progression et l'effet par niveau (ou du prochain niveau pour le clavier et Neovim).
+- **Proxmox** : Cluster, Ceph et HA ont 5 niveaux. Niveau 1 = la fonction d'avant, au même prix. Ensuite : Cluster +1 VM par nœud et par niveau ; Ceph +5 % de production des VM et pannes encore −10 % par niveau ; HA redémarrage des VM 25 % plus rapide par niveau.
+- **Ops entièrement par site** : la bande des sites est tout en haut. Chaque site a sa propre disponibilité et achète sa propre redondance (HAProxy, keepalived, GeoDNS ; 5 niveaux de +3 %, +3 % et +4 %, soit +50 % au max comme avant), avec un prix multiplié selon la taille du site (×1 maison … ×300 hyperscale). La redondance d'un site ne couvre que les coupures de ce site. La disponibilité de l'entreprise (revenus, départs de visiteurs) est la moyenne des sites pondérée par leur production. La certification Uptime Tier III demande keepalived et GeoDNS dans le datacenter concerné.
+- **Parties en cours** : chaque amélioration garde sa progression, arrondie au-dessus (rien ne baisse) ; ce qui était au max reste au max ; clavier et Neovim prennent le plus petit niveau qui donne au moins le bonus de clic d'avant ; Proxmox garde le niveau 1 ; chaque site reçoit la redondance que l'entreprise avait déjà.
+- Nouvel auto-test « Améliorations à 5 niveaux, redondance par site » (29 tests).
+
 ## 1.4.1 — Retours de bêta
 - **Moins de place dans les grands datacenters** : Tier III 350 slots (7 baies de 50 U, 4 incluses, 3 à acheter), hyperscale 500 slots (10 baies de 50 U, 6 incluses, 4 à acheter), au lieu de 1 000 et 5 000.
 - Anciennes parties : les baies en trop sont remboursées au prix payé. Un lieu déjà plus rempli que sa nouvelle capacité garde toutes ses machines (rien ne part en stock, les clients ne sont pas coupés), mais on ne peut plus y installer ni y faire évoluer de machine tant qu'il dépasse ; la fiche du lieu l'indique et les baies en trop sont dessinées en rouge. Une fenêtre résume ce que la mise à jour a changé dans la partie.

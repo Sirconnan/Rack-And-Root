@@ -5,8 +5,8 @@
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.4.1';
-const SAVE_VERSION = 14;
+const APP_VERSION = '1.5.0';
+const SAVE_VERSION = 15;
 const GAME_ID = 'rack-and-root';
 
 const START_MONEY = 42;   // la réponse à la grande question sur la vie, l'univers et le reste
@@ -163,33 +163,37 @@ const ECONOMY = {
   churn: 0.005    // part de l'audience qui se désabonne chaque seconde
 };
 
-/* === DATA: upgrades (clic, monétisation, énergie) === */
-// eff: clickAdd | clickMul | critChance | comboMax | critMult | arpuMul | churnMul | homeElecMul | kwhMul | pueAdd | redundancy — max:0 = illimité
+/* === DATA: upgrades (clic, monétisation, énergie, Proxmox, redondance) === */
+// v1.5.0 : toutes les améliorations ont 5 niveaux. costs = prix de chaque niveau. val = effet PAR niveau (additif ou multiplicatif
+// selon eff) ; steps = effets par niveau quand ils ne sont pas égaux (clavier, Neovim). Pour les anciennes améliorations à 1 ou
+// 3 niveaux, le niveau 5 donne le même effet total qu'avant, pour un prix total proche (voir docs/DECISIONS.md D123).
+// eff: clickAdd | clickMul | critChance | comboMax | critMult | arpuMul | churnMul | homeElecMul | kwhMul | pueAdd | redundancy | pve
+// cat 'redund' : achetée site par site (p.red), prix × OPS.scale du site
 const UPGRADES = [
-  { id:'kb',      icon:'⌨️', base:30,     growth:1.3,  max:0, eff:'clickAdd',   val:1 },
-  { id:'alias',   icon:'🐚', base:1500,   growth:1,    max:1, eff:'clickMul',   val:2 },
-  { id:'tmux',    icon:'🪟', base:4000,   growth:3,    max:5, eff:'critChance', val:0.02 },
-  { id:'macro',   icon:'🎛️', base:10000,  growth:4,    max:4, eff:'comboMax',   val:25 },
-  { id:'nvim',    icon:'📝', base:25000,  growth:1.35, max:0, eff:'clickAdd',   val:5 },
-  { id:'awk',     icon:'💥', base:120000, growth:5,    max:3, eff:'critMult',   val:5 },
-  { id:'ed25519', icon:'🔑', base:400000, growth:1,    max:1, eff:'clickMul',   val:2 },
-  { id:'ads',        cat:'monet', icon:'📢', base:1000,   growth:1, max:1, eff:'arpuMul',  val:1.25 },
-  { id:'newsletter', cat:'monet', icon:'📰', base:3000,   growth:3, max:3, eff:'churnMul', val:0.9 },
-  { id:'donate',     cat:'monet', icon:'💝', base:8000,   growth:1, max:1, eff:'arpuMul',  val:1.25 },
-  { id:'seo',        cat:'monet', icon:'🔎', base:20000,  growth:3, max:5, eff:'arpuMul',  val:1.1 },
-  { id:'statuspage', cat:'monet', icon:'🟢', base:60000,  growth:1, max:1, eff:'churnMul', val:0.85 },
-  { id:'premium',    cat:'monet', icon:'⭐', base:150000, growth:1, max:1, eff:'arpuMul',  val:1.5 },
-  { id:'sponsor',    cat:'monet', icon:'🤝', base:800000, growth:1, max:1, eff:'arpuMul',  val:1.5 },
-  { id:'solar',      cat:'energy', icon:'☀️', base:3000,  growth:3, max:3, eff:'homeElecMul', val:0.8 },
-  { id:'green',      cat:'energy', icon:'🌿', base:50000, growth:1, max:1, eff:'kwhMul',      val:0.9 },
-  { id:'freecool',   cat:'energy', icon:'❄️', base:2e6,   growth:4, max:3, eff:'pueAdd',      val:-0.1 },
-  { id:'haproxy',    cat:'redund', icon:'⚖️', base:2000,  growth:1, max:1, eff:'redundancy',  val:0.15 },
-  { id:'keepalived', cat:'redund', icon:'🔀', base:15000, growth:1, max:1, eff:'redundancy',  val:0.15 },
-  { id:'geodns',     cat:'redund', icon:'🌍', base:5e5,   growth:1, max:1, eff:'redundancy',  val:0.2 },
-  // Proxmox (nodes = nœuds requis, req = amélioration requise)
-  { id:'corosync',   cat:'pve', icon:'🔗', base:2e7,   growth:1, max:1, eff:'pve', nodes:3 },
-  { id:'ceph',       cat:'pve', icon:'🐙', base:8e7,   growth:1, max:1, eff:'pve', nodes:3, req:'corosync' },
-  { id:'pveha',      cat:'pve', icon:'♻️', base:2.5e8, growth:1, max:1, eff:'pve', nodes:3, req:'ceph' }
+  { id:'kb',      icon:'⌨️', max:5, costs:[30, 500, 1.5e4, 8e5, 6e7],     eff:'clickAdd',   steps:[1, 4, 15, 50, 150] },
+  { id:'alias',   icon:'🐚', max:5, costs:[90, 180, 300, 400, 520],        eff:'clickMul',   val:1.1487 },
+  { id:'tmux',    icon:'🪟', max:5, costs:[4000, 12000, 36000, 1.1e5, 3.2e5], eff:'critChance', val:0.02 },
+  { id:'macro',   icon:'🎛️', max:5, costs:[8600, 24000, 69000, 2e5, 5.5e5], eff:'comboMax',   val:20 },
+  { id:'nvim',    icon:'📝', max:5, costs:[2.5e4, 1e6, 6e7, 4e9, 3e11],    eff:'clickAdd',   steps:[10, 40, 150, 500, 1500] },
+  { id:'awk',     icon:'💥', max:5, costs:[84000, 1.9e5, 4.2e5, 9.4e5, 2.1e6], eff:'critMult', val:3 },
+  { id:'ed25519', icon:'🔑', max:5, costs:[24000, 48000, 80000, 1.1e5, 1.4e5], eff:'clickMul', val:1.1487 },
+  { id:'ads',        cat:'monet', icon:'📢', max:5, costs:[60, 120, 200, 270, 350],             eff:'arpuMul',  val:1.0456 },
+  { id:'newsletter', cat:'monet', icon:'📰', max:5, costs:[2000, 3400, 5900, 10000, 18000],     eff:'churnMul', val:0.9387 },
+  { id:'donate',     cat:'monet', icon:'💝', max:5, costs:[480, 960, 1600, 2200, 2800],         eff:'arpuMul',  val:1.0456 },
+  { id:'seo',        cat:'monet', icon:'🔎', max:5, costs:[20000, 60000, 1.8e5, 5.4e5, 1.6e6],  eff:'arpuMul',  val:1.1 },
+  { id:'statuspage', cat:'monet', icon:'🟢', max:5, costs:[3600, 7200, 12000, 16000, 21000],    eff:'churnMul', val:0.968 },
+  { id:'premium',    cat:'monet', icon:'⭐', max:5, costs:[9000, 18000, 30000, 40000, 52000],   eff:'arpuMul',  val:1.0845 },
+  { id:'sponsor',    cat:'monet', icon:'🤝', max:5, costs:[48000, 96000, 1.6e5, 2.2e5, 2.8e5],  eff:'arpuMul',  val:1.0845 },
+  { id:'solar',      cat:'energy', icon:'☀️', max:5, costs:[2000, 3400, 5900, 10000, 18000],    eff:'homeElecMul', val:0.8747 },
+  { id:'green',      cat:'energy', icon:'🌿', max:5, costs:[3000, 6000, 10000, 14000, 18000],   eff:'kwhMul',      val:0.9791 },
+  { id:'freecool',   cat:'energy', icon:'❄️', max:5, costs:[1.4e6, 2.7e6, 5.4e6, 1.1e7, 2.2e7], eff:'pueAdd',      val:-0.06 },
+  { id:'haproxy',    cat:'redund', icon:'⚖️', max:5, costs:[120, 240, 400, 540, 700],           eff:'redundancy',  val:0.03 },
+  { id:'keepalived', cat:'redund', icon:'🔀', max:5, costs:[900, 1800, 3000, 4100, 5200],       eff:'redundancy',  val:0.03 },
+  { id:'geodns',     cat:'redund', icon:'🌍', max:5, costs:[30000, 60000, 1e5, 1.4e5, 1.8e5],   eff:'redundancy',  val:0.04 },
+  // Proxmox (nodes = nœuds requis, req = amélioration requise) : niveau 1 = la fonction, niveaux 2 à 5 = renforts (PVE.*Lvl)
+  { id:'corosync',   cat:'pve', icon:'🔗', max:5, costs:[2e7, 5e7, 1.25e8, 3.1e8, 7.8e8],     eff:'pve', nodes:3 },
+  { id:'ceph',       cat:'pve', icon:'🐙', max:5, costs:[8e7, 2e8, 5e8, 1.25e9, 3.1e9],       eff:'pve', nodes:3, req:'corosync' },
+  { id:'pveha',      cat:'pve', icon:'♻️', max:5, costs:[2.5e8, 6.2e8, 1.56e9, 3.9e9, 9.8e9],  eff:'pve', nodes:3, req:'ceph' }
 ];
 for (const u of UPGRADES) u.cat = u.cat || 'click';
 
@@ -394,9 +398,9 @@ const COMPANY = { nameMax:24, colors:['#39ff88','#22e6ff','#ff3df0','#ffd447','#
 // Les VM des clients sont réparties en remplissant les nœuds dans l'ordre : un nœud qui tombe ne touche que ses clients.
 // Attaque partielle = service dégradé (pas d'interruption pour les clients) · patch avec cluster = migration à chaud
 const PVE = { vmFps:1200, vmBase:5e6, vmGrowth:1.25, vmStart:2, vmMax:8, vmW:60,
-  clusterNodes:3, clusterVm:2,      // cluster (corosync) : +2 VM par nœud, migration à chaud pendant les redémarrages
-  cephFps:1.15, cephBreak:0.5,      // Ceph : +15 % de prod des VM, pannes matérielles 2× plus courtes
-  haRestartMin:1 };                 // HA : une VM tombée redémarre ailleurs en ~3 min (si la capacité le permet)
+  clusterNodes:3, clusterVm:2, clusterVmLvl:1,   // cluster (corosync) : +2 VM par nœud, migration à chaud ; +1 VM par niveau suivant
+  cephFps:1.15, cephFpsLvl:0.05, cephBreak:0.5, cephBreakLvl:0.9,   // Ceph : +15 % de prod des VM, pannes 2× plus courtes ; +5 % et pannes ×0,9 par niveau suivant
+  haRestartMin:1, haRestartLvl:0.75 };   // HA : une VM tombée redémarre ailleurs en ~3 min ; ×0,75 par niveau suivant
 
 /* === DATA: clients === */
 // rev = revenu mensuel d'une VM : max(vmRevMin, vmRevSec × revenus/s des followers) × mul du segment × mul du SLA
@@ -452,7 +456,7 @@ const POWER = [
 // perDay = chance par jour et par lieu · timerDays = délai pour décider (sinon : attendre) · freeMonths = pas d'incident au début
 // payIncomeSec = intervention d'urgence en secondes de revenus (min payMin × scale du lieu) · payOut = part de l'arrêt qui reste après intervention
 const INCIDENT = { perDay:{ home:0.004, room:0.006, local:0.01, microdc:0.015, tier3:0.02, hyper:0.025 }, timerDays:1.5, freeMonths:2,
-  payMin:400, payOut:0.15, chainFail:0.3, insurance:0.5, coolPerLvl:0.25, debtMul:0.02, throttle:0.5 };
+  payMin:400, payOut:0.15, chainFail:0.3, insurance:0.5, coolPerLvl:0.15, debtMul:0.02, throttle:0.5 };
 // out = arrêt du lieu (jours) si on attend · dmg = part des machines détruites · steal = machines volées · leak = fuite de données
 // pay = coût en secondes de revenus · dc = datacenters seulement · auto = qui le règle tout seul
 const INCIDENTS = [
@@ -660,6 +664,17 @@ const MORE_VIEWS = [
 
 /* === DATA: notes de version (Plus → Nouveautés, et fenêtre à la mise à jour) — la plus récente en premier === */
 const RELEASES = [
+  { v:'1.5.0', d:'2026-12-04', t:{ fr:'5 niveaux partout, Ops par site', en:'5 levels everywhere, per-site Ops' },
+    fr:['Toutes les améliorations ont 5 niveaux (avant : 1, 3, 4 ou sans fin). Au niveau 5, l\'effet total est le même qu\'avant pour un prix total proche ; chaque carte affiche l\'effet par niveau et 5 cases de progression.',
+        'Clavier mécanique et Neovim : 5 niveaux, chacun bien plus fort (jusqu\'à +150 et +1 500 $ par clic).',
+        'Proxmox : Cluster, Ceph et HA ont 5 niveaux. Le niveau 1 active la fonction comme avant ; les suivants donnent plus de VM par nœud, plus de production et moins de pannes, des redémarrages plus rapides.',
+        'Ops entièrement par site : la bande des sites est tout en haut ; chaque site a sa disponibilité et achète sa propre redondance (HAProxy, keepalived, GeoDNS, 5 niveaux chacun, prix selon la taille du site). La disponibilité de l\'entreprise est la moyenne des sites selon leur production.',
+        'Parties en cours : chaque amélioration garde sa progression (arrondie au-dessus, rien ne baisse), ce qui était au max reste au max, et chaque site reçoit la redondance que l\'entreprise avait déjà.'],
+    en:['Every upgrade has 5 levels (before: 1, 3, 4 or endless). At level 5 the total effect is the same as before for a similar total price; each card shows the per-level effect and 5 progress boxes.',
+        'Mechanical keyboard and Neovim: 5 levels, each much stronger (up to +150 and +1,500 $ per tap).',
+        'Proxmox: Cluster, Ceph and HA have 5 levels. Level 1 enables the feature as before; the next ones give more VMs per node, more output and fewer failures, faster restarts.',
+        'Ops fully per site: the site strip is at the very top; each site has its own availability and buys its own redundancy (HAProxy, keepalived, GeoDNS, 5 levels each, priced by site size). Company availability is the sites\' average weighted by output.',
+        'Games in progress: each upgrade keeps its progress (rounded up, nothing drops), maxed stays maxed, and every site gets the redundancy the company already had.'] },
   { v:'1.4.1', d:'2026-12-04', t:{ fr:'Retours de bêta', en:'Beta feedback' },
     fr:['Tier III : 350 slots (7 baies de 50 U, 4 incluses). Hyperscale : 500 slots (10 baies de 50 U, 6 incluses). Les baies en trop sont remboursées ; un lieu déjà plus rempli garde ses machines, mais on ne peut plus en ajouter tant qu\'il dépasse.',
         'Lieux : posséder un lieu plus grand suffit aussi (un Tier III permet toujours d\'acheter un micro-datacenter, même sans local).',

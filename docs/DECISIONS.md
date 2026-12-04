@@ -333,6 +333,14 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
  - D121 Café : la réserve sert d'abord, l'abonnement ne livre/facture que le manque.
  - D122 totalIncomeSec() = followers + clients pour patchs, réparations, incidents, PRA, pertes d'attaque.
        Le prix des VM louées (vmQuote) reste sur les followers seuls, sinon les clients s'auto-alimentent.
+ - D123 v1.5.0 : toutes les améliorations à 5 niveaux (costs[] explicites). Ancien max 1 ou 3 : effet par niveau =
+       total^(1/5) (multiplicatif) ou total/5 (additif) ; prix : 1 niveau → 6/12/20/27/35 % de l'ancien prix,
+       3 niveaux → suite géométrique de raison g^(2/4) de même total. Clavier/Neovim : steps[] (effets inégaux).
+       freecool : chaleur −15 % par niveau (au lieu de −25 % sur 3).
+ - D124 Proxmox par niveau : PVE.clusterVmLvl, cephFpsLvl, cephBreakLvl, haRestartLvl ; niveau 1 = l'ancienne fonction.
+ - D125 Redondance par site (p.red, buyRed, prix × OPS.scale). G.availP[site] = fps×(1+redSum)/cap du site ;
+       G.avail = moyenne pondérée par la capacité. effSum('redundancy') ignore la redondance (toujours 0).
+ - D126 Migration 14 → 15 : niveaux × 5 / ancien max, arrondi au-dessus ; redondance globale recopiée dans chaque site.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

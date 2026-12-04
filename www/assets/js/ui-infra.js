@@ -5,12 +5,15 @@
 /* =====================================================================
    === UI: shop ===
    ===================================================================== */
-function effText(u) {
+// effet du PROCHAIN niveau (L = niveau actuel), « par niveau »
+function effText(u, L) {
   if (u.eff === 'pve') return t('effd_' + u.id);
-  const v = u.eff === 'critChance' ? Math.round(u.val * 100) : ['churnMul', 'homeElecMul', 'kwhMul'].includes(u.eff) ? Math.round((1 - u.val) * 100)
-    : u.eff === 'pueAdd' ? (u.val < 0 ? '−' : '+') + Math.abs(u.val) : u.eff === 'redundancy' ? Math.round(u.val * 100) : fmt(u.val);
-  return t('eff_' + u.eff, { v });
+  const tot = u.steps && (L || 0) >= u.max, val = u.steps ? (tot ? upEffAdd(u, u.max) : u.steps[L || 0]) : u.val;
+  const v = u.eff === 'critChance' ? Math.round(val * 100) : ['churnMul', 'homeElecMul', 'kwhMul'].includes(u.eff) ? (Math.round((1 - val) * 1000) / 10).toString().replace('.', lang() === 'fr' ? ',' : '.')
+    : u.eff === 'pueAdd' ? (val < 0 ? '−' : '+') + Math.abs(val) : u.eff === 'redundancy' ? Math.round(val * 100) : u.eff === 'arpuMul' || u.eff === 'clickMul' ? fmtMul(val) : fmt(val);
+  return t('eff_' + u.eff, { v }) + ' ' + t(u.steps ? (tot ? 'in_total' : 'next_lvl') : 'per_lvl');
 }
+const fmtMul = x => (Math.round(x * 1000) / 1000).toString().replace('.', lang() === 'fr' ? ',' : '.');
 // Barre de progression d'achat : se remplit tant qu'on ne peut pas payer, disparaît quand c'est achetable (le bouton s'allume)
 function setBar(bar, ratio, btn) {
   const ready = ratio >= 1;
@@ -21,17 +24,35 @@ function setBar(bar, ratio, btn) {
 function upgradeCards(cat, rows) {
   return UPGRADES.filter(u => u.cat === cat).map(u => {
     const btn = h('button', { class: 'btn sm', onclick: () => buyUpgrade(u.id) });
-    const bar = h('i'), miss = h('div', { class: 'up-desc' }), lv = h('span', { class: 'lvl' });
+    const bar = h('i'), miss = h('div', { class: 'up-desc' }), lv = h('span', { class: 'lvl' }), desc = h('div', { class: 'up-desc' }), pips = lvPips(u.max);
     rows.push(() => {
       const L = lvl(u.id), maxed = u.max && L >= u.max, c = upCost(u, L), lock = !maxed && upLocked(u);
-      setText(lv, u.max === 1 ? '' : t('level', { v: L }));
+      setText(lv, t('lvl_of', { a: L, b: u.max })); setPips(pips, L); setText(desc, effText(u, L));
       setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || lock || S.money < c;
       setBar(bar, maxed || lock ? -1 : S.money / c, btn);
       setText(miss, maxed ? '' : lock ? '🔒 ' + (upPrevMissing(u) ? t('sec_req', { r: t('up_' + upPrevMissing(u).id) }) : u.req && !hasUp(u.req) ? t('sec_req', { r: t('up_' + u.req) }) : t('pve_need_nodes', { n: u.nodes, h: pveNodes().length }))
         : missTxt(c));
     });
-    return h('div', { class: 'card' }, upRow(u.icon, [t('up_' + u.id), lv], [h('div', { class: 'up-desc' }, effText(u)), miss], btn),
+    return h('div', { class: 'card' }, upRow(u.icon, [t('up_' + u.id), lv], [pips, desc, miss], btn),
       h('div', { class: 'bar' }, bar));
+  });
+}
+// 5 petits carrés de niveau
+function lvPips(n) { const w = h('div', { class: 'lvpips' }); for (let k = 0; k < n; k++) w.append(h('i')); return w; }
+function setPips(w, L) { [...w.children].forEach((x, k) => { const on = k < L; if (x.classList.contains('on') !== on) x.classList.toggle('on', on); }); }
+// Redondance d'un site (v1.5.0)
+function redCards(p, rows) {
+  return REDUND().map(u => {
+    const btn = h('button', { class: 'btn sm', onclick: () => { if (buyRed(p, u.id)) refreshOps(); } });
+    const bar = h('i'), miss = h('div', { class: 'up-desc' }), lv = h('span', { class: 'lvl' }), desc = h('div', { class: 'up-desc' }), pips = lvPips(u.max);
+    rows.push(() => {
+      const L = redLvl(p, u.id), maxed = L >= u.max, c = redCost(p, u), prev = !maxed && redPrevMissing(p, u);
+      setText(lv, t('lvl_of', { a: L, b: u.max })); setPips(pips, L); setText(desc, effText(u, L));
+      setText(btn, maxed ? t('maxed') : money(c)); btn.disabled = maxed || !!prev || S.money < c;
+      setBar(bar, maxed || prev ? -1 : S.money / c, btn);
+      setText(miss, maxed ? '' : prev ? '🔒 ' + t('sec_req', { r: t('up_' + prev.id) }) : missTxt(c));
+    });
+    return h('div', { class: 'card' }, upRow(u.icon, [t('up_' + u.id), lv], [pips, desc, miss], btn), h('div', { class: 'bar' }, bar));
   });
 }
 function machineCards(rows) {
@@ -707,21 +728,24 @@ VIEWS.ops = () => {
     secCard('🔐', t('phys_' + PHYS[pl].id) + ' · ' + t('ops_phys_def', { v: Math.round(physDef(p) * 100) }),
       np ? t('ops_upgrade_to', { x: t('phys_' + np.id) }) + ' : ' + t('ops_phys_def', { v: Math.round(np.def * 100) }) + (np.monthly ? ' · ' + t('pl_month', { v: money(np.monthly * opsScale(p)) }) : '') : t('sec_dist_max'), phBtn));
   add.push(powerSection(p, rows), praSection(p, rows));
-  const av = h('div', { class: 'up-name' }), avl = h('div', { class: 'up-desc' }), avh = h('div', { class: 'up-desc' }), avBar = h('i');
+  // disponibilité et redondance DU SITE (v1.5.0 : la redondance s'achète site par site)
+  const av = h('div', { class: 'up-name' }), avl = h('div', { class: 'up-desc' }), avh = h('div', { class: 'up-desc' }), avg = h('div', { class: 'up-desc dim' }), avBar = h('i');
   rows.push(() => {
-    const a = G.avail == null ? 1 : G.avail, lost = S.followers * arpu() * (1 - a);
-    setText(av, t('ops_avail', { v: (a * 100).toFixed(1) })); avBar.style.width = a * 100 + '%';
+    const a = G.availP && G.availP[p.id] != null ? G.availP[p.id] : 1, share = G.prod.cap > 0 ? placeCosts(p).fps / Math.max(1e-9, G.prod.fps || G.prod.cap) : 0;
+    const lost = S.followers * arpu() * (1 - a) * Math.min(1, share);
+    setText(av, t('ops_avail_site', { v: (a * 100).toFixed(1) })); avBar.style.width = a * 100 + '%';
     avl.className = 'up-desc ' + (a < 1 ? 'red' : 'green');
     setText(avl, a < 1 ? t('ops_avail_loss', { v: money(lost) }) : t('ops_avail_ok'));
-    setText(avh, t('ops_headroom', { v: Math.round(effSum('redundancy') * 100) }));
+    setText(avh, t('ops_headroom', { v: Math.round(redSum(p) * 100) }));
+    setText(avg, t('ops_avail_global', { v: ((G.avail == null ? 1 : G.avail) * 100).toFixed(1) }));
   });
   const availCard = [h('div', { class: 'h2' }, '📶 ' + t('ops_avail_t')),
-    h('div', { class: 'card' }, av, h('div', { class: 'bar' }, avBar), avl, avh, h('p', { class: 'up-desc', style: 'margin-top:6px' }, t('ops_avail_help'))),
-    upgradeCards('redund', rows)].flat();
+    h('div', { class: 'card' }, av, h('div', { class: 'bar' }, avBar), avl, avh, avg, h('p', { class: 'up-desc', style: 'margin-top:6px' }, t('ops_avail_help'))),
+    redCards(p, rows)].flat();
   G.live = () => rows.forEach(f => f());
   G.live();
-  return h('div', null, availCard, placeStrip(p, pl2 => { G.opsPlace = pl2.id; refreshOps(); }),
-    h('div', { class: 'card' }, upRow(placeType(p).icon, placeName(p), h('div', { class: 'up-desc' }, t('machines_n', { n })))), add.flat().filter(Boolean));
+  return h('div', null, placeStrip(p, pl2 => { G.opsPlace = pl2.id; refreshOps(); }),
+    h('div', { class: 'card' }, upRow(placeType(p).icon, placeName(p), h('div', { class: 'up-desc' }, t('machines_n', { n })))), availCard, add.flat().filter(Boolean));
 };
 
 /* =====================================================================
