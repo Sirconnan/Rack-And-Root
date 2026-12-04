@@ -15,7 +15,7 @@ const TUT_HOME = () => S.places[0];
 const tutCost = {
   buy: () => tierCost(0),
   ram: () => S.machines[0] ? mupCost(S.machines[0], MACHINE_UPS[0]) : 0,
-  sec: () => secItem('fail2ban').cost,
+  sec: () => secItemCost(secItem('fail2ban')),
   fix: () => { const p = TUT_HOME(), is = (p.issues || [])[0]; return fixCost(is ? ISSUES.find(x => x.id === is.id) : { w: 14 }); }
 };
 const TUTORIAL = [

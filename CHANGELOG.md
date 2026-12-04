@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 1.3.0 — Tempête à risque, VM en lot
+- **La Grande Tempête peut être perdue** : beaucoup plus de paquets, et le bouclier peut tomber à 0 %. Un **blindage** réduit les dégâts : plus ta sécurité (défense moyenne) et tes certifications sont complètes, plus tu encaisses (affiché dans Objectif final et pendant la tempête). Tout sécurisé avec toutes les certifications, on tient presque sans toucher l'écran ; au strict minimum, il faut détruire environ 2 paquets par seconde.
+- **Défaite** : cinématique (carte qui s'éteint, terminal de crise), puis la partie revient exactement à son état d'avant la tempête. Le nombre de défaites est affiché.
+- **Victoire** : « Continuer (mode infini) » et « Renaissance » demandent tous les deux une validation. En mode infini, la Renaissance reste possible depuis Objectif final.
+- **Toutes les VM** : nouveau bouton dans les lieux qui acceptent les nœuds Proxmox (micro-datacenter et plus), pour remplir les VM de tous les nœuds du lieu d'un coup, les moins chères d'abord.
+- **Sécurité de plus en plus chère** : chaque achat de sécurité en $ (outil, niveau de pare-feu, version de Debian) rend les suivants 15 % plus chers.
+- **Shell** : `help` affiche une commande par ligne avec un petit descriptif.
+- Nouveaux auto-tests : tempête (blindage, défaite, retour), sécurité et VM en lot (26 tests).
+
 ## 1.2.1 — Shell sans triches
 - Le shell n'a plus aucune commande de triche (`money`, `god`, `speed`, `unlock`…), même panneau admin déverrouillé : elles restent en boutons dans le panneau admin. `sudo` répond toujours « pas dans les sudoers » (sauf les œufs de Pâques).
 

@@ -315,6 +315,34 @@ async function runSelfTest() {
       return { ok: true, info: 'ping · nslookup · sans triche · internet' };
     });
   });
+  await test('test_storm', () => {
+    return sandbox(1e15, () => {
+      const a0 = stormArmor().armor;
+      for (const it of SEC_ITEMS) buySec(it.id); for (let k = 0; k < 40; k++) for (let i = 0; i < FIREWALL.slots; i++) buyFirewall(i);
+      const a1 = stormArmor().armor;
+      if (!(a1 > a0) || !(a1 <= 1 + STORM.armorDef + STORM.armorCert)) return { ok: false, info: 'blindage ' + a0.toFixed(2) + ' → ' + a1.toFixed(2) };
+      // défaite : retour exact à l'état d'avant la tempête (+1 défaite comptée)
+      buyMachine(0); const snap = stormSnapshot(), m0 = S.money, n0 = S.machines.length;
+      S.money = 1; buyMachine(0); S.machines.length = 0;
+      stormRestore(snap);
+      if (S.money !== m0 || S.machines.length !== n0 || S.stats.stormLost !== 1) return { ok: false, info: 'restauration' };
+      return { ok: true, info: 'blindage ×' + a0.toFixed(2) + ' → ×' + a1.toFixed(2) };
+    });
+  });
+  await test('test_secinfl', () => {
+    return sandbox(1e15, () => {
+      const it = secItem('vault'), c0 = secItemCost(it), f0 = fwCost(0, 0);
+      buySec('fail2ban'); buySec('noroot');
+      if (!(secItemCost(it) > c0) || !(fwCost(0, 0) > f0)) return { ok: false, info: 'prix fixes' };
+      const m = S.money; buySec('sshkeys'); if (m - S.money !== Math.ceil(secItem('sshkeys').cost * Math.pow(SEC_COST.growth, 2))) return { ok: false, info: 'prix payé' };
+      // VM en lot : seulement dans un lieu qui accepte Proxmox, jamais au-delà de la capacité
+      if (canHostPve(S.places[0])) return { ok: false, info: 'maison Proxmox ?' };
+      const dc = buyPlace('microdc', regionsFor('microdc')[0].id), pi = TIERS.findIndex(x => x.id === 'pve');
+      const a = buyMachine(pi, dc.id), b = buyMachine(pi, dc.id), plan = vmBulkPlan(dc.id), r = vmBulkBuy(dc.id);
+      if (!r || r.n !== plan.n || a.vms !== vmCap(a) || b.vms !== vmCap(b) || vmBulkPlan(dc.id).left) return { ok: false, info: 'VM en lot' };
+      return { ok: true, info: '×' + SEC_COST.growth + ' par achat · ' + r.n + ' VM' };
+    });
+  });
   await test('test_skills', () => {
     return sandbox(1e6, () => {
       if (learnSkill('angel')) return { ok: false, info: 'sans points' };

@@ -295,6 +295,16 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
  - D105 Œuf « proxmox » (nœud Proxmox) : +2 VM sur ce nœud, +15 % de prod de ses VM ; crédits de fin.
  - D106 Shell sans triches (v1.2.1, demande joueur) : plus de root ni de commandes d'admin dans le shell ;
        tous les outils restent en boutons dans le panneau admin.
+ - D107 Tempête à risque (v1.3.0, demande joueur) : plus de plancher, défaite à 0 %. Dégâts ÷ blindage
+       (1 + 2 × défense moyenne + 2,5 × part des certifications). Réglages choisis par simulation
+       (dmg 1,1, interception auto ≤ 75 %, phases 3/7/11/16 paquets/s) : tout + 9/9 certifs gagne même
+       sans taper ; minimum de fin (≈ 0,62 · 3/9) demande ~2 paquets/s ; défense réelle max ≈ 0,72.
+ - D108 Défaite : instantané JSON de la partie au lancement de la tempête, restauré à la défaite
+       (S.stats.stormLost +1), jamais sauvegardé pendant les auto-tests ; cinématique ensuite.
+ - D109 Victoire : validation pour « infini » comme pour « Renaissance » ; Renaissance accessible
+       en mode infini (Objectif final).
+ - D110 Sécurité : prix × 1,15^(achats de sécurité en $ déjà faits). VM en lot par lieu (lieux
+       acceptant le palier Proxmox), préfixe le moins cher d'abord, comme « Tout améliorer ».
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

@@ -427,3 +427,17 @@ details.help p{margin:8px 0 0}
 @media (max-width:420px){ .shell-ps{display:none} }
 .mach.egg-pve{border-color:#ff7a1a !important; background:linear-gradient(90deg,#3a1a05,#140802 80%) !important; box-shadow:0 0 14px #ff7a1a88}
 .mach.egg-pve b,.mhead.egg-pve b,#rootshell.egg-pve{color:#ffb070}
+
+/* === UI: défaite à la tempête (v1.3.0) === */
+.storm-armor{color:var(--cyan); font-size:12px; margin:-4px 0 6px}
+#defeat{position:fixed; inset:0; z-index:67; overflow:auto; padding:calc(var(--sat) + 12px) 14px calc(var(--sab) + 20px);
+  background:radial-gradient(circle at 50% 30%, #2a0509, #000 70%); animation:losebg 1.2s ease-out both}
+@keyframes losebg{0%{background:#ff4d5e}15%{background:#000}30%{background:#3a050b}100%{}}
+.lose-map .storm-land{animation:loselight 2.4s ease-out forwards}
+@keyframes loselight{from{stroke:#39ff88}to{stroke:#4a0d14}}
+.lose-pin{fill:#ff4d5e; animation:losepin .5s steps(2) infinite}
+@keyframes losepin{50%{fill:#2a0509}}
+.lose-t{position:relative; font-size:28px; font-weight:900; color:#ff4d5e; text-shadow:0 0 16px #ff4d5e; margin-top:8px; animation:glitch 1.6s steps(1) infinite}
+@keyframes glitch{0%,100%{transform:none; clip-path:none}7%{transform:translate(-3px,1px) skewX(8deg)}9%{transform:translate(3px,-1px); clip-path:inset(30% 0 40% 0)}11%{transform:none; clip-path:none}52%{transform:translate(2px,0) skewX(-6deg)}54%{transform:none}}
+.lose-term{text-align:left; color:#ff8a94; min-height:120px; margin:12px auto; max-width:520px; white-space:pre-wrap}
+#defeat .win-box{animation:winin 1s .6s both}

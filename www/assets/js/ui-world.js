@@ -365,11 +365,24 @@ VIEWS.endgame = () => {
     h('div', { class: 'h2' }, t('end_reqs')),
     reqs.map(r => h('div', { class: 'card', style: 'border-left:3px solid ' + (r.ok ? 'var(--green)' : 'var(--red)') },
       h('div', { class: 'up-name' }, (r.ok ? '✅ ' : '⬜ ') + r.txt), r.sub ? h('div', { class: 'up-desc' }, r.sub) : null)),
-    done ? h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => showVictory() }, '🎬 ' + t('end_replay')))
+    armorCard(),
+    done ? h('div', { class: 'btns', style: 'flex-direction:column' }, h('button', { class: 'btn', onclick: () => showVictory() }, '🎬 ' + t('end_replay')), rebirthBtn())
       : h('button', { class: 'btn big-btn' + (ok ? ' ready' : ''), disabled: !ok, onclick: () => confirmBox(t('storm_q'), () => startStorm()) }, '🌪️ ' + t('storm_start')),
+    S.stats.stormLost ? h('p', { class: 'up-desc' }, '💥 ' + t('storm_lost_n', { n: S.stats.stormLost })) : null,
     legacyPts() ? h('p', { class: 'up-desc', style: 'margin-top:12px' }, '♻️ ' + t('ngp_have', { n: legacyPts(), p: Math.round(LEGACY.prod * legacyPts() * 100) })) : null);
 };
 
+// Renaissance avec validation (victoire et mode infini, v1.3.0)
+function rebirthBtn(before) {
+  const gain = legacyGain();
+  return h('button', { class: 'btn gold', onclick: () => confirmBox(t('ngp_q', { n: gain, p: Math.round(LEGACY.prod * (legacyPts() + gain) * 100) }), () => { if (before) before(); newGamePlus(); }, true) },
+    '♻️ ' + t('ngp_btn', { n: gain }));
+}
+function armorCard() {
+  const A = stormArmor();
+  return h('div', { class: 'card' }, headRow('🧱 ' + t('storm_armor_t'), h('b', { class: A.armor >= 3 ? 'green' : A.armor >= 2.2 ? 'gold' : 'red' }, '×' + A.armor.toFixed(2))),
+    h('div', { class: 'up-desc' }, t('storm_armor_d', { d: Math.round(A.avg * 100), c: Math.round(A.certs * CERTS.length), n: CERTS.length })));
+}
 /* === UI: La Grande Tempête === */
 function startStorm(admin) {
   if (G.storm) return;
@@ -384,8 +397,9 @@ function startStorm(admin) {
   // cibles : les campus (sinon tous les lieux)
   const targets = (S.places.filter(p => p.type === 'hyper').length ? S.places.filter(p => p.type === 'hyper') : S.places).map(p => regionById(p.region)).filter(Boolean);
   for (const r of targets) { const [x, y] = g.f(r.lon, r.lat); svg.append(sv('circle', { cx: x, cy: y, r: 5, class: 'storm-pin' })); }
-  const def = Object.values(G.def || {}).map(x => x && x.d || 0); const avgDef = def.length ? def.reduce((a, b) => a + b, 0) / def.length : 0.3;
-  G.storm = { t0: performance.now(), shield: 100, blocked: 0, tapped: 0, hit: 0, auto: Math.min(STORM.autoMax, avgDef), el, layer, wrap, g, targets, phase, timer, shBar, shTxt, cnt, acc: 0, last: performance.now(), admin };
+  const A = stormArmor(), snap = stormSnapshot();
+  el.querySelector('.storm-phase').after(h('div', { class: 'storm-armor' }, '🧱 ' + t('storm_armor', { a: A.armor.toFixed(2) })));
+  G.storm = { snap, armor: A.armor, t0: performance.now(), shield: 100, blocked: 0, tapped: 0, hit: 0, auto: Math.min(STORM.autoMax, A.avg), el, layer, wrap, g, targets, phase, timer, shBar, shTxt, cnt, acc: 0, last: performance.now(), admin };
   sfx('alarm'); vib(FX.vibCrit); shake();
 }
 // fond de carte en points : terres (land) et zones mises en avant (hl)
@@ -413,7 +427,7 @@ function stormSpawn(st) {
   const zap = Math.random() < st.auto;
   const kill = (how) => {
     if (!p.isConnected) return; const r = p.getBoundingClientRect(); p.remove();
-    if (how === 'hit') { st.hit++; st.shield = Math.max(STORM.floor, st.shield - STORM.dmg * (kind ? 2 : 1) / (hasSkill('rootworld') ? 2 : 1)); particles(r.left, r.top, 6, ['#ff4d5e', '#ff3df0']); }
+    if (how === 'hit') { st.hit++; st.shield = Math.max(0, st.shield - STORM.dmg * (kind ? 2 : 1) / st.armor / (hasSkill('rootworld') ? 2 : 1)); shake(); particles(r.left, r.top, 6, ['#ff4d5e', '#ff3df0']); }
     else { st.blocked++; if (how === 'tap') { st.tapped++; st.shield = Math.min(100, st.shield + STORM.heal); sfx('crit'); particles(r.left + 8, r.top + 8, 10, ['#39ff88', '#22e6ff', '#ffd447']); }
       else particles(r.left + 6, r.top + 6, 5, ['#22e6ff', '#39ff88']); }
   };
@@ -430,7 +444,8 @@ function updateStorm(now) {
   setText(st.cnt, t('storm_cnt', { b: fmt(st.blocked), tp: fmt(st.tapped), h: fmt(st.hit) }));
   st.acc += (now - st.last) / 1000 * rate; st.last = now;
   while (st.acc >= 1 && left > 1) { st.acc--; stormSpawn(st); }
-  if (left <= 0) endStorm(st);
+  if (st.shield <= 0) loseStorm(st, el);
+  else if (left <= 0) endStorm(st);
 }
 function endStorm(st) {
   G.storm = null; st.el.remove();
@@ -438,6 +453,29 @@ function endStorm(st) {
   S.storm = { done: true, at: S.gameTime, shield: Math.round(st.shield), blocked: st.blocked, tapped: st.tapped };
   S.stats.attacks.blocked += st.blocked;
   unlockAch('storm'); Save.now(); showVictory();
+}
+// Défaite (v1.3.0) : la partie revient tout de suite à la sauvegarde d'avant la tempête, puis cinématique
+function loseStorm(st, elapsed) {
+  G.storm = null; st.layer.replaceChildren();
+  const stats = { b: st.blocked, h: st.hit, tp: st.tapped, s: Math.round(elapsed) };
+  stormRestore(st.snap); applySettings(); renderAll();
+  st.el.remove(); showDefeat(stats);
+}
+function showDefeat(x) {
+  const svg = geoSvgBare('world'); svg.classList.add('win-map', 'lose-map');
+  const g = geoView('world');
+  for (const p of S.places) { const r = regionById(p.region); if (!r) continue; const [cx, cy] = g.f(r.lon, r.lat); svg.append(sv('circle', { cx, cy, r: 6, class: 'lose-pin' })); }
+  const term = h('pre', { class: 'term lose-term' });
+  const lines = t('lose_lines', { b: fmt(x.b), h: fmt(x.h), s: fmtDur(x.s), d: gameDate(S.gameTime) }).split('\n');
+  const back = h('button', { class: 'btn big-btn', style: 'opacity:0; transition:opacity .6s', onclick: () => { el.remove(); showView('endgame'); toast('↩️ ' + t('lose_back_toast')); } }, '↩️ ' + t('lose_back'));
+  const el = h('div', { id: 'defeat' }, svg, h('div', { class: 'win-box' },
+    h('div', { class: 'lose-t', 'data-text': t('lose_title') }, t('lose_title')), h('p', { class: 'win-msg' }, t('lose_msg')), term,
+    h('div', { class: 'win-stats' }, [['storm_lost_time', fmtDur(x.s)], ['win_blocked', fmt(x.b)], ['storm_lost_hits', fmt(x.h)], ['win_tapped', fmt(x.tp)]].map(([k, v]) => kvRow(t(k), v))),
+    h('div', { class: 'btns', style: 'margin-top:14px' }, back)));
+  document.body.append(el);
+  sfx('alarm'); vib(FX.vibCrit); shake();
+  let i = 0; const type = () => { if (!el.isConnected) return; if (i < lines.length) { term.textContent += (i ? '\n' : '') + lines[i++]; sfx(i === lines.length ? 'root' : 'click'); setTimeout(type, 650); } else back.style.opacity = 1; };
+  setTimeout(type, 900);
 }
 // cinématique de victoire, récapitulatif, crédits, puis : continuer ou Renaissance
 function showVictory() {
@@ -453,9 +491,8 @@ function showVictory() {
     h('div', { class: 'win-box' }, h('div', { class: 'win-t' }, '🏆 ' + t('win_title')), h('p', { class: 'win-msg' }, t('win_msg', { c: co })), skillLine,
       h('div', { class: 'win-stats' }, stats.map(([k, v]) => kvRow(t(k), v))), credits,
       h('div', { class: 'btns', style: 'flex-direction:column; margin-top:14px' },
-        h('button', { class: 'btn', onclick: () => { el.remove(); G.fireworks = false; showView('map'); } }, '♾️ ' + t('win_continue')),
-        h('button', { class: 'btn gold', onclick: () => confirmBox(t('ngp_q', { n: gain, p: Math.round(LEGACY.prod * (legacyPts() + gain) * 100) }), () => { el.remove(); G.fireworks = false; newGamePlus(); }, true) },
-          '♻️ ' + t('ngp_btn', { n: gain })))));
+        h('button', { class: 'btn', onclick: () => confirmBox(t('win_continue_q'), () => { el.remove(); G.fireworks = false; showView('map'); }) }, '♾️ ' + t('win_continue')),
+        rebirthBtn(() => { el.remove(); G.fireworks = false; }))));
   document.body.append(el);
   sfx('root'); vib(FX.vibCrit);
   G.fireworks = true;

@@ -11,7 +11,12 @@ const hasRs = id => !!S.sec.research[id];
 const rsNode = id => RESEARCH.find(x => x.id === id);
 const debianCur = () => DEBIAN[S.sec.debian || 0];
 function curEra() { const n = S.places.reduce((a, p) => Math.max(a, SECURITY.eraByPlace[p.type] || 1), 1); return n; }
-function fwCost(slot, level) { return Math.ceil(FIREWALL.levels[level].cost * Math.pow(FIREWALL.slotGrowth, slot)); }
+// Inflation de la sécurité (v1.3.0) : nombre d'achats de sécurité déjà faits
+const secBought = () => SEC_ITEMS.reduce((a, it) => a + (hasSec(it.id) ? 1 : 0), 0) + S.sec.fw.reduce((a, L) => a + (L || 0), 0) + (S.sec.debian || 0);
+const secPrice = base => Math.ceil(base * Math.pow(SEC_COST.growth, secBought()));
+const secItemCost = it => secPrice(it.cost);
+const debCost = d => secPrice(d.cost);
+function fwCost(slot, level) { return secPrice(FIREWALL.levels[level].cost * Math.pow(FIREWALL.slotGrowth, slot)); }
 // Sources de défense : [valeur, libellé] par vecteur
 function defenseParts(cat) {
   const parts = [];
@@ -44,8 +49,9 @@ function billChanged() { G.bill = billEstimate(); Save.soon(); }
 function defChanged() { computeDefense(); billChanged(); }
 function buySec(id) {
   const it = secItem(id);
-  if (!it || hasSec(id) || (it.req && !hasSec(it.req)) || secPrevMissing(it) || S.money < it.cost) { sfx('error'); return false; }
-  S.money -= it.cost; S.sec.items[id] = true;
+  const c = it && secItemCost(it);
+  if (!it || hasSec(id) || (it.req && !hasSec(it.req)) || secPrevMissing(it) || S.money < c) { sfx('error'); return false; }
+  S.money -= c; S.sec.items[id] = true;
   sfx('upgrade'); vib(FX.vibBuy); if (!G.silent) toast(t('toast_bought', { name: t('sec_' + id) }));
   defChanged(); return true;
 }
@@ -59,8 +65,8 @@ function buyFirewall(slot) {
 }
 function distUpgrade() {
   const nx = DEBIAN[(S.sec.debian || 0) + 1];
-  if (!nx || S.money < nx.cost) { sfx('error'); return false; }
-  S.money -= nx.cost; S.sec.debian = (S.sec.debian || 0) + 1;
+  if (!nx || S.money < debCost(nx)) { sfx('error'); return false; }
+  S.money -= debCost(nx); S.sec.debian = (S.sec.debian || 0) + 1;
   sfx('evolve'); if (!G.silent) toast(t('sec_dist_done', { v: debName(nx) })); defChanged(); return true;
 }
 const debName = d => d.v + ' « ' + d.code + ' »';
@@ -355,6 +361,25 @@ function buyVm(m) {
   const c = vmCost(m); if (!pay(c)) return false;
   m.vms = (m.vms || 0) + 1; m.spent = (m.spent || 0) + c;
   sfx('install'); machinesChanged(); return true;
+}
+// VM en lot d'un lieu (v1.3.0) : toutes les VM encore possibles sur ses nœuds Proxmox, les moins chères d'abord
+const canHostPve = p => PLACE_TYPES[p.type].maxTier >= TIERS.findIndex(x => x.id === 'pve');
+function vmBulkPlan(pid) {
+  const steps = [];
+  for (const m of machinesIn(pid)) if (isPve(m)) for (let v = m.vms || 0; v < vmCap(m); v++) steps.push({ m, v, c: Math.ceil(PVE.vmBase * Math.pow(PVE.vmGrowth, v)) });
+  steps.sort((a, b) => a.c - b.c);
+  let n = 0, cost = 0; while (n < steps.length && cost + steps[n].c <= S.money) cost += steps[n++].c;
+  return { steps, n, cost, left: steps.length, next: steps.length ? steps[0].c : 0 };
+}
+function vmBulkBuy(pid) {
+  const plan = vmBulkPlan(pid); let n = 0, cost = 0;
+  for (let i = 0; i < plan.n; i++) {
+    const { m, v, c } = plan.steps[i];
+    if ((m.vms || 0) !== v || !(S.money >= c)) break;
+    S.money -= c; m.vms = v + 1; m.spent = (m.spent || 0) + c; n++; cost += c;
+  }
+  if (!n) { sfx('error'); return null; }
+  sfx('install'); machinesChanged(); return { n, cost };
 }
 // État du parc de VM : all = VM installées (lieux allumés) · up = VM disponibles pour les clients · used = VM louées
 function vmState() {
@@ -1021,6 +1046,21 @@ function legacyGain() {
   return Math.round(LEGACY.base + LEGACY.perAch * achCount() + LEGACY.perCert * certCount() + LEGACY.perClient * (S.stats.clients || 0) + LEGACY.perHour * S.playTime / 3600);
 }
 const legacyPts = () => (S.ngp && S.ngp.points) || 0;
+// Tempête (v1.3.0) : blindage selon la sécurité et les certifications ; en cas de défaite, retour à la sauvegarde
+// prise juste avant la tempête (la partie reprend exactement où elle en était)
+function stormArmor() {
+  const def = Object.values(G.def || {}).map(x => x && x.d || 0), avg = def.length ? def.reduce((a, b) => a + b, 0) / def.length : 0;
+  const certs = CERTS.filter(c => hasCert(c.id)).length / CERTS.length;
+  return { avg, certs, armor: 1 + STORM.armorDef * avg + STORM.armorCert * certs };
+}
+const stormSnapshot = () => JSON.stringify(Save.wrap(S));
+function stormRestore(snap) {
+  const lost = ((S.stats && S.stats.stormLost) || 0) + 1, st = Save.unwrap(JSON.parse(snap));
+  S = st; S.lastSeen = Date.now(); S.stats.stormLost = lost;
+  bulkCache.clear(); machinesChanged(); defChanged();
+  if (!G.silent) Save.now();   // jamais pendant les auto-tests (bac à sable)
+  return true;
+}
 function newGamePlus() {
   const keep = { settings: S.settings, admin: S.admin, ach: S.ach, skills: S.skills, ngp: { n: ((S.ngp && S.ngp.n) || 0) + 1, points: legacyPts() + legacyGain() },
     legacyCompany: S.company ? { name: S.company.name, color: S.company.color } : S.legacyCompany || null };

@@ -5,7 +5,7 @@
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 const SAVE_VERSION = 13;
 const GAME_ID = 'rack-and-root';
 
@@ -227,6 +227,9 @@ const SECURITY = {
   logMax: 80, mapFxMax: 3, rateWindowS: 60, uptimeWindowS: 300, dashBuckets: 18, dashBucketS: 10,
   threat: [0.12, 0.27, 0.38]                 // seuils de menace (chance moyenne de réussite pondérée)
 };
+// v1.3.0 : chaque achat de sécurité payé en $ (outil, niveau de pare-feu, version de Debian) rend les suivants
+// growth fois plus chers (on finissait la sécurité trop vite)
+const SEC_COST = { growth:1.15 };
 // Pare-feu : 4 emplacements, chacun améliorable par niveaux ; coût × slotGrowth^emplacement
 const FIREWALL = { slots:4, slotGrowth:1.5, levels:[
   { id:'nft',  cost:500,   def:{ net:.25, ssh:.15, ddos:.05 } },
@@ -571,9 +574,12 @@ const NEWS = { count:6, secPerChar:0.13 };
 // Objectif : un campus hyperscale sur chacun des 5 continents, reliés en PRA maillé (un seul réseau, chaque campus relié à
 // au moins 2 autres), ISO 27001 + HDS + SecNumCloud actives, SOC 24/7 (SOC managé + 3 analystes SOC).
 const ENDGAME = { conts:['europe','amerique','asie','afrique','oceanie'], meshMin:2, certs:['iso27001','hds','secnum'], socStaff:3 };
-// Tempête : durée en secondes (temps réel), phases [début s, paquets/s], dégâts d'un paquet au bouclier (%), plancher du bouclier,
-// soin par paquet touché, part interceptée automatiquement selon la défense moyenne
-const STORM = { durSec:150, phases:[[0, 2], [30, 5], [90, 8], [140, 12]], dmg:0.7, floor:22, heal:0.4, autoMax:0.6, maxPackets:70, flySec:[2.2, 3.6] };
+// Tempête : durée en secondes (temps réel), phases [début s, paquets/s], dégâts d'un paquet au bouclier (%),
+// soin par paquet touché, part interceptée automatiquement selon la défense moyenne.
+// v1.3.0 : plus de paquets et défaite possible (bouclier à 0 → retour à la sauvegarde d'avant la tempête).
+// Blindage = 1 + armorDef × défense moyenne + armorCert × part des certifications obtenues : divise les dégâts.
+const STORM = { durSec:150, phases:[[0, 3], [25, 7], [80, 11], [130, 16]], dmg:1.1, heal:0.4, autoMax:0.75, maxPackets:110, flySec:[2.2, 3.6],
+  armorDef:2, armorCert:2.5 };
 // Renaissance : points d'héritage, bonus permanents par point
 const LEGACY = { base:10, perAch:0.2, perCert:1, perClient:0.2, perHour:0.5, prod:0.04, click:0.04, money:100 };
 

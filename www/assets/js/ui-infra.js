@@ -160,6 +160,8 @@ VIEWS.place = () => {
   const back = G.placeBack || 'more';
   const upAllBtn = machinesIn(p.id).length ? h('button', { class: 'btn sm', style: 'width:100%; margin-top:8px', onclick: () => {
     const r = bulkUpgrade(p.id); if (r) { toast(t('pl_up_all_done', { n: r.n, v: money(r.cost) })); refreshPlace(); } } }) : null;
+  const vmAllBtn = canHostPve(p) && machinesIn(p.id).some(isPve) ? h('button', { class: 'btn sm cy', style: 'width:100%; margin-top:8px', onclick: () => {
+    const r = vmBulkBuy(p.id); if (r) { toast(t('pl_vm_all_done', { n: r.n, v: money(r.cost) })); refreshPlace(); } } }) : null;
   const rackBtn = racksLeft(p) > 0 ? h('button', { class: 'btn sm gold', style: 'width:100%; margin-top:8px', onclick: () => { if (buyRack(p)) refreshPlace(); } }) : null;
   G.live = () => {
     refs.forEach(f => f());
@@ -168,6 +170,11 @@ VIEWS.place = () => {
     const c = placeCosts(p);
     stats.replaceChildren(...[t('place_slots', { u: placeUsed(p.id), n: cap }), t('place_prod', { v: t('per_sec', { v: fmt(c.fps) }) }),
       t('place_power', { v: t('watts', { v: fmt(c.kw * 1000) }) }), t('pl_month', { v: money(c.total) })].map(x => h('span', null, x)));
+    if (vmAllBtn) {
+      const b = vmBulkPlan(p.id);
+      setText(vmAllBtn, !b.left ? t('pl_vm_all_max') : b.n ? t('pl_vm_all', { n: b.n, v: money(b.cost) }) : t('pl_vm_all_next', { v: money(b.next) }));
+      vmAllBtn.disabled = !b.n;
+    }
     if (upAllBtn) {
       const b = bulkPlan(p.id);
       setText(upAllBtn, !b.left ? t('pl_up_all_max') : b.n ? t('pl_up_all', { n: b.n, v: money(b.cost) }) : t('pl_up_all_next', { v: money(b.next) }));
@@ -180,7 +187,7 @@ VIEWS.place = () => {
     S.places.length > 1 ? h('div', { class: 'chips' }, S.places.map(pl => h('button', { class: (pl.id === p.id ? 'on' : '') + (pl.off ? ' off' : ''),
       onclick: () => { G.placeId = pl.id; refreshPlace(); } }, placeType(pl).icon + ' ' + (pl.type === 'home' ? t('place_home') : regionName(pl.region))))) : null,
     h('div', { class: 'card' }, upRow(pt.icon, placeName(p), sub),
-      h('div', { class: 'bar' }, slotBar), stats, upAllBtn, rackBtn),
+      h('div', { class: 'bar' }, slotBar), stats, upAllBtn, vmAllBtn, rackBtn),
     p.off ? h('div', { class: 'card warn' }, h('div', null, '🔌 ' + t('pl_off')), h('button', { class: 'btn sm', style: 'margin-top:8px', onclick: () => { if (restorePlace(p)) { toast(t('pl_restored', { p: placeName(p) })); refreshPlace(); } } }, t('pl_restore'))) : null,
     cap === 0 ? h('div', { class: 'card warn' }, t('pl_need_rack')) : null,
     rack,
@@ -363,7 +370,7 @@ function secItemCards(grp, rows) {
     const note = h('div', { class: 'up-desc gold' });
     rows.push(() => {
       const prev = !hasSec(it.id) && secPrevMissing(it), locked = (it.req && !hasSec(it.req)) || !!prev, own = hasSec(it.id);
-      setText(btn, own ? '✓' : money(it.cost)); btn.disabled = own || locked || S.money < it.cost;
+      const c = secItemCost(it); setText(btn, own ? '✓' : money(c)); btn.disabled = own || locked || S.money < c;
       btn.classList.toggle('ready', !btn.disabled);
       setText(note, own ? '' : prev ? '🔒 ' + t('sec_req', { r: t('sec_' + prev.id) }) : locked ? '🔒 ' + t('sec_req', { r: t('sec_' + it.req) }) : '');
     });
@@ -415,7 +422,7 @@ VIEWS.security = () => {
       return secCard('🧱', t('sec_fw_slot', { n: i + 1 }) + ' — ' + cur, nx ? (L ? t('sec_fw_up', { name: t('fw_' + nx.id) }) : t('sec_fw_install', { name: t('fw_' + nx.id) })) + ' : ' + defText(nx.def) : defText(FIREWALL.levels[L - 1].def), btn);
     });
     const nx = DEBIAN[(S.sec.debian || 0) + 1], dbtn = h('button', { class: 'btn sm', onclick: () => { if (distUpgrade()) showSecTab(); } });
-    rows.push(() => { setText(dbtn, nx ? money(nx.cost) : t('maxed')); dbtn.disabled = !nx || S.money < nx.cost; dbtn.classList.toggle('ready', !dbtn.disabled); });
+    rows.push(() => { setText(dbtn, nx ? money(debCost(nx)) : t('maxed')); dbtn.disabled = !nx || S.money < debCost(nx); dbtn.classList.toggle('ready', !dbtn.disabled); });
     add(h('div', { class: 'h2' }, '🧱 ' + t('sec_fw', { n: FIREWALL.slots })), fws,
       h('div', { class: 'h2' }, '🐧 ' + t('sec_debian')),
       secCard('🐧', 'Debian ' + debName(debianCur()), nx ? t('sec_dist', { v: debName(nx) }) + ' : ' + t('sec_all', { v: Math.round(nx.all * 100) }) : t('sec_dist_max'), dbtn),
