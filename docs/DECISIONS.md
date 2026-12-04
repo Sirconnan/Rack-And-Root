@@ -341,6 +341,12 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
  - D125 Redondance par site (p.red, buyRed, prix × OPS.scale). G.availP[site] = fps×(1+redSum)/cap du site ;
        G.avail = moyenne pondérée par la capacité. effSum('redundancy') ignore la redondance (toujours 0).
  - D126 Migration 14 → 15 : niveaux × 5 / ancien max, arrondi au-dessus ; redondance globale recopiée dans chaque site.
+ - D127 v1.6.0 Clients : CLIENTS.cap par datacenter, CLIENTS.stages (vms, sla, certs, pra, cont, mul) selon clStage(),
+       stageMix pour garder des offres plus petites. Exigences : certs[] (toutes dans le même datacenter), cont, pra
+       (lien PRA du datacenter). vmRevSec 40 → 8. Renouvellement = clientQuote() × 1,08 (plus de cumul).
+ - D128 Prix des machines : base × 1,17^min(n, 25) × (1 + 0,1 × max(0, n − 25)).
+ - D129 Hors ligne : pas de 1 jour (mi-journée), astreinte qui paie les incidents (G.offline), placeClientVms() en cache
+       (signature : nœuds, VM, lieux, certifications, liens, clients).
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

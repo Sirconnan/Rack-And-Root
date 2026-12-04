@@ -114,16 +114,16 @@ function updateTutorial() {
   const vh = innerHeight;
   if (found) {
     G.tutTarget = el;
-    let r = el.getBoundingClientRect();
+    let r = tutRect(el);
     const bh = bub.offsetHeight + 24, scroller = el.closest('#view, .modal');
     // on fait défiler une fois par cible (sélecteur) pour l'amener au centre de l'écran
     if (G.tutScrolled !== sel && scroller) {
       G.tutScrolled = sel;
-      if (r.top < 70 || r.bottom > vh - 90) { scroller.scrollTop += r.top + r.height / 2 - vh / 2; r = el.getBoundingClientRect(); }
+      if (r.top < 70 || r.bottom > vh - 90) { scroller.scrollTop += r.top + r.height / 2 - vh / 2; r = tutRect(el); }
     }
     // la bulle va du côté où il y a le plus de place ; si elle ne tient nulle part, on fait défiler la cible sous la bulle
     const above = r.top, below = vh - r.bottom;
-    if (bh > above && bh > below && scroller) { scroller.scrollTop += r.top - bh; r = el.getBoundingClientRect(); }
+    if (bh > above && bh > below && scroller) { scroller.scrollTop += r.top - bh; r = tutRect(el); }
     const pad = 6;
     Object.assign(spot.style, { display: 'block', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
     bub.style.top = (vh - r.bottom >= r.top ? Math.min(vh - bub.offsetHeight - 10, r.bottom + 14) : Math.max(10, r.top - bub.offsetHeight - 14)) + 'px';
@@ -134,6 +134,14 @@ function updateTutorial() {
     bub.style.top = Math.max(10, (vh - bub.offsetHeight) / 2) + 'px';
     tutBubbleX(bub, null);
   }
+}
+// Rectangle de la cible du tuto. Sur la carte, la maison a un anneau animé qui grossit jusqu'à ×2,4 : on l'ignore,
+// sinon le cadre change de taille et se décale à chaque image (v1.6.0).
+function tutRect(el) {
+  if (!el.classList || !el.classList.contains('pin')) return el.getBoundingClientRect();
+  let l = Infinity, tp = Infinity, rt = -Infinity, b = -Infinity;
+  for (const k of el.children) { if (k.classList.contains('pulse')) continue; const q = k.getBoundingClientRect(); if (!q.width && !q.height) continue; l = Math.min(l, q.left); tp = Math.min(tp, q.top); rt = Math.max(rt, q.right); b = Math.max(b, q.bottom); }
+  return l === Infinity ? el.getBoundingClientRect() : { left: l, top: tp, right: rt, bottom: b, width: rt - l, height: b - tp };
 }
 // Grand écran : bulle centrée horizontalement sur la cible. Téléphone : pleine largeur (réglée par le CSS).
 function tutBubbleX(bub, cx) {

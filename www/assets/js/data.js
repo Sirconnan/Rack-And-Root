@@ -5,7 +5,7 @@
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const SAVE_VERSION = 15;
 const GAME_ID = 'rack-and-root';
 
@@ -49,7 +49,8 @@ const TIERS = [
   { id:'r2u',   icon:'🔳', size:10, base:8e6,   fps:2000, w:1100, c:'#b388ff', prefix:'r2u' },
   { id:'pve',   icon:'🧊', size:10, base:5e7,   fps:0,    w:1300, c:'#ff7a1a', prefix:'pve' }  // production via les VM (voir PVE)
 ];
-const MACHINE = { costGrowth:1.17, sellRatio:0.4, hostDigits:2, hostMax:63 };
+// costGrowth : ×1,17 par machine du même modèle jusqu'à costSoftAt, puis +costLinear × (prix de la costSoftAt-ième) par machine (v1.6.0)
+const MACHINE = { costGrowth:1.17, costSoftAt:25, costLinear:0.1, sellRatio:0.4, hostDigits:2, hostMax:63 };
 // 4 améliorations par machine : coût = base du palier × costFactor × growth^niveau ; bonus = +x par niveau
 const MACHINE_UPS = [
   { id:'ram',  icon:'🧠', max:5, costFactor:0.15, growth:1.5, bonus:0.08 },
@@ -406,7 +407,14 @@ const PVE = { vmFps:1200, vmBase:5e6, vmGrowth:1.25, vmStart:2, vmMax:8, vmW:60,
 // rev = revenu mensuel d'une VM : max(vmRevMin, vmRevSec × revenus/s des followers) × mul du segment × mul du SLA
 // sla : v = disponibilité promise (%) · credit = part du mois remboursée en cas de violation · ha = exige la HA Proxmox
 const CLIENTS = { firstDays:1, offerDays:4, offerLife:[6,10], offersMax:3, months:[3,12],
-  vmRevMin:2e6, vmRevSec:40, revJitter:0.2, certBonus:1.3,
+  vmRevMin:2e6, vmRevSec:8, revJitter:0.2, certBonus:1.3,   // vmRevSec 40 → 8 en v1.6.0 (les clients écrasaient tout le reste)
+  // v1.6.0 : nombre de clients max par datacenter, et clients qui grandissent avec le plus grand datacenter possédé
+  cap:{ microdc:20, tier3:40, hyper:80 },
+  stages:[ { vms:[1, 4],  sla:[0, 1], certs:[0, 1], pra:0,   cont:0,   mul:1 },     // micro-datacenter
+           { vms:[4, 12], sla:[0, 3], certs:[1, 2], pra:0.4, cont:0,   mul:1.5 },   // Tier III
+           { vms:[10, 40], sla:[1, 3], certs:[2, 3], pra:1,  cont:0.7, mul:2 } ],     // hyperscale
+  stageMix:[[1], [0.35, 0.65], [0.2, 0.3, 0.5]],   // chances d'une offre de chaque étape selon ton plus grand datacenter
+  extraCerts:['iso27001', 'soc2', 'pcidss', 'iso14001'], certExtra:1.1, contBonus:1.1, praBonus:1.1,   // 1re certification ×certBonus, suivantes ×certExtra
   sla:[ { v:99.5, mul:1, credit:0.1 }, { v:99.9, mul:1.25, credit:0.15 }, { v:99.95, mul:1.5, credit:0.2 }, { v:99.99, mul:2, credit:0.3, ha:true } ],
   satStart:70, satOk:6, satViol:10, satLeak:5, satLeakSens:10, satCertLost:30, quitBelow:25, quitChance:0.35, renewMin:55, renewBoost:1.08,
   leakCats:['web','auth','malware','human','apt','supply','zeroday','phys'],   // attaques qui exfiltrent des données
@@ -415,13 +423,13 @@ const CLIENTS = { firstDays:1, offerDays:4, offerLife:[6,10], offersMax:3, month
   cancelMonths:1 };
 // cert = certification exigée (certChance = probabilité) · sens = données sensibles (fuite plus grave)
 const SEGMENTS = [
-  { id:'startup', icon:'🚀', vms:[1,3],  mul:1,   sla:[0,1], w:3 },
-  { id:'ecom',    icon:'🛒', vms:[2,5],  mul:1.4, sla:[1,2], w:2.5, cert:'pcidss', certChance:0.6 },
-  { id:'gaming',  icon:'🎮', vms:[3,8],  mul:1.2, sla:[1,2], w:2, ddos:true },
-  { id:'health',  icon:'🏥', vms:[2,6],  mul:2,   sla:[1,3], w:1.5, cert:'hds', certChance:1, sens:true },
-  { id:'bank',    icon:'🏦', vms:[4,10], mul:2.5, sla:[2,3], w:1, cert:'iso27001', certChance:1, sens:true },
-  { id:'intl',    icon:'🌍', vms:[4,12], mul:2.2, sla:[1,3], w:1, cert:'soc2', certChance:0.8 },
-  { id:'public',  icon:'🏛️', vms:[5,14], mul:3,   sla:[2,3], w:0.6, cert:'secnum', certChance:1, sens:true } ];
+  { id:'startup', icon:'🚀', vms:[1,3],  size:0,   mul:1,   sla:[0,1], w:3 },
+  { id:'ecom',    icon:'🛒', vms:[2,5],  size:0.3, mul:1.4, sla:[1,2], w:2.5, cert:'pcidss', certChance:0.6 },
+  { id:'gaming',  icon:'🎮', vms:[3,8],  size:0.5, mul:1.2, sla:[1,2], w:2, ddos:true },
+  { id:'health',  icon:'🏥', vms:[2,6],  size:0.4, mul:2,   sla:[1,3], w:1.5, cert:'hds', certChance:1, sens:true },
+  { id:'bank',    icon:'🏦', vms:[4,10], size:0.7, mul:2.5, sla:[2,3], w:1, cert:'iso27001', certChance:1, sens:true },
+  { id:'intl',    icon:'🌍', vms:[4,12], size:0.8, mul:2.2, sla:[1,3], w:1, cert:'soc2', certChance:0.8 },
+  { id:'public',  icon:'🏛️', vms:[5,14], size:1,   mul:3,   sla:[2,3], w:0.6, cert:'secnum', certChance:1, sens:true } ];
 const CLIENT_NAMES = { pre:['Nova','Pixel','Hexa','Blue','Orbi','Kiwi','Lumen','Quanta','Vertex','Zen','Atlas','Echo','Iris','Nexa','Opal','Sigma','Terra','Volt'],
   suf:{ startup:['Lab','.io','AI','Soft'], ecom:['Shop','Market','Store'], gaming:['Games','Arena','Play'], health:['Santé','Care','Med'],
     bank:['Bank','Pay','Finance'], intl:['Global','Corp','Group'], public:['Admin','Agence','Gouv'] } };
@@ -664,6 +672,19 @@ const MORE_VIEWS = [
 
 /* === DATA: notes de version (Plus → Nouveautés, et fenêtre à la mise à jour) — la plus récente en premier === */
 const RELEASES = [
+  { v:'1.6.0', d:'2026-12-04', t:{ fr:'Clients qui grandissent', en:'Growing clients' },
+    fr:['Clients : leur nombre est limité par tes datacenters (20 par micro-datacenter, 40 par Tier III, 80 par hyperscale).',
+        'Les clients grandissent avec ton plus grand datacenter : clients locaux (1 à 4 VM), grands comptes avec un Tier III (4 à 12 VM, 1 à 2 certifications, parfois un PRA, prix par VM ×1,5), clients mondiaux avec un hyperscale (10 à 40 VM, 2 à 3 certifications, PRA obligatoire, souvent des données à héberger sur un continent précis, prix par VM ×2). Un gros client rapporte donc 10 à 30 fois plus qu\'un petit, et des clients plus petits continuent d\'arriver.',
+        'Le prix de base d\'une VM louée est divisé par 5 : les clients rapportaient plus de 100 fois les followers. Les contrats en cours gardent leur prix jusqu\'au renouvellement.',
+        'Prix des serveurs : jusqu\'à 25 machines d\'un modèle rien ne change, ensuite le prix monte de façon linéaire au lieu d\'exploser (le 107e nœud Proxmox passe de 850 T$ à environ 23 G$).',
+        'Hors ligne : le jeu avance jour par jour. Avant, un redémarrage de patch au mauvais moment coupait un mois entier et faisait fondre les followers. Pendant ton absence, l\'astreinte paie aussi les incidents (plus de machines détruites), et la fenêtre de retour montre la vraie variation, même négative.',
+        'Tutoriel sur PC : le cadre autour de la maison ne suit plus l\'anneau qui pulse.'],
+    en:['Clients: their number is limited by your datacenters (20 per micro-datacenter, 40 per Tier III, 80 per hyperscale).',
+        'Clients grow with your biggest datacenter: local clients (1 to 4 VMs), key accounts with a Tier III (4 to 12 VMs, 1 to 2 certifications, sometimes a DRP, price per VM ×1.5), global clients with a hyperscale (10 to 40 VMs, 2 to 3 certifications, DRP required, often data to host on a given continent, price per VM ×2). A big client therefore earns 10 to 30 times more than a small one, and smaller clients keep coming.',
+        'The base price of a rented VM is divided by 5: clients earned over 100 times what followers did. Running contracts keep their price until renewal.',
+        'Server prices: up to 25 machines of a model nothing changes, then the price rises linearly instead of exploding (the 107th Proxmox node goes from 850 T$ to about 23 G$).',
+        'Offline: the game moves forward day by day. Before, a patch reboot at the wrong time cut a whole month and melted followers. While you are away, the on-call team also pays for incidents (no more destroyed machines), and the welcome-back window shows the real change, even negative.',
+        'PC tutorial: the frame around the house no longer follows the pulsing ring.'] },
   { v:'1.5.0', d:'2026-12-04', t:{ fr:'5 niveaux partout, Ops par site', en:'5 levels everywhere, per-site Ops' },
     fr:['Toutes les améliorations ont 5 niveaux (avant : 1, 3, 4 ou sans fin). Au niveau 5, l\'effet total est le même qu\'avant pour un prix total proche ; chaque carte affiche l\'effet par niveau et 5 cases de progression.',
         'Clavier mécanique et Neovim : 5 niveaux, chacun bien plus fort (jusqu\'à +150 et +1 500 $ par clic).',

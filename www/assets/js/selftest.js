@@ -53,7 +53,7 @@ async function runSelfTest() {
     return { ok, info: nat === null ? 'JS seul' : 'JS + natif' };
   });
   await test('test_machines', () => {
-    for (const tr of TIERS) for (let n = 0; n < 60; n++) if (!(tr.base * Math.pow(MACHINE.costGrowth, n + 1) > tr.base * Math.pow(MACHINE.costGrowth, n))) return { ok: false, info: tr.id };
+    for (let i = 0; i < TIERS.length; i++) for (let n = 0; n < 400; n++) if (!(tierCostAt(i, n + 1) > tierCostAt(i, n))) return { ok: false, info: TIERS[i].id + '@' + n };
     for (let i = 1; i < TIERS.length; i++) if (!(TIERS[i].base > TIERS[i - 1].base && TIERS[i].size >= TIERS[i - 1].size)) return { ok: false, info: 'tiers ' + i };
     // scénario complet dans un état bac à sable
     return sandbox(1e9, () => {
@@ -440,6 +440,43 @@ async function runSelfTest() {
       S.upgrades.corosync = 3; S.upgrades.ceph = 5; S.upgrades.pveha = 3;
       if (vmCap() !== PVE.vmMax + PVE.clusterVm + 2 || Math.abs(cephFpsMul() - 1.35) > 1e-9 || Math.abs(haRestart() - PVE.haRestartMin * 0.5625) > 1e-9) return { ok: false, info: 'Proxmox' };
       return { ok: true, info: UPGRADES.length + ' améliorations × 5' };
+    });
+  });
+  await test('test_v160', () => {
+    return sandbox(1e18, () => {
+      // prix des serveurs : identique jusqu'à 25, puis linéaire
+      const pi = TIERS.findIndex(x => x.id === 'pve'), b = TIERS[pi].base;
+      if (tierCostAt(pi, 10) !== Math.ceil(b * Math.pow(1.17, 10)) || tierCostAt(pi, 125) !== Math.ceil(b * Math.pow(1.17, 25) * 11)) return { ok: false, info: 'prix serveurs' };
+      // clients : limite par datacenter, étape selon le plus grand datacenter
+      foundCompany('T', COMPANY.colors[0]);
+      const dc = buyPlace('microdc', 'paris'); if (clientCap() !== 20 || clStage() !== 0) return { ok: false, info: 'limite micro-DC' };
+      const o0 = newOffer(); if (o0.vms > 4 || o0.sla > 1 || clCerts(o0).length > 1 || o0.pra || o0.cont) return { ok: false, info: 'offre micro-DC ' + JSON.stringify(o0) };
+      const t3 = buyPlace('tier3', 'ashburn'); if (clientCap() !== 60 || clStage() !== 1) return { ok: false, info: 'Tier III' };
+      for (let k = 0; k < 30; k++) { const o = newOffer({ st: 1 }); if (o.vms < 4 || o.vms > 12 || clCerts(o).length < 1 || o.cont) return { ok: false, info: 'offre Tier III ' + JSON.stringify(o) }; }
+      { const sts = new Set(); for (let k = 0; k < 60; k++) sts.add(newOffer().st); if (!sts.has(0) || !sts.has(1)) return { ok: false, info: 'mélange des étapes' }; }
+      const hy = buyPlace('hyper', 'tokyo'); if (clientCap() !== 140 || clStage() !== 2) return { ok: false, info: 'hyperscale' };
+      for (let k = 0; k < 30; k++) { const o = newOffer({ st: 2 }); if (o.vms < 10 || o.vms > 40 || clCerts(o).length < 2 || !o.pra) return { ok: false, info: 'offre hyperscale ' + JSON.stringify(o) }; }
+      // exigences : localisation + PRA, placement seulement là où c'est rempli
+      S.clients.offers = [];
+      const n1 = buyMachine(pi, dc.id), n2 = buyMachine(pi, hy.id); n1.vms = n2.vms = 10; G.pcv = null;
+      const loc = newOffer({ st: 2, vms: 5, sla: 0, cert: null, pra: false, cont: 'asie' });
+      if (offerBlocks(loc).length !== 0 || freeVms(loc) !== 10) return { ok: false, info: 'localisation ' + freeVms(loc) };
+      const pra = newOffer({ st: 2, vms: 5, sla: 0, cert: null, pra: true, cont: null });
+      if (!offerBlocks(pra).some(x => x === t('cl_need_pra_dc'))) return { ok: false, info: 'PRA exigé' };
+      if (!acceptOffer(loc.id)) return { ok: false, info: 'signature ' + offerBlocks(loc).join(' | ') };
+      const map = placeClientVms(); if ((map[loc.id] || []).some(x => x[0].place !== hy.id) || clientHosted(loc, map) !== 5) return { ok: false, info: 'placement localisé' };
+      // prix : étape × 6 pour un client mondial ; vmRevSec divisé par 5
+      if (CLIENTS.vmRevSec !== 8 || Math.abs(clientQuote({ vms: 1, seg: 'startup', sla: 0, st: 2 }) / clientQuote({ vms: 1, seg: 'startup', sla: 0, st: 0 }) - CLIENTS.stages[2].mul) > 1e-9) return { ok: false, info: 'prix client' };
+      // limite atteinte : plus d'offre signable
+      while (S.clients.list.length < clientCap()) S.clients.list.push({ id: 9000 + S.clients.list.length, seg: 'startup', vms: 1, sla: 0, rev: 1 });
+      if (!offerBlocks(pra).includes(t('cl_cap_full', { n: clientCap() }))) return { ok: false, info: 'limite' };
+      // hors ligne : jour par jour, et l'astreinte paie les incidents
+      S.clients.list = []; G.pcv = null; S.money = 1e18; const f0 = S.followers, d0 = S.dayIndex || 0;
+      G.offline = { inc: 0, paid: 0 }; const inc = newIncident('fire', dc.id); const r = G.offline; G.offline = null;
+      if (inc || r.inc !== 1 || machinesIn(dc.id).length !== 1) return { ok: false, info: 'astreinte' };
+      applyOffline(3 * MONTH_SEC); Modal.closeAll();
+      if ((S.dayIndex || 0) - d0 < 3 * TIME.monthDays - 1 || !(S.followers > f0)) return { ok: false, info: 'hors ligne' };
+      return { ok: true, info: clientCap() + ' clients max' };
     });
   });
   await test('test_skills', () => {

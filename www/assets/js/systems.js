@@ -402,23 +402,52 @@ function vmState() {
 const nodeUpForClients = m => !inTransit(m) && (!isDown(m) || m.downWhy === 'partial' || m.downWhy === 'failover' || (m.downWhy === 'reboot' && hasUp('corosync')));
 // Placement des VM clients : on remplit les nœuds dans l'ordre (VM non placées = client en panne).
 // Un client qui exige une certification ne va que dans les datacenters qui l'ont ; ces clients sont placés en premier.
-const certOkNode = (m, cert) => !cert || hasCert(cert, placeById(m.place));
+// Exigences d'un client (v1.6.0) : certifications (toutes), localisation (continent), PRA (le datacenter a un lien PRA)
+const clCerts = c => c.certs || (c.cert ? [c.cert] : []);
+const clHasReq = c => clCerts(c).length > 0 || !!c.cont || !!c.pra;
+const placeOkFor = (p, c) => !!p && clCerts(c).every(x => hasCert(x, p)) && (!c.cont || placeCont(p) === c.cont) && (!c.pra || linksOf(p).length > 0);
+const certOkNode = (m, req) => !req || (typeof req === 'string' ? hasCert(req, placeById(m.place)) : placeOkFor(placeById(m.place), req));
+// Le placement ne dépend que des nœuds (VM, lieu), des clients et des exigences des lieux : on le garde tant que rien de tout ça
+// ne change (appelé des dizaines de fois par jour de jeu ; le calcul hors ligne passait 1/2 de son temps ici).
+function placeSig() {
+  let k = S.clients.list.length + ':' + (S.clients.nextId || 0) + ':' + S.links.length + ':';
+  for (const m of S.machines) if (m.place && isPve(m)) k += m.id + '.' + m.place + '.' + (m.vms || 0) + ',';
+  for (const p of S.places) { k += p.id + (p.off ? 'x' : ''); if (p.certs) for (const c in p.certs) if (p.certs[c].ok) k += c[0] + c.length; }
+  return k;
+}
 function placeClientVms() {
+  const sig = placeSig(), hit = G.pcv;
+  if (hit && hit.sig === sig && hit.list === S.clients.list) return { ...hit.map, nodes: hit.map.nodes.map(nd => ({ m: nd.m, free: nd.free })) };
+  const map = placeClientVmsRaw(); G.pcv = { sig, list: S.clients.list, map: { ...map, nodes: map.nodes.map(nd => ({ m: nd.m, free: nd.free })) } };
+  return map;
+}
+function placeClientVmsRaw() {
   const nodes = S.machines.filter(m => isPve(m) && m.place && !(placeById(m.place) || {}).off).map(m => ({ m, free: m.vms || 0 })), map = {};
-  const order = S.clients.list.slice().sort((a, b) => (b.cert ? 1 : 0) - (a.cert ? 1 : 0));
+  // les clients les plus exigeants sont placés en premier
+  const nReq = c => clCerts(c).length + (c.cont ? 1 : 0) + (c.pra ? 1 : 0);
+  const order = S.clients.list.slice().sort((a, b) => nReq(b) - nReq(a));
   for (const c of order) {
-    let need = c.vms; const parts = [];
-    for (const nd of nodes) { if (!need) break; if (!certOkNode(nd.m, c.cert)) continue; const k = Math.min(need, nd.free); if (k > 0) { parts.push([nd.m, k]); nd.free -= k; need -= k; } }
+    let need = c.vms; const parts = [], ok = {};
+    for (const nd of nodes) {
+      if (!need) break;
+      const pid = nd.m.place; if (ok[pid] == null) ok[pid] = !clHasReq(c) || placeOkFor(placeById(pid), c);
+      if (!ok[pid]) continue;
+      const k = Math.min(need, nd.free); if (k > 0) { parts.push([nd.m, k]); nd.free -= k; need -= k; }
+    }
     map[c.id] = parts;
   }
   map.nodes = nodes;
   return map;
 }
 const clientVms = () => S.clients.list.reduce((a, c) => a + c.vms, 0);
-// VM libres, éventuellement seulement dans les datacenters qui ont la certification demandée
-const freeVms = cert => placeClientVms().nodes.reduce((a, nd) => a + (certOkNode(nd.m, cert) ? nd.free : 0), 0);
+// VM libres, éventuellement seulement là où un client pourrait aller (req : certification seule, ou offre/contrat complet)
+const freeVms = req => placeClientVms().nodes.reduce((a, nd) => a + (certOkNode(nd.m, req) ? nd.free : 0), 0);
 const clientHosted = (c, map) => ((map || placeClientVms())[c.id] || []).reduce((a, x) => a + x[1], 0);
-const clientCertOk = (c, map) => !c.cert || clientHosted(c, map) >= c.vms;
+const clientCertOk = (c, map) => !clHasReq(c) || clientHosted(c, map) >= c.vms;
+// Nombre de clients max : selon les datacenters possédés
+const clientCap = () => S.places.reduce((a, p) => a + (CLIENTS.cap[p.type] || 0), 0);
+// Étape des clients : selon le plus grand datacenter possédé (0 micro-DC, 1 Tier III, 2 hyperscale)
+const clStage = () => S.places.some(p => p.type === 'hyper') ? 2 : S.places.some(p => p.type === 'tier3') ? 1 : 0;
 
 /* =====================================================================
    === SYSTEM: clients ===
@@ -447,8 +476,16 @@ function clientName(seg) {
   for (let k = 0; k < 20; k++) { const n = P[Math.floor(Math.random() * P.length)] + X[Math.floor(Math.random() * X.length)]; if (!used.has(n)) return n; }
   return P[0] + X[0] + ' ' + S.clients.nextId;
 }
+// Prix mensuel d'un client selon les règles actuelles (signature et renouvellement)
+function clientQuote(c) {
+  const st = CLIENTS.stages[c.st || 0] || CLIENTS.stages[0];
+  return c.vms * vmQuote() * segById(c.seg).mul * CLIENTS.sla[c.sla].mul * (clCerts(c).length ? CLIENTS.certBonus * Math.pow(CLIENTS.certExtra, clCerts(c).length - 1) : 1) * st.mul
+    * (c.cont ? CLIENTS.contBonus : 1) * (c.pra ? CLIENTS.praBonus : 1) * (1 + CLIENTS.salesRev * salesPow());
+}
 function newOffer(opt) {
   opt = opt || {};
+  // étape de l'offre : surtout celle de ton plus grand datacenter, mais des clients plus petits continuent d'arriver
+  const stI = opt.st != null ? opt.st : (() => { const top = clStage(), w = CLIENTS.stageMix[top]; let r = Math.random(); for (let k = w.length - 1; k >= 0; k--) { if ((r -= w[k]) < 0) return k; } return top; })(), st = CLIENTS.stages[stI];
   let seg = opt.seg && segById(opt.seg);
   if (!seg) {
     // les segments qui exigent une certification qu'on n'a pas sont moins fréquents
@@ -456,20 +493,43 @@ function newOffer(opt) {
     let r = Math.random() * tot; seg = SEGMENTS.find((_, i) => (r -= ws[i]) < 0) || SEGMENTS[0];
   }
   const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  const vms = opt.vms || ri(seg.vms[0], seg.vms[1]), sla = opt.sla != null ? opt.sla : ri(seg.sla[0], seg.sla[1]);
-  const cert = opt.cert !== undefined ? opt.cert : seg.cert && Math.random() < seg.certChance ? seg.cert : (vms >= 8 ? 'iso27001' : null);
-  const jit = 1 + (Math.random() * 2 - 1) * CLIENTS.revJitter;
-  const rev = Math.round(vms * vmQuote() * seg.mul * CLIENTS.sla[sla].mul * (cert ? CLIENTS.certBonus : 1) * (1 + CLIENTS.salesRev * salesPow()) * jit);
-  const o = { id: S.clients.nextId++, seg: seg.id, name: opt.name || clientName(seg.id), vms, sla, cert, rev,
+  // taille : la fourchette de l'étape, tirée vers le haut pour les gros segments (banque, public…)
+  const vms = opt.vms || Math.max(st.vms[0], Math.min(st.vms[1], Math.round(st.vms[0] + (st.vms[1] - st.vms[0]) * (seg.size * 0.6 + Math.random() * 0.4))));
+  const sla = opt.sla != null ? opt.sla : ri(clamp(seg.sla[0], st.sla[0], st.sla[1]), clamp(seg.sla[1], st.sla[0], st.sla[1]));
+  // certifications : celle du segment, puis des certifications en plus selon l'étape
+  let certs;
+  if (opt.cert !== undefined) certs = opt.cert ? [opt.cert] : [];
+  else {
+    certs = seg.cert && Math.random() < seg.certChance ? [seg.cert] : [];
+    const want = ri(st.certs[0], st.certs[1]), pool = CLIENTS.extraCerts.filter(x => !certs.includes(x));
+    while (certs.length < want && pool.length) certs.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    certs = certs.slice(0, Math.max(st.certs[1], 1));
+  }
+  // une offre qu'aucun de tes datacenters ne pourrait jamais servir (certification jamais obtenue) laisse souvent la place à un client plus petit
+  if (opt.st == null && !opt.again && stI > 0 && certs.some(x => !hasCert(x)) && Math.random() < 0.6) return newOffer(Object.assign({}, opt, { st: stI - 1, again: true }));
+  const pra = opt.pra != null ? !!opt.pra : Math.random() < st.pra;
+  // localisation : le plus souvent un continent où on a déjà un datacenter, parfois un autre (il faudra s'y installer)
+  let cont = opt.cont !== undefined ? opt.cont : null;
+  if (opt.cont === undefined && Math.random() < st.cont) {
+    const mine = [...new Set(dcPlaces().map(placeCont).filter(Boolean))];
+    cont = mine.length && Math.random() < 0.7 ? mine[Math.floor(Math.random() * mine.length)] : ENDGAME.conts[Math.floor(Math.random() * ENDGAME.conts.length)];
+  }
+  const o = { id: S.clients.nextId++, seg: seg.id, name: opt.name || clientName(seg.id), vms, sla, cert: certs[0] || null, certs, st: stI, pra, cont,
     months: opt.months || ri(CLIENTS.months[0], CLIENTS.months[1]), exp: S.gameTime + ri(CLIENTS.offerLife[0], CLIENTS.offerLife[1]) * TIME.daySec };
+  if (!o.pra) delete o.pra; if (!o.cont) delete o.cont;
+  o.rev = Math.round(clientQuote(o) * (1 + (Math.random() * 2 - 1) * CLIENTS.revJitter));
   S.clients.offers.push(o);
   return o;
 }
 // pourquoi une offre ne peut pas être acceptée (liste vide = ok)
 function offerBlocks(o) {
   const b = [];
-  if (o.cert && !hasCert(o.cert)) b.push(t('cl_need_cert', { c: t('cert_' + o.cert) }));
-  else { const f = freeVms(o.cert); if (f < o.vms) b.push(o.cert ? t('cl_need_vm_cert', { n: o.vms - f, c: t('cert_' + o.cert) }) : t('cl_need_vm', { n: o.vms - f })); }
+  if (S.clients.list.length >= clientCap()) b.push(t('cl_cap_full', { n: clientCap() }));
+  const miss = clCerts(o).filter(x => !hasCert(x));
+  if (miss.length) b.push(t('cl_need_cert', { c: miss.map(x => t('cert_' + x)).join(', ') }));
+  else if (o.cont && !dcPlaces().some(p => placeOkFor(p, o))) b.push(t('cl_need_cont', { c: t('cont_' + o.cont) }));
+  else if (o.pra && !dcPlaces().some(p => placeOkFor(p, o))) b.push(t('cl_need_pra_dc'));
+  else { const f = freeVms(clHasReq(o) ? o : null); if (f < o.vms) b.push(clHasReq(o) ? t('cl_need_vm_req', { n: o.vms - f }) : t('cl_need_vm', { n: o.vms - f })); }
   if (CLIENTS.sla[o.sla].ha && !hasUp('pveha')) b.push(t('cl_need_ha'));
   if (CLIENTS.sla[o.sla].ha && !S.links.length) b.push(t('cl_need_pra'));
   return b;
@@ -534,7 +594,7 @@ function clientsDay() {
   S.clients.offers = S.clients.offers.filter(o => o.exp > S.gameTime);
   if (S.clients.next == null) S.clients.next = S.gameTime;
   if (S.gameTime >= S.clients.next) {
-    if (S.clients.offers.length < offersMax()) { newOffer(); if (!G.silent) toast(t('cl_new_offer')); }
+    if (S.clients.offers.length < offersMax() && S.clients.list.length < clientCap()) { newOffer(); if (!G.silent) toast(t('cl_new_offer')); }
     S.clients.next = S.gameTime + CLIENTS.offerDays * TIME.daySec * (0.7 + Math.random() * 0.6) / (1 + CLIENTS.salesOffer * salesPow());
   }
 }
@@ -549,7 +609,7 @@ function clientsMonth() {
     if (!clientCertOk(c)) c.sat = Math.max(0, c.sat - CLIENTS.satCertLost);
     if (S.gameTime >= c.end) {
       if (c.sat >= CLIENTS.renewMin && Math.random() < c.sat / 100 && clientCertOk(c)) {
-        c.rev = Math.round(Math.max(c.rev * CLIENTS.renewBoost, c.vms * vmQuote() * segById(c.seg).mul * sla.mul * (c.cert ? CLIENTS.certBonus : 1)));
+        c.rev = Math.round(clientQuote(c) * CLIENTS.renewBoost);   // renouvellement : prix aux règles actuelles (+8 % de fidélité)
         c.end = S.gameTime + c.months * MONTH_SEC; rep.renewed.push(c.name);
       } else { rep.left.push(c.name); loseClient(c, 'end'); }
     } else if (c.sat < CLIENTS.quitBelow && Math.random() < CLIENTS.quitChance) { rep.left.push(c.name); loseClient(c, 'sat'); }
@@ -603,7 +663,7 @@ function certsDay() {
       else loseCert(c.id, p, 'audit');
     }
   }
-  G.bill = billEstimate();
+  if (!G.offline) G.bill = billEstimate();   // hors ligne, la facture est recalculée en fin de mois
 }
 function loseCert(id, p, why) {
   if (!hasCert(id, p)) return;
@@ -727,6 +787,9 @@ function newIncident(type, pid) {
   if (I.auto === 'soc' && workers('soc').length && workers('ciso').length) auto = 'inc_auto_soc';
   if (auto) { S.stats.incAuto = (S.stats.incAuto || 0) + 1; if (!G.silent) toast(I.icon + ' ' + t(auto, { i: t('inc_' + I.id + '_t'), p: placeName(p) })); return null; }
   S.incident = inc;
+  // hors ligne (v1.6.0) : l'astreinte paie l'intervention si l'argent suffit (pas de machines détruites pendant ton absence)
+  if (G.offline && incidentChoices(inc).includes('pay') && S.money >= incPayCost(inc)) {
+    G.offline.inc++; G.offline.paid += incPayCost(inc); resolveIncident('pay', true); return null; }
   // le responsable PRA bascule tout seul quand c'est possible
   if (workers('drp').length && incidentChoices(inc).includes('pra')) { resolveIncident('pra', true); return null; }
   if (!G.silent) { sfx('alarm'); vib(FX.vibCrit); shake(); }

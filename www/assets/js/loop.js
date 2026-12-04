@@ -100,17 +100,23 @@ function applyOffline(sec) {
   if (sec <= 0 || tutOn()) return;
   const s = Math.min(sec, offlineCapSec());
   const m0 = S.money, f0 = S.followers;
-  // hors ligne : on avance mois par mois pour que chaque facture tombe au bon moment
+  G.offline = { inc: 0, paid: 0 };
+  // hors ligne : on avance jour de jeu par jour de jeu (v1.6.0). Avant, un bloc d'un mois entier gardait la disponibilité
+  // mesurée au début du bloc : un redémarrage de patch à ce moment-là coupait tout le mois (revenus nuls, visiteurs qui partent).
   let left = s;
   while (left > 0) {
-    const step = Math.min(left, MONTH_SEC - (S.gameTime % MONTH_SEC) + 1e-6);
-    S.gameTime += step; left -= step;
-    computeProd(); advance(step, true); checkDays(); checkMonth();
+    const step = Math.min(left, TIME.daySec - (S.gameTime % TIME.daySec) + 1e-6, MONTH_SEC - (S.gameTime % MONTH_SEC) + 1e-6);
+    S.gameTime += step / 2; computeProd(); advance(step, true); S.gameTime += step / 2; left -= step;   // état mesuré au milieu du jour
+    checkDays(); checkMonth();
   }
-  if (sec >= TIME.offlineMinSec && (S.money !== m0 || S.followers > f0)) {
+  const off = G.offline; G.offline = null;
+  computeProd();
+  if (sec >= TIME.offlineMinSec && (S.money !== m0 || S.followers !== f0)) {
+    const sg = v => (v >= 0 ? '+' : '−');
     Modal.open({ title: t('offline_title'), body: [h('p', null, t('offline_desc', { t: fmtDur(s) })),
-      h('div', { class: 'kv' }, '💵', h('b', null, (S.money >= m0 ? '+' : '') + money(S.money - m0))),
-      h('div', { class: 'kv' }, '👥 ' + t('followers'), h('b', null, '+' + fmt(S.followers - f0)))], buttons: [{ label: t('ok') }] });
+      h('div', { class: 'kv' }, '💵', h('b', { class: S.money >= m0 ? '' : 'red' }, sg(S.money - m0) + money(Math.abs(S.money - m0)))),
+      h('div', { class: 'kv' }, '👥 ' + t('followers'), h('b', { class: S.followers >= f0 ? '' : 'red' }, sg(S.followers - f0) + fmt(Math.abs(S.followers - f0)))),
+      off.inc ? h('p', { class: 'up-desc' }, '🧯 ' + t('offline_inc', { n: off.inc, v: money(off.paid) })) : null].filter(Boolean), buttons: [{ label: t('ok') }] });
   }
 }
 function startLoop() {

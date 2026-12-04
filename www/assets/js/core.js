@@ -338,7 +338,9 @@ function moveMachine(m, pid) {
   return true;
 }
 const ownedOfTier = i => S.machines.reduce((a, m) => a + (m.tier === i), 0);
-const tierCost = i => Math.ceil(TIERS[i].base * Math.pow(MACHINE.costGrowth, ownedOfTier(i)));
+// prix d'une machine : exponentiel au début, puis linéaire (sinon le 100e nœud Proxmox coûtait des milliards de milliards)
+const tierCostAt = (i, n) => Math.ceil(TIERS[i].base * Math.pow(MACHINE.costGrowth, Math.min(n, MACHINE.costSoftAt)) * (1 + MACHINE.costLinear * Math.max(0, n - MACHINE.costSoftAt)));
+const tierCost = i => tierCostAt(i, ownedOfTier(i));
 const mupLvl = (m, id) => (m.ups && m.ups[id]) || 0;
 const mupCost = (m, u) => Math.ceil(TIERS[m.tier].base * u.costFactor * Math.pow(u.growth, mupLvl(m, u.id)));
 const machineBonus = m => MACHINE_UPS.reduce((a, u) => a + mupLvl(m, u.id) * u.bonus, 0);

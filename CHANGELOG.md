@@ -1,5 +1,23 @@
 # Historique des versions
 
+## 1.6.0 — Clients qui grandissent
+- **Limite de clients** selon les datacenters : 20 par micro-datacenter, 40 par Tier III, 80 par hyperscale. Au-delà, plus d'offre ; une partie qui dépasse déjà garde ses clients.
+- **Clients qui grandissent** avec ton plus grand datacenter :
+  - clients locaux (micro-DC) : 1 à 4 VM, SLA jusqu'à 99,9 %, 1 certification au plus, prix par VM ×1 ;
+  - grands comptes (Tier III) : 4 à 12 VM, 1 à 2 certifications, PRA exigé 4 fois sur 10, prix par VM ×1,5 ;
+  - clients mondiaux (hyperscale) : 10 à 40 VM, 2 à 3 certifications (toutes dans le même datacenter), PRA obligatoire (le datacenter doit avoir un lien PRA), localisation 7 fois sur 10 (« données hébergées en Europe »…), prix par VM ×2.
+  - Les VM d'un client ne vont que dans les datacenters qui remplissent toutes ses exigences. Des clients plus petits continuent d'arriver (une offre qu'aucun datacenter ne pourra jamais servir laisse souvent la place à un client plus petit).
+  - Écran Clients : « Clients n / max », étape actuelle des offres, exigences ligne par ligne.
+- **Prix des VM louées divisé par 5** (40 → 8 s de revenus des followers par VM et par mois). Contrats en cours : prix inchangé jusqu'au renouvellement, puis prix aux règles actuelles (+8 % de fidélité, au lieu de +8 % cumulés à chaque renouvellement). Par VM, par rapport à la 1.5.0 : environ ÷6 pour un client local, ÷3 pour un grand compte, ÷1,7 pour un client mondial ; un gros client rapporte 10 à 30 fois plus qu'un petit.
+- **Prix des serveurs** : ×1,17 par machine du même modèle jusqu'à 25, puis +10 % du prix de la 25e par machine en plus (linéaire). Ex. : 107e nœud Proxmox 850 T$ → 23 G$, 356e ≈ 86 G$ au lieu de 10³¹ $.
+- **Hors ligne** :
+  - le jeu avance jour de jeu par jour de jeu (état mesuré au milieu de chaque jour). Avant, un bloc d'un mois entier gardait la disponibilité du début du bloc : un redémarrage de patch à ce moment-là coupait tout le mois (revenus nuls, visiteurs qui partent) ;
+  - l'astreinte paie les incidents pendant l'absence quand l'argent suffit (plus de machines détruites par un incendie sans personne pour réagir) ; la fenêtre de retour l'indique ;
+  - la fenêtre « Pendant ton absence » affiche la vraie variation (− en rouge si ça baisse) et s'affiche aussi quand les followers baissent.
+  - Plus rapide : placement des VM clients mis en cache, facture recalculée une fois par mois hors ligne (8 h d'absence : ≈ 1 s sur PC).
+- **Tutoriel sur PC** : le cadre autour de la maison ignore l'anneau qui pulse (il grossissait ×2,4 en boucle, le cadre changeait de taille et se décalait).
+- Nouvel auto-test « Hors ligne jour par jour, prix des serveurs, clients qui grandissent » (30 tests).
+
 ## 1.5.0 — 5 niveaux partout, Ops par site
 - **Toutes les améliorations ont 5 niveaux** (avant : 1, 3, 4 ou sans fin), dans Achat (clic, followers, énergie, Proxmox) comme dans Ops (redondance).
   - Anciennes améliorations à 1 ou 3 niveaux : au niveau 5, l'effet total est le même qu'avant (ex. publicité ×1,25 = 5 × ×1,046 ; newsletter −27 % de désabonnements = 5 × −6,1 %), pour un prix total proche. Le premier niveau est donc beaucoup moins cher qu'avant.

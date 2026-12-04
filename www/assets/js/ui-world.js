@@ -44,10 +44,17 @@ const slaTxt = i => 'SLA ' + (lang() === 'fr' ? String(CLIENTS.sla[i].v).replace
 function fmtMin(min) { return min < 60 ? Math.round(min) + ' min' : min < 1440 ? (min / 60).toFixed(1) + ' h' : t('days_n', { n: +(min / 1440).toFixed(1) }); }
 function refreshClients() { if (G.view === 'clients') { const y = $('#view').scrollTop; showView('clients'); $('#view').scrollTop = y; } }
 const clSig = () => S.clients.offers.length + ':' + S.clients.list.length + ':' + certCount() + ':' + dcPlaces().reduce((a, p) => a + CERTS.filter(c => certAuditing(c.id, p)).length, 0);
+// exigences d'un client, une ligne chacune (v1.6.0)
+function clReqLines(c) {
+  return [clCerts(c).length ? h('div', { class: 'up-desc' }, '📜 ' + t('cl_req_cert', { c: clCerts(c).map(x => t('cert_' + x)).join(', ') })) : null,
+    c.cont ? h('div', { class: 'up-desc' }, '📍 ' + t('cl_req_cont', { c: t('cont_' + c.cont) })) : null,
+    c.pra ? h('div', { class: 'up-desc' }, '🔁 ' + t('cl_req_pra')) : null,
+    c.st ? h('div', { class: 'up-desc cyan' }, '⭐ ' + t('cl_stage_' + c.st)) : null];
+}
 function offerCard(o) {
   const seg = segById(o.seg), bl = offerBlocks(o);
   return h('div', { class: 'card', style: 'border-left:3px solid var(--cyan)' },
-    upRow(seg.icon, [o.name, h('span', { class: 'lvl' }, t('seg_' + o.seg))], [h('div', { class: 'up-desc' }, [t('cl_vms', { n: o.vms }), slaTxt(o.sla), t('cl_months', { n: o.months })].join(' · ')), h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(o.rev) })), o.cert ? h('div', { class: 'up-desc' }, '📜 ' + t('cl_req_cert', { c: t('cert_' + o.cert) })) : null, seg.ddos ? h('div', { class: 'up-desc' }, '⚠️ ' + t('cl_ddos')) : null, h('div', { class: 'up-desc dim' }, '⏳ ' + t('cl_expires', { d: Math.max(1, Math.ceil((o.exp - S.gameTime) / TIME.daySec)) })), bl.map(b => h('div', { class: 'up-desc red' }, '✗ ' + b))]),
+    upRow(seg.icon, [o.name, h('span', { class: 'lvl' }, t('seg_' + o.seg))], [h('div', { class: 'up-desc' }, [t('cl_vms', { n: o.vms }), slaTxt(o.sla), t('cl_months', { n: o.months })].join(' · ')), h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(o.rev) })), clReqLines(o), seg.ddos ? h('div', { class: 'up-desc' }, '⚠️ ' + t('cl_ddos')) : null, h('div', { class: 'up-desc dim' }, '⏳ ' + t('cl_expires', { d: Math.max(1, Math.ceil((o.exp - S.gameTime) / TIME.daySec)) })), bl.map(b => h('div', { class: 'up-desc red' }, '✗ ' + b))]),
     h('div', { class: 'btns', style: 'margin-top:8px' },
       h('button', { class: 'btn sm', disabled: bl.length > 0, onclick: () => { if (acceptOffer(o.id)) refreshClients(); } }, '✍️ ' + t('cl_accept')),
       h('button', { class: 'btn sm cy', onclick: () => { declineOffer(o.id); refreshClients(); } }, t('cl_decline'))));
@@ -61,7 +68,7 @@ function contractCard(c, rows) {
     setText(satTxt, '😊 ' + Math.round(c.sat) + ' %');
   });
   return h('div', { class: 'card' },
-    upRow(seg.icon, [c.name, satTxt], [h('div', { class: 'up-desc' }, [t('seg_' + c.seg), t('cl_vms', { n: c.vms }), slaTxt(c.sla)].join(' · ')), h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(clientRev(c)) })), down, !clientCertOk(c) ? h('div', { class: 'up-desc red' }, '✗ ' + t('cl_cert_missing', { c: t('cert_' + c.cert) })) : null, h('div', { class: 'up-desc dim' }, t('cl_left', { n: Math.max(0, Math.ceil((c.end - S.gameTime) / MONTH_SEC)) }) + (c.viol ? ' · ' + t('cl_viol', { n: c.viol }) : ''))]),
+    upRow(seg.icon, [c.name, satTxt], [h('div', { class: 'up-desc' }, [t('seg_' + c.seg), t('cl_vms', { n: c.vms }), slaTxt(c.sla)].join(' · ')), h('div', { class: 'up-desc gold' }, '💶 ' + t('pl_month', { v: money(clientRev(c)) })), down, clReqLines(c), !clientCertOk(c) ? h('div', { class: 'up-desc red' }, '✗ ' + t('cl_req_missing')) : null, h('div', { class: 'up-desc dim' }, t('cl_left', { n: Math.max(0, Math.ceil((c.end - S.gameTime) / MONTH_SEC)) }) + (c.viol ? ' · ' + t('cl_viol', { n: c.viol }) : ''))]),
     h('div', { class: 'bar', style: 'visibility:visible' }, satBar),
     h('div', { class: 'btns', style: 'margin-top:8px' }, h('button', { class: 'btn sm red', onclick: () => confirmBox(t('cl_cancel_q', { n: c.name, v: money(cancelCost(c)) }), () => { if (cancelClient(c)) refreshClients(); }, true) }, t('cl_cancel'))));
 }
@@ -115,6 +122,8 @@ VIEWS.clients = () => {
       h('div', { class: 'up-desc' }, t('co_since', { d: gameDate(S.company.since, true) })))),
     h('div', { class: 'kv' }, h('span', null, '💶 ' + t('cl_income')), inc),
     h('div', { class: 'kv' }, h('span', null, '🖥️ ' + t('cl_vm')), vmTxt), h('div', { class: 'bar', style: 'visibility:visible' }, vmBar),
+    h('div', { class: 'kv' }, h('span', null, '🏷️ ' + t('cl_count')), h('b', null, S.clients.list.length + ' / ' + clientCap())),
+    h('div', { class: 'up-desc dim' }, t('cl_cap_help', { a: CLIENTS.cap.microdc, b: CLIENTS.cap.tier3, c: CLIENTS.cap.hyper }) + ' ' + t('cl_stage_now', { s: t('cl_stage_' + clStage()) })),
     h('div', { class: 'kv' }, h('span', null, '😊 ' + t('cl_sat')), sat),
     h('div', { class: 'kv' }, h('span', null, '📶 ' + t('cl_up')), up),
     vmState().all ? null : h('p', { class: 'up-desc gold' }, '💡 ' + t('cl_no_vm')));
