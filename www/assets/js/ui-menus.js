@@ -445,3 +445,31 @@ VIEWS.shell = () => {
     h('div', { class: 'card' }, out, h('div', { class: 'shell-in' }, ps, inp, h('button', { class: 'btn sm', onclick: () => { run(); inp.focus(); } }, '⏎')),
       h('div', { class: 'chips', style: 'margin-top:8px' }, SHELL_CHIPS.map(x => h('button', { onclick: () => run(x) }, x)))));
 };
+
+/* =====================================================================
+   === UI: nouveautés (notes de version) ===
+   ===================================================================== */
+const verNum = v => String(v || '0').split('.').map(x => parseInt(x, 10) || 0);
+function verCmp(a, b) { const A = verNum(a), B = verNum(b); for (let i = 0; i < 3; i++) if ((A[i] || 0) !== (B[i] || 0)) return (A[i] || 0) - (B[i] || 0); return 0; }
+function releaseBlock(r, open) {
+  const items = h('ul', null, (r[lang()] || r.fr).map(x => h('li', null, x)));
+  const head = [h('span', null, 'v' + r.v + ' — ' + (r.t[lang()] || r.t.fr)), r.d ? h('small', null, r.d) : null, r.v === APP_VERSION ? h('span', { class: 'rel-cur' }, t('rel_current')) : null];
+  return h('div', { class: 'card rel' }, open ? [h('h4', null, head), items] : h('details', null, h('summary', null, head), items));
+}
+VIEWS.releases = () => h('div', null, backBtn(),
+  h('div', { class: 'card' }, h('p', { class: 'up-desc' }, t('rel_intro', { v: APP_VERSION }))),
+  RELEASES.map((r, i) => releaseBlock(r, i === 0)));
+// À la mise à jour : une fenêtre avec les nouveautés depuis la dernière version vue (une fois par version)
+function releaseCheck(tries) {
+  const st = S.settings;
+  if (!st.seenVer) {   // première fois : nouvelle partie → rien à montrer ; ancienne sauvegarde → on montre la dernière version
+    st.seenVer = (S.tut && S.tut.active) || S.playTime < 30 ? APP_VERSION : '1.3.1'; Save.soon();
+  }
+  if (verCmp(st.seenVer, APP_VERSION) >= 0) return;
+  if (G.silent || tutOn() || Modal.count() || $('.announce') || G.storm) { if ((tries || 0) < 30) setTimeout(() => releaseCheck((tries || 0) + 1), 4000); return; }
+  const news = RELEASES.filter(r => verCmp(r.v, st.seenVer) > 0 && verCmp(r.v, APP_VERSION) <= 0).slice(0, 3);
+  st.seenVer = APP_VERSION; Save.soon();
+  if (!news.length) return;
+  Modal.open({ cls: 'rel-modal', title: '🆕 ' + t('rel_new_title', { v: APP_VERSION }), body: news.map((r, i) => releaseBlock(r, true)),
+    buttons: [{ label: t('ok') }, { label: '📰 ' + t('rel_all'), cls: 'cy', onClick: () => { G.placeBack = 'more'; showView('releases'); } }] });
+}

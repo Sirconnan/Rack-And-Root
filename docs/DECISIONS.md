@@ -310,6 +310,21 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
        (40 ms par son, 10 sons / 250 ms, rien si document.hidden ou G.silent), vib limité à 1 / 80 ms.
        Annonces et œufs en file d'attente. resetSession() appelée à chaque changement de partie
        (Renaissance, restauration, import, remise à zéro). Outils de test dans tests/qa (hors du jeu).
+ - D112 v1.4.0 (patch groupé). Lieux : ordre perso dans p.ord (S.places n'est jamais réordonné, la
+       maison reste S.places[0]) et nom perso p.name (24 car., caractères invisibles retirés, vide =
+       nom d'origine). Bande des lieux (Ops, Lieu) : flèches ‹ › masquées au doigt (pointer:coarse),
+       molette verticale → horizontale sauf aux bouts, glisser à la souris (un glisser n'ouvre pas de lieu).
+ - D113 Prérequis des lieux : posséder AUJOURD'HUI au moins un lieu du type précédent, n'importe où
+       (salle → local → micro-DC → Tier III → hyperscale), et plus « en avoir acheté un un jour ».
+ - D114 Boutons groupés (Tout améliorer, Tout faire évoluer, Toutes les VM) seulement dans les lieux
+       achetés (local et plus). Tout faire évoluer : machines prêtes (4 améliorations au max, palier
+       accepté, place libre), les moins chères d'abord, une seule notification.
+ - D115 Achat : clic → serveurs → followers → énergie (déplacée de Consommations) → Proxmox → lieux.
+ - D116 Nouveautés : RELEASES dans data.js (FR/EN), page Plus → Nouveautés, fenêtre à la mise à jour
+       (S.settings.seenVer, gardé à la Renaissance ; partie neuve = rien ; ancienne sauvegarde sans
+       seenVer = notes de la dernière version). Pas pendant le tutoriel, une tempête ou une autre fenêtre.
+ - D117 Check-up grisé : un lieu sans machine installée ne peut pas être analysé (inchangé), mais le
+       jeu le dit maintenant. Non reproduit autrement après Renaissance (analyse OK en salle et local).
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

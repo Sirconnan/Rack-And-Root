@@ -102,7 +102,7 @@ function defaultState() {
     cves: [], legends: {}, dayIndex: null, vulnAlert: false, patchN: 0, staff: [], nextStaffId: 1,
     stats: { bought: 0, evolved: 0, sold: 0, upgradesBought: 0, placesBought: 0, billsPaid: 0, moves: 0,
       attacks: { blocked: 0, partial: 0, success: 0 }, attackTypes: {}, cvePatched: 0, patchDelaySum: 0, legendsSurvived: 0 },
-    settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false },
+    settings: { lang: null, volume: 60, vib: true, notation: 'short', contrast: false, keepAwake: false, seenVer: null },
     admin: { unlocked: false, seqHash: null, seqLen: 0 },
     coffee: { at: null, buffUntil: 0, jitterUntil: 0, recent: [], drunk: 0, stock: 0, mood: 1, strike: false, sub: false, low: false, dry: false },
     flags: { firstBill: false, tips: {} }, ach: {}, unlock: { tier: 0, places: [] }, storm: { done: false }, ngp: { n: 0, points: 0 }, legacyCompany: null, skills: { pts: 0, own: {} },
@@ -156,7 +156,8 @@ function moneyRate() { let s = 0; for (const v of G.hist) s += v; return s / CLI
 const PLACE_ORDER = ['room', 'local', 'microdc', 'tier3', 'hyper'];
 const tierUnlocked = k => G.noLocks || k <= S.unlock.tier;
 const placePrev = type => PLACE_ORDER[PLACE_ORDER.indexOf(type) - 1] || null;
-const placeUnlocked = type => G.noLocks || !placePrev(type) || S.unlock.places.includes(placePrev(type));
+// Un lieu exige de POSSÉDER (aujourd'hui, n'importe où) au moins un lieu du type précédent : pas d'hyperscale sans Tier III, etc.
+const placeUnlocked = type => G.noLocks || !placePrev(type) || S.places.some(p => p.type === placePrev(type));
 function upPrev(u) { const L = UPGRADES.filter(x => x.cat === u.cat), i = L.indexOf(u); return i > 0 ? L[i - 1] : null; }
 function secPrev(it) { const L = SEC_ITEMS.filter(x => x.grp === it.grp), i = L.indexOf(it); return i > 0 ? L[i - 1] : null; }
 const upPrevMissing = u => { const q = upPrev(u); return !G.noLocks && q && lvl(q.id) < 1 ? q : null; };
@@ -189,7 +190,27 @@ function placeById(id) {
   return ix.map.get(id);
 }
 const placeType = p => PLACE_TYPES[p.type];
-const placeName = p => p.type === 'home' ? t('place_home') : t('place_' + p.type) + ' · ' + regionName(p.region);
+const placeDefName = p => p.type === 'home' ? t('place_home') : t('place_' + p.type) + ' · ' + regionName(p.region);
+const placeName = p => p.name || placeDefName(p);
+// Nom court pour les puces : nom perso, sinon la ville
+const placeShort = p => p.name || (p.type === 'home' ? t('place_home') : regionName(p.region));
+// Lieux achetés (pas la maison ni la salle louée) : boutons « tout améliorer / tout faire évoluer / toutes les VM »
+const boughtPlace = p => p.type !== 'home' && !placeType(p).rent;
+// Ordre choisi par le joueur (p.ord), sans toucher à S.places (la maison reste S.places[0])
+function placesOrdered() {
+  return S.places.map((p, i) => [p.ord != null ? p.ord : i, i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+}
+function movePlace(p, dir) {
+  const L = placesOrdered(), i = L.indexOf(p), j = i + dir;
+  if (i < 0 || j < 0 || j >= L.length) return false;
+  [L[i], L[j]] = [L[j], L[i]]; L.forEach((x, k) => { x.ord = k; });
+  Save.soon(); return true;
+}
+function renamePlace(p, name) {
+  const v = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, PLACE.nameMax);
+  if (v && v !== placeDefName(p)) p.name = v; else delete p.name;
+  Save.soon(); return true;
+}
 const machinesIn = pid => S.machines.filter(m => m.place === pid);
 const placeUsed = pid => machinesIn(pid).reduce((a, m) => a + TIERS[m.tier].size, 0);
 function placeCap(p) { const pt = placeType(p); return pt.rackSlots ? Math.min(pt.slots, pt.rackSlots * ((pt.racksIncl || 0) + (p.racks || 0))) : pt.slots; }
@@ -220,7 +241,7 @@ function buyPlace(type, region) {
   const c = placeCost(type);
   if (!pay(c, placeUnlocked(type) && regionsFor(type).some(r => r.id === region))) return null;
   if (!S.unlock.places.includes(type)) S.unlock.places.push(type);
-  const p = { id: 'p' + S.nextPlaceId++, type, region, racks: 0, off: false, paid: c };
+  const p = { id: 'p' + S.nextPlaceId++, type, region, racks: 0, off: false, paid: c, ord: Math.max(0, ...placesOrdered().map((x, i) => x.ord != null ? x.ord : i)) + 1 };
   S.places.push(p); S.stats.placesBought++;
   sfx('evolve'); vib(FX.vibCrit);
   if (!G.silent) toast(t('pl_bought', { p: t('place_' + type), r: regionName(region) }));
@@ -414,7 +435,9 @@ function bulkUpgrade(pid) {
   sfx('upgrade'); vib(FX.vibTap); machinesChanged();
   return { n, cost };
 }
-function evolveCheck(m) {
+function evolveCheck(m) { return evolveCheckRoom(m, null); }
+// room = null : place réelle du lieu ; un nombre : place supposée (Infinity = ne pas vérifier, pour évaluer un lot)
+function evolveCheckRoom(m, room) {
   const next = m.tier + 1;
   if (next >= TIERS.length) return { ok: false, msg: t('m_evolve_top') };
   if (!allMaxed(m)) return { ok: false, msg: t('m_evolve_need') };
@@ -422,7 +445,7 @@ function evolveCheck(m) {
   const p = placeById(m.place);
   if (next > placeType(p).maxTier) return { ok: false, msg: t('m_evolve_place', { place: placeName(p), t: tierName(next) }) };
   const extra = TIERS[next].size - TIERS[m.tier].size;
-  if (placeFree(p) < extra) return { ok: false, msg: t('m_evolve_room', { n: extra - placeFree(p), t: tierName(next) }) };
+  if ((room == null ? placeFree(p) : room) < extra) return { ok: false, msg: t('m_evolve_room', { n: extra - placeFree(p), t: tierName(next) }) };
   return { ok: true, next, cost: Math.ceil(TIERS[next].base * EVOLVE.costFactor * (hasSkill('evofast') ? skillVal('evofast') : 1)) };
 }
 function evolveMachine(m) {
@@ -434,9 +457,32 @@ function evolveMachine(m) {
   if (m.tier > S.unlock.tier) { S.unlock.tier = m.tier; if (!G.silent) setTimeout(() => announce(TIERS[m.tier].icon, t('unlock_tier_t'), t('unlock_tier', { t: tierName(m.tier) })), 300); }
   if (isPve(m)) m.vms = Math.max(m.vms || 0, PVE.vmStart);
   sfx('evolve'); vib(FX.vibCrit);
-  if (!G.silent) { toast(t('m_evolved', { host: m.host, t: tierName(m.tier) })); particles(innerWidth / 2, innerHeight / 2, FX.critParticles, ['#ffd447', '#22e6ff', '#39ff88']); }
+  if (!G.silent && !G.bulkEvo) { toast(t('m_evolved', { host: m.host, t: tierName(m.tier) })); particles(innerWidth / 2, innerHeight / 2, FX.critParticles, ['#ffd447', '#22e6ff', '#39ff88']); }
   machinesChanged();
   return true;
+}
+// Tout faire évoluer : les évolutions possibles du lieu, les moins chères d'abord, tant que l'argent et la place suffisent
+function evoPlan(pid) {
+  const p = placeById(pid); if (!p) return { n: 0, cost: 0, ready: 0, next: 0 };
+  const cand = machinesIn(pid).map(m => ({ m, ch: evolveCheckRoom(m, Infinity) })).filter(x => x.ch.ok).sort((a, b) => a.ch.cost - b.ch.cost);
+  let free = placeFree(p), money = S.money, n = 0, cost = 0;
+  const list = [];
+  for (const { m, ch } of cand) {
+    const extra = TIERS[ch.next].size - TIERS[m.tier].size;
+    if (extra > free || ch.cost > money) continue;
+    free -= extra; money -= ch.cost; cost += ch.cost; n++; list.push(m);
+  }
+  return { n, cost, ready: cand.length, next: cand.length ? cand[0].ch.cost : 0, list };
+}
+function evolveAll(pid) {
+  const plan = evoPlan(pid); if (!plan.n) { sfx('error'); return null; }
+  let n = 0, cost = 0;
+  G.bulkEvo = true;
+  try { for (const m of plan.list) { const ch = evolveCheck(m); if (ch.ok && S.money >= ch.cost && evolveMachine(m)) { n++; cost += ch.cost; } } }
+  finally { G.bulkEvo = false; }
+  if (!n) return null;
+  if (!G.silent) particles(innerWidth / 2, innerHeight / 2, FX.critParticles, ['#ffd447', '#22e6ff', '#39ff88']);
+  return { n, cost };
 }
 function sellMachine(m) {
   const v = sellValue(m);

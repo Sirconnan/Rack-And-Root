@@ -5,7 +5,7 @@
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 const SAVE_VERSION = 13;
 const GAME_ID = 'rack-and-root';
 
@@ -138,7 +138,7 @@ const PLACE_TYPES = {
   hyper:   { icon:'🌐', slots:5000, maxTier:6, kwh:8,  pue:1.2, net:1e7,  netPerFps:1,  rent:0,    cost:1.5e11,ins:1e8,   water:1,   zone:'world', rackSlots:40, racksIncl:25, rackCost:3e8, perRegion:1 }
 };
 // netMin (v1.2.0) : le forfait internet suit le remplissage du lieu (slots occupés / capacité), au moins netMin
-const PLACE = { netMin:0.1, costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:720, pueMin:1.05, detailedMax:30 };
+const PLACE = { nameMax:24, netMin:0.1, costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:720, pueMin:1.05, detailedMax:30 };
 // déménagement : coût = base du palier × costFactor + perSlot × taille ; arrêt = jours en jeu
 const MOVE = { costFactor:0.05, perSlot:100, downtimeDays:1 };
 /* === DATA: bills === */
@@ -653,5 +653,57 @@ const MORE_VIEWS = [
   {id:'energy', icon:'⚡', key:'view_energy'}, {id:'clients', icon:'🤝', key:'view_clients'},
   {id:'team', icon:'👥', key:'view_team'}, {id:'achievements', icon:'🏆', key:'view_ach'},
   {id:'stats', icon:'📊', key:'view_stats'}, {id:'endgame', icon:'🌐', key:'view_endgame'}, {id:'skills', icon:'🌳', key:'view_skills'},
-  {id:'help', icon:'❓', key:'view_help'}, {id:'settings', icon:'⚙️', key:'view_settings'}
+  {id:'help', icon:'❓', key:'view_help'}, {id:'releases', icon:'📰', key:'view_releases'}, {id:'settings', icon:'⚙️', key:'view_settings'}
+];
+
+/* === DATA: notes de version (Plus → Nouveautés, et fenêtre à la mise à jour) — la plus récente en premier === */
+const RELEASES = [
+  { v:'1.4.0', d:'2026-12-04', t:{ fr:'Lieux à ta main', en:'Sites your way' },
+    fr:['Ops et Lieu : la bande des lieux a des flèches ‹ › sur PC, la molette la fait défiler, et on peut la glisser à la souris.',
+        'Organiser les lieux (bouton ⇅) : change leur ordre et donne-leur un nom. Le crayon ✏️ à côté du nom d\'un lieu le renomme aussi.',
+        'Nouveautés : cette page (Plus → Nouveautés) et une fenêtre qui résume les changements à chaque nouvelle version.',
+        'Achat réorganisé : clic, serveurs, followers, énergie (déplacée depuis Consommations), Proxmox, lieux.',
+        'Lieux dans l\'ordre : il faut posséder un local pour acheter un micro-datacenter, un micro-datacenter pour un Tier III, un Tier III pour un hyperscale (n\'importe où sur la carte).',
+        'Nouveau bouton « Tout faire évoluer » : passe au modèle suivant toutes les machines prêtes du lieu, les moins chères d\'abord.',
+        'Les boutons « Tout améliorer », « Tout faire évoluer » et « Toutes les VM » sont réservés aux lieux achetés (local et plus).',
+        'Check-up : s\'il est grisé parce que le lieu n\'a aucune machine installée, le jeu le dit maintenant au lieu de rester muet.'],
+    en:['Ops and Site: the site strip has ‹ › arrows on PC, the mouse wheel scrolls it, and you can drag it with the mouse.',
+        'Organize sites (⇅ button): change their order and give them a name. The ✏️ pencil next to a site\'s name renames it too.',
+        'What\'s new: this page (More → What\'s new) and a window summing up the changes on each new version.',
+        'Shop reorganized: tapping, servers, followers, energy (moved from Utilities), Proxmox, sites.',
+        'Sites in order: you must own a building to buy a micro-datacenter, a micro-datacenter for a Tier III, a Tier III for a hyperscale (anywhere on the map).',
+        'New "Evolve all" button: moves every ready machine of the site to the next model, cheapest first.',
+        '"Upgrade all", "Evolve all" and "All VMs" buttons are for bought sites only (building and up).',
+        'Health check: when it is greyed out because the site has no machine installed, the game now says so.'] },
+  { v:'1.3.1', d:'2026-12-03', t:{ fr:'Grande phase de test', en:'Big test pass' },
+    fr:['Plus de plantage en temps accéléré : les sons et vibrations sont limités.', 'Les annonces plein écran passent une par une.',
+        'Après une Renaissance, un import ou une remise à zéro, l\'écran ne garde plus rien de l\'ancienne partie.', 'Aide : sections Café et Shell.'],
+    en:['No more crash at high speed: sounds and vibrations are throttled.', 'Full-screen announcements show one at a time.',
+        'After a Rebirth, an import or a reset, nothing from the old game stays on screen.', 'Help: Coffee and Shell sections.'] },
+  { v:'1.3.0', t:{ fr:'Tempête à risque, VM en lot', en:'Risky storm, bulk VMs' },
+    fr:['La Grande Tempête peut être perdue ; sécurité et certifications donnent un blindage.', 'Défaite : cinématique puis retour à l\'état d\'avant la tempête.',
+        'Victoire : les deux choix demandent une validation ; Renaissance possible en mode infini.', 'Bouton « Toutes les VM » dans les lieux Proxmox.',
+        'Sécurité de plus en plus chère (+15 % par achat).', 'Shell : help sur une commande par ligne.'],
+    en:['The Great Storm can be lost; security and certifications give armor.', 'Defeat: cinematic, then back to the state before the storm.',
+        'Victory: both choices ask for confirmation; Rebirth possible in endless mode.', '"All VMs" button in Proxmox sites.',
+        'Security gets pricier (+15% per purchase).', 'Shell: help shows one command per line.'] },
+  { v:'1.2.1', t:{ fr:'Shell sans triches', en:'Shell without cheats' },
+    fr:['Le shell n\'a plus de commandes de triche.'], en:['The shell has no cheat commands any more.'] },
+  { v:'1.2.0', t:{ fr:'Shell, café et nœud Proxmox', en:'Shell, coffee and Proxmox node' },
+    fr:['Shell (Plus → Shell) : ping, nslookup, neofetch…', 'Café : ta concentration et celle de l\'équipe ; sans café, grève.',
+        'Internet : le forfait suit le remplissage du lieu.', 'Un nœud Proxmox nommé « proxmox » a des bonus.'],
+    en:['Shell (More → Shell): ping, nslookup, neofetch…', 'Coffee: your focus and your team\'s; no coffee, strike.',
+        'Internet: the plan follows how full the site is.', 'A Proxmox node named "proxmox" gets bonuses.'] },
+  { v:'1.1.8', t:{ fr:'Tout améliorer, max par ville', en:'Upgrade all, max per city' },
+    fr:['Bouton « Tout améliorer » dans chaque lieu.', 'Maximum par ville : 2 locaux, 1 micro-datacenter, 1 Tier III, 1 hyperscale.'],
+    en:['"Upgrade all" button in each site.', 'Max per city: 2 buildings, 1 micro-datacenter, 1 Tier III, 1 hyperscale.'] },
+  { v:'1.1.4', t:{ fr:'Application web', en:'Web app' },
+    fr:['La version web s\'installe comme une application (PWA) et marche hors ligne.', 'Facture internet plus douce, iPhone sans bandes noires (1.1.5 à 1.1.7).'],
+    en:['The web version installs as an app (PWA) and works offline.', 'Gentler internet bill, no black bands on iPhone (1.1.5 to 1.1.7).'] },
+  { v:'1.1.0', t:{ fr:'Arbre de compétences', en:'Skill tree' },
+    fr:['Plus → Compétences : 5 points par victoire contre La Grande Tempête.', '1.1.3 : format PC (carte et tutoriel).'],
+    en:['More → Skills: 5 points per victory over the Great Storm.', '1.1.3: PC layout (map and tutorial).'] },
+  { v:'1.0.0', t:{ fr:'Version finale', en:'Final version' },
+    fr:['Fin du jeu, Grande Tempête, Renaissance, succès, easter eggs, entreprise, clients, certifications, ops, équipe…'],
+    en:['Endgame, Great Storm, Rebirth, achievements, easter eggs, company, clients, certifications, ops, team…'] }
 ];

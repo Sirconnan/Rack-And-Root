@@ -1,5 +1,16 @@
 # Historique des versions
 
+## 1.4.0 — Lieux à ta main
+- **Bande des lieux** (Ops et Lieu) : flèches ‹ › de chaque côté sur PC, la molette fait défiler la bande, et on peut la glisser à la souris. Au doigt, rien ne change (on fait glisser).
+- **Organiser les lieux** (bouton ⇅ au bout de la bande) : ▲ ▼ pour l'ordre, ✏️ pour donner un nom (24 caractères). L'ordre et les noms servent partout : Ops, Lieu, Consommations, déménagements. Crayon ✏️ aussi à côté du nom dans la fiche du lieu.
+- **Nouveautés** : nouvelle page Plus → Nouveautés (à côté de Paramètres) avec les notes de chaque version, et une fenêtre qui résume les changements la première fois qu'on lance une nouvelle version.
+- **Achat réorganisé** : clic → serveurs → followers → énergie → Proxmox → lieux. Les améliorations énergie (panneaux solaires, énergie verte, free cooling) quittent Consommations pour Achat → Énergie ; Consommations garde un raccourci.
+- **Lieux dans l'ordre** : pour acheter un micro-datacenter il faut posséder un local, pour un Tier III un micro-datacenter, pour un hyperscale un Tier III, peu importe la ville.
+- **Tout faire évoluer** : nouveau bouton dans chaque lieu acheté, qui fait passer au modèle suivant toutes les machines prêtes (4 améliorations au max), les moins chères d'abord, tant que l'argent et la place suffisent.
+- « Tout améliorer », « Tout faire évoluer » et « Toutes les VM » n'apparaissent que dans les lieux achetés (local et plus), plus à la maison ni dans la salle louée.
+- **Check-up grisé** : le bouton n'est grisé que pendant une analyse en cours ou dans un lieu sans aucune machine installée (cause la plus probable après une Renaissance, quand les nouveaux lieux sont encore vides). Le jeu l'explique maintenant sous le bouton. Rejoué : Renaissance pendant des analyses en cours, puis salle et local avec une machine → l'analyse se lance bien.
+- Nouvel auto-test « Lieux : ordre, nom, prérequis, tout faire évoluer, nouveautés » (27 tests).
+
 ## 1.3.1 — Grande phase de test
 - **Plantage corrigé** : en temps accéléré (vitesse ×100) ou lors de rafales d'événements, des centaines de sons joués dans la même fraction de seconde saturaient le moteur audio et le navigateur fermait l'onglet. Les sons (et vibrations) sont maintenant limités : un même son au plus toutes les 40 ms, 10 sons par quart de seconde au maximum, rien en arrière-plan.
 - Les annonces plein écran (« Jalon atteint ! ») et les animations des noms spéciaux ne s'empilent plus quand plusieurs arrivent en même temps : elles passent une par une.

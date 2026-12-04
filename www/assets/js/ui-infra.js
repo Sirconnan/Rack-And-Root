@@ -73,7 +73,7 @@ function placeCards(rows) {
       const lock = !placeUnlocked(k);
       setText(btn, money(c)); btn.disabled = S.money < c || !regs || lock;
       setBar(bar, regs && !lock ? S.money / c : -1, btn);
-      setText(miss, lock ? '🔒 ' + t('locked_place', { p: t('place_' + placePrev(k)) }) : !regs ? t('pl_regions_full') : missTxt(c));
+      setText(miss, lock ? '🔒 ' + t('locked_place', { p: PLACE_TYPES[placePrev(k)].icon + ' ' + t('place_' + placePrev(k)) }) : !regs ? t('pl_regions_full') : missTxt(c));
     });
     return h('div', { class: 'card' }, upRow(pt.icon, [t('place_' + k), own], [lines.map(l => h('div', { class: 'up-desc' }, l)), miss], btn),
       h('div', { class: 'bar' }, bar));
@@ -91,13 +91,16 @@ function openBuyPlace(type) {
 VIEWS.shop = () => {
   const rows = [];
   const info = h('div', { class: 'up-desc', style: 'margin:0 2px 8px' });
+  // Ordre : clic → serveurs → followers → énergie → Proxmox → lieux
   const el = h('div', null,
+    h('div', { class: 'h2' }, '⌨️ ' + t('shop_click')), upgradeCards('click', rows),
     h('div', { class: 'h2' }, '🖥️ ' + t('shop_machines')), machineCards(rows),
     h('div', { class: 'h2' }, '📈 ' + t('shop_monet')), info, upgradeCards('monet', rows),
-    h('div', { class: 'h2' }, '⌨️ ' + t('shop_click')), upgradeCards('click', rows),
+    h('div', { class: 'h2', 'data-sec': 'energy' }, '⚡ ' + t('shop_energy')), h('div', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('shop_energy_info')), upgradeCards('energy', rows),
     maxTierAvailable() >= 6 ? [h('div', { class: 'h2' }, '🧊 ' + t('shop_pve')), h('div', { class: 'up-desc', style: 'margin:0 2px 8px' }, t('pve_info')), upgradeCards('pve', rows)] : null,
     h('div', { class: 'h2' }, '🏢 ' + t('shop_places')), placeCards(rows));
   G.live = () => { rows.forEach(f => f()); setText(info, t('monet_info', { a: money(arpu()), f: fmt(audienceMax()) })); };
+  if (G.shopJump) { const k = G.shopJump; G.shopJump = null; requestAnimationFrame(() => { const x = el.querySelector('[data-sec="' + k + '"]'), v = $('#view'); if (x && v) v.scrollTop += x.getBoundingClientRect().top - v.getBoundingClientRect().top - 8; }); }
   return el;
 };
 
@@ -158,11 +161,14 @@ VIEWS.place = () => {
   } else rack = compactRacks(p);
   const stock = S.machines.filter(m => !m.place);
   const back = G.placeBack || 'more';
-  const upAllBtn = machinesIn(p.id).length ? h('button', { class: 'btn sm', style: 'width:100%; margin-top:8px', onclick: () => {
+  const bought = boughtPlace(p), hasM = machinesIn(p.id).length > 0;
+  const upAllBtn = bought && hasM ? h('button', { class: 'btn sm', style: 'width:100%; margin-top:8px', onclick: () => {
     const r = bulkUpgrade(p.id); if (r) { toast(t('pl_up_all_done', { n: r.n, v: money(r.cost) })); refreshPlace(); } } }) : null;
-  const vmAllBtn = canHostPve(p) && machinesIn(p.id).some(isPve) ? h('button', { class: 'btn sm cy', style: 'width:100%; margin-top:8px', onclick: () => {
+  const evoAllBtn = bought && hasM && TIERS.length > 1 ? h('button', { class: 'btn sm gold', style: 'width:100%; margin-top:8px', onclick: () => {
+    const r = evolveAll(p.id); if (r) { toast(t('pl_evo_all_done', { n: r.n, v: money(r.cost) })); refreshPlace(); } } }) : null;
+  const vmAllBtn = bought && canHostPve(p) && machinesIn(p.id).some(isPve) ? h('button', { class: 'btn sm cy', style: 'width:100%; margin-top:8px', onclick: () => {
     const r = vmBulkBuy(p.id); if (r) { toast(t('pl_vm_all_done', { n: r.n, v: money(r.cost) })); refreshPlace(); } } }) : null;
-  const rackBtn = racksLeft(p) > 0 ? h('button', { class: 'btn sm gold', style: 'width:100%; margin-top:8px', onclick: () => { if (buyRack(p)) refreshPlace(); } }) : null;
+  const rackBtn = racksLeft(p) > 0 ? h('button', { class: 'btn sm cy', style: 'width:100%; margin-top:8px', onclick: () => { if (buyRack(p)) refreshPlace(); } }) : null;
   G.live = () => {
     refs.forEach(f => f());
     setText(sub, t('place_maxtier', { t: tierName(pt.maxTier) }) + ' · ' + t('pl_pue', { v: placePue(p).toFixed(2) }) + ' · ' + t('pl_kwh', { v: money(kwhPrice(p)) }));
@@ -180,14 +186,19 @@ VIEWS.place = () => {
       setText(upAllBtn, !b.left ? t('pl_up_all_max') : b.n ? t('pl_up_all', { n: b.n, v: money(b.cost) }) : t('pl_up_all_next', { v: money(b.next) }));
       upAllBtn.disabled = !b.n;
     }
+    if (evoAllBtn) {
+      const b = evoPlan(p.id);
+      setText(evoAllBtn, b.n ? t('pl_evo_all', { n: b.n, v: money(b.cost) }) : b.ready ? t('pl_evo_all_next', { v: money(b.next) }) : t('pl_evo_all_none'));
+      evoAllBtn.disabled = !b.n;
+    }
     if (rackBtn) { const rc = rackCost(p); setText(rackBtn, t('pl_buy_rack', { n: pt.rackSlots, v: money(rc) })); rackBtn.disabled = S.money < rc; }
   };
   return h('div', null,
     h('button', { class: 'back', onclick: () => showView(back) }, '← ' + t({ map: 'tab_map', shop: 'tab_shop', energy: 'view_energy' }[back] || 'tab_more')),
-    S.places.length > 1 ? h('div', { class: 'chips' }, S.places.map(pl => h('button', { class: (pl.id === p.id ? 'on' : '') + (pl.off ? ' off' : ''),
-      onclick: () => { G.placeId = pl.id; refreshPlace(); } }, placeType(pl).icon + ' ' + (pl.type === 'home' ? t('place_home') : regionName(pl.region))))) : null,
-    h('div', { class: 'card' }, upRow(pt.icon, placeName(p), sub),
-      h('div', { class: 'bar' }, slotBar), stats, upAllBtn, vmAllBtn, rackBtn),
+    placeStrip(p, pl => { G.placeId = pl.id; refreshPlace(); }),
+    h('div', { class: 'card' }, upRow(pt.icon, [placeName(p), h('button', { class: 'pl-ren', 'aria-label': t('pl_rename'), onclick: () => openRenamePlace(p) }, '✏️')], sub),
+      h('div', { class: 'bar' }, slotBar), stats, upAllBtn, evoAllBtn, vmAllBtn, rackBtn,
+      !bought && hasM ? h('div', { class: 'up-desc dim', style: 'margin-top:8px' }, 'ℹ️ ' + t('pl_bulk_bought_only')) : null),
     p.off ? h('div', { class: 'card warn' }, h('div', null, '🔌 ' + t('pl_off')), h('button', { class: 'btn sm', style: 'margin-top:8px', onclick: () => { if (restorePlace(p)) { toast(t('pl_restored', { p: placeName(p) })); refreshPlace(); } } }, t('pl_restore'))) : null,
     cap === 0 ? h('div', { class: 'card warn' }, t('pl_need_rack')) : null,
     rack,
@@ -265,7 +276,7 @@ function openMachine(id) {
       h('div', { class: 'btns', style: 'margin-top:12px' },
         p && S.places.length > 1 ? h('button', { class: 'btn sm', onclick: () => openMove(m, () => { Modal.close(rec); refreshPlace(); }) }, '🚚 ' + t('m_move')) : null,
         p ? h('button', { class: 'btn sm cy', onclick: () => { stockMachine(m); toast(t('m_stocked', { host: m.host })); Modal.close(rec); refreshPlace(); } }, '📦 ' + t('m_stock'))
-          : S.places.filter(pl => fitsIn(pl, m.tier)).map(pl => h('button', { class: 'btn sm', onclick: () => { installMachine(m, pl.id); sfx('install'); machinesChanged(); Modal.close(rec); refreshPlace(); } }, '🔌 ' + t('install') + ' · ' + placeName(pl))),
+          : placesOrdered().filter(pl => fitsIn(pl, m.tier)).map(pl => h('button', { class: 'btn sm', onclick: () => { installMachine(m, pl.id); sfx('install'); machinesChanged(); Modal.close(rec); refreshPlace(); } }, '🔌 ' + t('install') + ' · ' + placeName(pl))),
         h('button', { class: 'btn sm red', onclick: () => confirmBox(t('m_sell_q', { host: m.host, v: money(sellValue(m)) }), () => {
           const host = m.host; sellMachine(m); toast(t('m_sold', { host })); Modal.close(rec); refreshPlace(); }, true) }, '💸 ' + t('m_sell', { v: money(sellValue(m)) }))));
     rec.live = () => live.forEach(f => f());
@@ -274,7 +285,7 @@ function openMachine(id) {
   build();
 }
 function openMove(m, after) {
-  const c = moveCost(m), dest = S.places.filter(pl => pl.id !== m.place && fitsIn(pl, m.tier));
+  const c = moveCost(m), dest = placesOrdered().filter(pl => pl.id !== m.place && fitsIn(pl, m.tier));
   const rec = Modal.open({ title: '🚚 ' + t('m_move_title', { host: m.host }), body: [
     h('p', { class: 'dim' }, t('m_move_info', { v: money(c), d: t('days_n', { n: MOVE.downtimeDays }) })),
     dest.length ? dest.map(pl => h('button', { class: 'pick', disabled: S.money < c, onclick: () => {
@@ -324,7 +335,7 @@ VIEWS.energy = () => {
     };
     fill(); return { box, fill };
   };
-  const pcs = S.places.map(placeCard);
+  const pcs = placesOrdered().map(placeCard);
   places.append(...pcs.map(x => x.box));
   G.live = () => {
     const b = G.bill; setText(est, money(b.total));
@@ -342,8 +353,9 @@ VIEWS.energy = () => {
       h('div', { class: 'legend' }, BILLS.cats.map(k => h('span', null, h('i', { style: 'background:' + BILLS.colors[k] }), t('cat_' + k))), h('span', { class: 'cyan' }, '? = ' + t('en_forecast')))),
     h('div', { class: 'h2' }, t('en_by_cat')), h('div', { class: 'card' }, cats),
     h('div', { class: 'h2' }, t('en_by_place')), places,
-    h('div', { class: 'h2' }, '⚡ ' + t('en_upgrades')), upgradeCards('energy', rows),
-    h('div', { class: 'card dim', style: 'font-size:12px' }, h('div', null, '🔋 ' + t('en_ups_info'))));
+    h('div', { class: 'h2' }, '⚡ ' + t('en_upgrades')),
+    h('button', { class: 'pick', onclick: () => { sfx('blip'); G.shopJump = 'energy'; showView('shop'); } }, h('span', { class: 'up-ico' }, '🛒'),
+      h('div', { class: 'grow' }, h('b', null, t('en_ups_moved')), h('small', null, t('en_ups_info')))));
   const base = G.live; G.live = () => { base(); liveBase(); };
   requestAnimationFrame(() => drawBillChart(cv));
   return el;
@@ -571,9 +583,64 @@ function mapAttackFx(pid, out) {
 /* =====================================================================
    === UI: ops ===
    ===================================================================== */
-function placeChips(cur, onPick) {
-  return S.places.length > 1 ? h('div', { class: 'chips' }, S.places.map(pl => h('button', { class: (pl.id === cur.id ? 'on' : '') + (pl.off ? ' off' : ''),
-    onclick: () => onPick(pl) }, placeType(pl).icon + ' ' + (pl.type === 'home' ? t('place_home') : regionName(pl.region))))) : null;
+// Bande des lieux : puces dans l'ordre du joueur, flèches ‹ › (PC), molette verticale → horizontale, glisser à la souris, bouton ⇅ (organiser)
+function placeStrip(cur, onPick) {
+  const sc = h('div', { class: 'chips strip-sc' }, placesOrdered().map(pl => h('button', { class: (pl.id === cur.id ? 'on' : '') + (pl.off ? ' off' : ''),
+    onclick: () => onPick(pl) }, placeType(pl).icon + ' ' + placeShort(pl))));
+  const go = dir => { sfx('blip'); sc.scrollBy({ left: dir * Math.max(120, sc.clientWidth * 0.8), behavior: 'smooth' }); };
+  const L = h('button', { class: 'strip-arr', 'aria-label': t('strip_prev'), onclick: () => go(-1) }, '‹');
+  const R = h('button', { class: 'strip-arr', 'aria-label': t('strip_next'), onclick: () => go(1) }, '›');
+  const org = h('button', { class: 'strip-org', 'aria-label': t('pl_org_title'), title: t('pl_org_title'), onclick: () => openPlaceOrganizer() }, '⇅');
+  const wrap = h('div', { class: 'strip' }, L, sc, R, org);
+  const upd = () => { const max = sc.scrollWidth - sc.clientWidth; L.disabled = sc.scrollLeft <= 2; R.disabled = sc.scrollLeft >= max - 2; wrap.classList.toggle('noov', max <= 2); };
+  sc.addEventListener('scroll', upd, { passive: true });
+  sc.addEventListener('wheel', e => {
+    if (sc.scrollWidth <= sc.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const max = sc.scrollWidth - sc.clientWidth;
+    if ((e.deltaY < 0 && sc.scrollLeft <= 0) || (e.deltaY > 0 && sc.scrollLeft >= max)) return;   // au bout : la page défile normalement
+    e.preventDefault(); sc.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : 1);
+  }, { passive: false });
+  // glisser à la souris (le doigt défile déjà tout seul) ; un vrai glisser n'ouvre pas le lieu sous la souris
+  let drag = null;
+  sc.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, l: sc.scrollLeft, moved: false, id: e.pointerId }; });
+  sc.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; try { sc.setPointerCapture(e.pointerId); } catch (_) {} sc.classList.add('dragging'); }
+    if (drag.moved) sc.scrollLeft = drag.l - dx;
+  });
+  const end = () => { if (drag && drag.moved) { sc.classList.remove('dragging'); G.stripDragAt = performance.now(); } drag = null; };
+  sc.addEventListener('pointerup', end); sc.addEventListener('pointercancel', end);
+  sc.addEventListener('click', e => { if (performance.now() - (G.stripDragAt || 0) < 250) { e.preventDefault(); e.stopPropagation(); } }, true);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(upd).observe(sc);
+  requestAnimationFrame(() => {   // le lieu affiché, centré dans la bande
+    const on = sc.querySelector('.on'); if (on) sc.scrollLeft = on.offsetLeft - sc.offsetLeft - (sc.clientWidth - on.offsetWidth) / 2;
+    upd();
+  });
+  return S.places.length > 1 ? wrap : null;
+}
+// Organiser les lieux : ordre (▲ ▼) et nom (✏️), pour Ops, Lieu, Consommations, carte…
+function openPlaceOrganizer() {
+  const list = h('div');
+  const after = () => { build(); refreshKeep(G.view); };
+  const build = () => {
+    const L = placesOrdered();
+    list.replaceChildren(...L.map((p, i) => h('div', { class: 'org-row' }, h('span', { class: 'up-ico' }, placeType(p).icon),
+      h('div', { class: 'grow' }, h('b', null, placeName(p)), p.name ? h('small', { class: 'dim' }, placeDefName(p)) : null),
+      h('button', { class: 'btn sm cy', 'aria-label': t('pl_org_up'), disabled: i === 0, onclick: () => { if (movePlace(p, -1)) after(); } }, '▲'),
+      h('button', { class: 'btn sm cy', 'aria-label': t('pl_org_down'), disabled: i === L.length - 1, onclick: () => { if (movePlace(p, 1)) after(); } }, '▼'),
+      h('button', { class: 'btn sm', 'aria-label': t('pl_rename'), onclick: () => openRenamePlace(p, after) }, '✏️'))));
+  };
+  build();
+  Modal.open({ title: '⇅ ' + t('pl_org_title'), body: [h('p', { class: 'up-desc' }, t('pl_org_help')), list], buttons: closeBtns() });
+}
+function openRenamePlace(p, after) {
+  const inp = h('input', { class: 'txt', value: placeName(p), maxlength: PLACE.nameMax, autocomplete: 'off', placeholder: placeDefName(p) });
+  const go = () => { renamePlace(p, inp.value); sfx('install'); Modal.close(rec); toast(t('pl_renamed', { p: placeName(p) })); after ? after() : refreshKeep(G.view); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  const rec = Modal.open({ title: '✏️ ' + t('pl_rename_title'), body: [h('p', { class: 'up-desc' }, t('pl_rename_help', { d: placeDefName(p) })), inp],
+    buttons: [{ label: t('ok'), keep: true, onClick: go }, { label: t('pl_rename_reset'), cls: 'cy', keep: true, onClick: () => { inp.value = ''; go(); } }, { label: t('cancel'), cls: 'cy' }] });
+  setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 50);
 }
 function refreshKeep(id) { if (G.view === id) { const y = $('#view').scrollTop; showView(id); $('#view').scrollTop = y; } }
 function refreshOps() { if (G.view === 'ops') { const y = $('#view').scrollTop; showView('ops'); $('#view').scrollTop = y; } }
@@ -585,9 +652,11 @@ VIEWS.ops = () => {
   // --- check-up et dette technique ---
   const term = h('pre', { class: 'term' }), chkBtn = h('button', { class: 'btn', 'data-tut': 'checkup', onclick: () => { if (runCheckup(p)) refreshOps(); } }, '🩺 ' + t('ops_check'));
   const debtInfo = h('div', { class: 'up-desc' });
+  const chkWhy = h('div', { class: 'up-desc gold' });
   rows.push(() => {
     const run = G.checkups[p.id];
     chkBtn.disabled = !!run || !n;
+    setText(chkWhy, n ? '' : '🔒 ' + t('ops_check_empty'));
     if (run) {
       const k = Math.min(CHECK_LINES.length, Math.floor((performance.now() - run.start) / (OPS.checkSec * 1000) * CHECK_LINES.length));
       const ms = machinesIn(p.id);
@@ -604,7 +673,7 @@ VIEWS.ops = () => {
         workers('sysadmin').length ? h('button', { class: 'btn sm cy', onclick: () => { if (fixIssue(p, is, true)) refreshOps(); } }, '🧑‍💻 ' + t('ops_give_sys')) : null));
   });
   add.push(h('div', { class: 'h2' }, '🩺 ' + t('ops_check_title')),
-    h('div', { class: 'card', 'data-tut': 'issues' }, h('p', { class: 'up-desc' }, t('ops_debt_help')), debtInfo, h('div', { style: 'margin-top:8px' }, chkBtn), G.checkups[p.id] ? term : null,
+    h('div', { class: 'card', 'data-tut': 'issues' }, h('p', { class: 'up-desc' }, t('ops_debt_help')), debtInfo, h('div', { style: 'margin-top:8px' }, chkBtn), chkWhy, G.checkups[p.id] ? term : null,
       issues.length ? issues : p.lastCheck ? h('div', { class: 'up-desc green', style: 'margin-top:8px' }, '✓ ' + t('ops_no_issue')) : null));
   // --- sauvegardes ---
   const bl = backupLvl(p), nb = BACKUPS[bl + 1];
@@ -650,7 +719,7 @@ VIEWS.ops = () => {
     upgradeCards('redund', rows)].flat();
   G.live = () => rows.forEach(f => f());
   G.live();
-  return h('div', null, availCard, placeChips(p, pl2 => { G.opsPlace = pl2.id; refreshOps(); }),
+  return h('div', null, availCard, placeStrip(p, pl2 => { G.opsPlace = pl2.id; refreshOps(); }),
     h('div', { class: 'card' }, upRow(placeType(p).icon, placeName(p), h('div', { class: 'up-desc' }, t('machines_n', { n })))), add.flat().filter(Boolean));
 };
 

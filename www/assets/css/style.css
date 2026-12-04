@@ -441,3 +441,28 @@ details.help p{margin:8px 0 0}
 @keyframes glitch{0%,100%{transform:none; clip-path:none}7%{transform:translate(-3px,1px) skewX(8deg)}9%{transform:translate(3px,-1px); clip-path:inset(30% 0 40% 0)}11%{transform:none; clip-path:none}52%{transform:translate(2px,0) skewX(-6deg)}54%{transform:none}}
 .lose-term{text-align:left; color:#ff8a94; min-height:120px; margin:12px auto; max-width:520px; white-space:pre-wrap}
 #defeat .win-box{animation:winin 1s .6s both}
+/* === v1.4.0 : bande des lieux, organiser, nouveautés === */
+.strip{display:flex; align-items:center; gap:6px; margin-bottom:6px}
+.strip .chips{flex:1; min-width:0; margin:0; padding-bottom:0; position:relative}
+.strip .chips.dragging{cursor:grabbing; user-select:none}
+.strip .chips.dragging button{pointer-events:none}
+.strip-arr,.strip-org{flex:none; width:38px; min-height:44px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--green); font-size:22px; line-height:1}
+.strip-org{font-size:17px; color:var(--cyan)}
+.strip-arr:disabled{opacity:.25; cursor:default}
+.strip.noov .strip-arr{display:none}
+@media (hover:none) and (pointer:coarse){ .strip-arr{display:none} }
+.org-row{display:flex; align-items:center; gap:6px; padding:8px 0; border-bottom:1px solid var(--line)}
+.org-row:last-child{border-bottom:0}
+.org-row .grow{min-width:0}
+.org-row b,.org-row small{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.org-row .btn.sm{min-width:38px; padding:0 8px}
+.pl-ren{margin-left:6px; border:0; background:none; font-size:14px; padding:2px 4px; cursor:pointer; opacity:.8}
+.rel{margin-bottom:10px}
+.rel h4{margin:0 0 4px; color:var(--green); font-size:14px}
+.rel h4 small{color:var(--dim); font-weight:400; margin-left:6px}
+.rel ul{margin:4px 0 0; padding-left:18px}
+.rel li{margin:3px 0; font-size:13px; line-height:1.4}
+.rel details summary{cursor:pointer; color:var(--green); font-weight:700; font-size:14px; padding:4px 0; list-style-position:outside}
+.rel details summary small{color:var(--dim); font-weight:400; margin-left:6px}
+.rel-cur{display:inline-block; font-size:11px; border:1px solid var(--green); color:var(--green); border-radius:10px; padding:1px 7px; margin-left:6px}
+.modal.rel-modal{max-height:85vh; overflow:auto}

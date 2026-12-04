@@ -343,6 +343,39 @@ async function runSelfTest() {
       return { ok: true, info: '×' + SEC_COST.growth + ' par achat · ' + r.n + ' VM' };
     });
   });
+  await test('test_v140', () => {
+    return sandbox(1e15, () => {
+      G.noLocks = false;
+      // prérequis : posséder le type précédent (n'importe où)
+      if (buyPlace('microdc', 'lyon') || buyPlace('local', 'lyon')) return { ok: false, info: 'prérequis ignorés' };
+      const room = buyPlace('room', 'lyon'), loc = buyPlace('local', 'lille');
+      if (!room || !loc) return { ok: false, info: 'salle → local' };
+      if (!placeUnlocked('microdc') || placeUnlocked('tier3') || placeUnlocked('hyper')) return { ok: false, info: 'chaîne' };
+      const dc = buyPlace('microdc', regionsFor('microdc')[0].id); if (!dc) return { ok: false, info: 'micro-DC' };
+      closePlace(loc); if (placeUnlocked('microdc') || !placeUnlocked('tier3')) return { ok: false, info: 'posséder, pas avoir possédé' };
+      // bâtiments achetés seulement
+      if (boughtPlace(S.places[0]) || boughtPlace(room) || !boughtPlace(dc)) return { ok: false, info: 'lieux achetés' };
+      // ordre et noms, sans bouger la maison dans S.places
+      const L0 = placesOrdered().map(p => p.id), last = placesOrdered().slice(-1)[0];
+      if (!movePlace(last, -1) || placesOrdered().slice(-1)[0] === last || S.places[0].type !== 'home' || movePlace(placesOrdered()[0], -1)) return { ok: false, info: 'ordre' };
+      const nb = buyPlace('room', 'nantes'); if (placesOrdered().slice(-1)[0] !== nb) return { ok: false, info: 'nouveau lieu à la fin' };
+      renamePlace(dc, '  Mon ​  DC  '); if (placeName(dc) !== 'Mon DC' || placeShort(dc) !== 'Mon DC') return { ok: false, info: 'nom : ' + placeName(dc) };
+      renamePlace(dc, 'x'.repeat(60)); if (placeName(dc).length !== PLACE.nameMax) return { ok: false, info: 'longueur' };
+      renamePlace(dc, ''); if (dc.name || placeName(dc) !== placeDefName(dc)) return { ok: false, info: 'nom d\'origine' };
+      // tout faire évoluer : les machines prêtes du lieu, les moins chères d'abord
+      G.noLocks = true;
+      const ms = [buyMachine(1, dc.id), buyMachine(2, dc.id), buyMachine(3, dc.id)];
+      for (const m of ms.slice(0, 2)) for (const u of MACHINE_UPS) while (mupLvl(m, u.id) < u.max) buyMachineUp(m, u.id);
+      const plan = evoPlan(dc.id); if (plan.n !== 2 || plan.ready !== 2) return { ok: false, info: 'plan ' + plan.n + '/' + plan.ready };
+      const m0 = S.money, r = evolveAll(dc.id);
+      if (!r || r.n !== 2 || ms[0].tier !== 2 || ms[1].tier !== 3 || ms[2].tier !== 3 || Math.abs(m0 - S.money - r.cost) > 1e-6 || r.cost !== plan.cost) return { ok: false, info: 'évolution en lot' };
+      if (evoPlan(dc.id).ready) return { ok: false, info: 'reste prêt' };
+      // nouveautés
+      if (RELEASES[0].v !== APP_VERSION || verCmp('1.10.0', '1.9.3') <= 0 || verCmp('1.4.0', '1.4.0') !== 0) return { ok: false, info: 'versions' };
+      if (RELEASES.some(x => !x.fr.length || x.fr.length !== x.en.length || !x.t.fr || !x.t.en)) return { ok: false, info: 'notes FR/EN' };
+      return { ok: true, info: placesOrdered().length + ' lieux · ' + r.n + ' évolutions' };
+    });
+  });
   await test('test_skills', () => {
     return sandbox(1e6, () => {
       if (learnSkill('angel')) return { ok: false, info: 'sans points' };
