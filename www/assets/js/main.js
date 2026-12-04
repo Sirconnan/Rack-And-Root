@@ -35,5 +35,6 @@ function boot() {
   if (S.tut && S.tut.active) startTutorialResume();
   if (!Save.ok) setTimeout(() => toast(t('storage_ko')), 800);
   setTimeout(() => releaseCheck(0), 1500);
+  setTimeout(() => companyEggCheck(0), 2500);
 }
 boot();

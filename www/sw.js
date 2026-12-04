@@ -4,7 +4,7 @@
 // Le navigateur voit que ce fichier a changé, télécharge tous les fichiers dans un nouveau cache,
 // puis la page se recharge une fois (la partie est sauvegardée avant).
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const CACHE = 'rack-and-root-' + VERSION;
 const FILES = [
   './',

@@ -325,6 +325,14 @@ Historique des choix de conception, phase par phase. Il était en commentaire en
        seenVer = notes de la dernière version). Pas pendant le tutoriel, une tempête ou une autre fenêtre.
  - D117 Check-up grisé : un lieu sans machine installée ne peut pas être analysé (inchangé), mais le
        jeu le dit maintenant. Non reproduit autrement après Renaissance (analyse OK en salle et local).
+ - D118 v1.4.1 : Tier III 350 / hyperscale 500 slots, baies de 50 U (4 et 6 incluses). Migration 13 → 14 :
+       baies au-delà du nouveau maximum remboursées (prix rackCost × 1,08^k), lieux trop pleins gardés
+       (placeOver ; plus d'installation ni d'évolution), doublons de noms renommés -2, -3 (S.flags.v141 → fenêtre).
+ - D119 Prérequis d'un lieu : posséder le type précédent OU un type plus grand.
+ - D120 Noms de machines uniques (insensible à la casse) ; uniqueHost() pour les noms par défaut.
+ - D121 Café : la réserve sert d'abord, l'abonnement ne livre/facture que le manque.
+ - D122 totalIncomeSec() = followers + clients pour patchs, réparations, incidents, PRA, pertes d'attaque.
+       Le prix des VM louées (vmQuote) reste sur les followers seuls, sinon les clients s'auto-alimentent.
 
  PHASE 10 (v1.0.0)
  - D91 Version 1.0.0 : projet APK finalisé (Capacitor 8, versions épinglées, workflow GitHub

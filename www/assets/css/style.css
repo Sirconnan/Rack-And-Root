@@ -466,3 +466,14 @@ details.help p{margin:8px 0 0}
 .rel details summary small{color:var(--dim); font-weight:400; margin-left:6px}
 .rel-cur{display:inline-block; font-size:11px; border:1px solid var(--green); color:var(--green); border-radius:10px; padding:1px 7px; margin-left:6px}
 .modal.rel-modal{max-height:85vh; overflow:auto}
+/* === v1.4.1 === */
+.rk.over{border-color:var(--red); border-style:dashed}
+.bar i.over{background:var(--orange)}
+.julit-win{display:flex; align-items:center; gap:12px; margin:10px 0; padding:10px 12px; border:1px solid #ff4d6a; border-radius:12px; background:#ff4d6a14;
+  box-shadow:0 0 18px #ff4d6a44; animation:jwglow 2.4s ease-in-out infinite; text-align:left}
+.julit-win b{display:block; color:#ff4d6a; font-size:16px; letter-spacing:.5px}
+.julit-win small{display:block; color:var(--text); font-size:12px; line-height:1.35}
+.jw-sh{font-size:30px; display:inline-block; animation:jwshield 1.6s ease-in-out infinite}
+@keyframes jwglow{0%,100%{box-shadow:0 0 10px #ff4d6a33}50%{box-shadow:0 0 26px #ff4d6a88}}
+@keyframes jwshield{0%,100%{transform:scale(1) rotate(0)}25%{transform:scale(1.15) rotate(-8deg)}50%{transform:scale(1) rotate(0)}75%{transform:scale(1.15) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){ .julit-win,.jw-sh{animation:none} }

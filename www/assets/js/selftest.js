@@ -294,8 +294,11 @@ async function runSelfTest() {
       if (!S.coffee.strike || staffPower(role) !== 0 || !(p0 > 0)) return { ok: false, info: 'grève' };
       buyCoffeePack(); for (let d = 0; d < 3; d++) coffeeDay();
       if (S.coffee.strike || staffPower(role) !== p0) return { ok: false, info: 'reprise' };
-      setCoffeeSub(true); const st = S.coffee.stock; coffeeDay();
-      if (S.coffee.stock !== st || !(billEstimate().coffee > 0)) return { ok: false, info: 'abonnement' };
+      // abonnement : la réserve sert d'abord, l'abonnement ne livre (et ne facture) que ce qui manque
+      setCoffeeSub(true); S.coffee.stock = 0; coffeeDay();
+      if (S.coffee.stock !== 0 || !(billEstimate().coffee > 0) || S.coffee.strike) return { ok: false, info: 'abonnement' };
+      const need = teamCupsDay(); S.coffee.stock = need * TIME.monthDays * 2; const full = coffeeMonthly(); coffeeDay();
+      if (S.coffee.stock !== need * (TIME.monthDays * 2 - 1) || full !== 0) return { ok: false, info: 'réserve d\'abord' };
       return { ok: true, info: S.coffee.drunk + ' cafés' };
     });
   });
@@ -351,8 +354,9 @@ async function runSelfTest() {
       const room = buyPlace('room', 'lyon'), loc = buyPlace('local', 'lille');
       if (!room || !loc) return { ok: false, info: 'salle → local' };
       if (!placeUnlocked('microdc') || placeUnlocked('tier3') || placeUnlocked('hyper')) return { ok: false, info: 'chaîne' };
-      const dc = buyPlace('microdc', regionsFor('microdc')[0].id); if (!dc) return { ok: false, info: 'micro-DC' };
-      closePlace(loc); if (placeUnlocked('microdc') || !placeUnlocked('tier3')) return { ok: false, info: 'posséder, pas avoir possédé' };
+      closePlace(loc); if (placeUnlocked('microdc')) return { ok: false, info: 'posséder, pas avoir possédé' };
+      const loc2 = buyPlace('local', 'lille'), dc = buyPlace('microdc', regionsFor('microdc')[0].id); if (!loc2 || !dc) return { ok: false, info: 'micro-DC' };
+      closePlace(loc2); if (!placeUnlocked('microdc') || !placeUnlocked('tier3')) return { ok: false, info: 'un lieu plus grand suffit' };
       // bâtiments achetés seulement
       if (boughtPlace(S.places[0]) || boughtPlace(room) || !boughtPlace(dc)) return { ok: false, info: 'lieux achetés' };
       // ordre et noms, sans bouger la maison dans S.places
@@ -374,6 +378,40 @@ async function runSelfTest() {
       if (RELEASES[0].v !== APP_VERSION || verCmp('1.10.0', '1.9.3') <= 0 || verCmp('1.4.0', '1.4.0') !== 0) return { ok: false, info: 'versions' };
       if (RELEASES.some(x => !x.fr.length || x.fr.length !== x.en.length || !x.t.fr || !x.t.en)) return { ok: false, info: 'notes FR/EN' };
       return { ok: true, info: placesOrdered().length + ' lieux · ' + r.n + ' évolutions' };
+    });
+  });
+  await test('test_v141', () => {
+    return sandbox(1e15, () => {
+      // capacités : Tier III 350, hyperscale 500 (baies de 50)
+      const t3 = buyPlace('tier3', regionsFor('tier3')[0].id), hy = buyPlace('hyper', regionsFor('hyper')[0].id);
+      if (placeCap(t3) !== 200 || placeCap(hy) !== 300 || racksLeft(t3) !== 3 || racksLeft(hy) !== 4) return { ok: false, info: 'baies ' + placeCap(t3) + '/' + placeCap(hy) };
+      while (racksLeft(t3) > 0) buyRack(t3); while (racksLeft(hy) > 0) buyRack(hy);
+      if (placeCap(t3) !== 350 || placeCap(hy) !== 500) return { ok: false, info: 'capacité ' + placeCap(t3) + '/' + placeCap(hy) };
+      // migration 13 → 14 : baies en trop remboursées, machines gardées, doublons renommés
+      const pi = TIERS.findIndex(x => x.id === 'pve');
+      const old = { money: 0, places: [{ id: 'p1', type: 'tier3', racks: 20, paid: 5e9 }, { id: 'p2', type: 'microdc', racks: 4, paid: 1 }],
+        machines: [...Array(40)].map((_, i) => ({ id: i + 1, tier: pi, place: 'p1', host: i < 3 ? 'po-mmariet' : 'deb-pve-' + (i + 1) })), flags: {} };
+      const d = MIGRATIONS[13](JSON.parse(JSON.stringify(old)));
+      let exp = 0; for (let k = 3; k < 20; k++) exp += Math.ceil(PLACE_TYPES.tier3.rackCost * Math.pow(PLACE.rackGrowth, k));
+      if (d.places[0].racks !== 3 || d.places[1].racks !== 4 || d.money !== exp || d.machines.filter(m => m.place === 'p1').length !== 40) return { ok: false, info: 'migration baies' };
+      if (d.machines[0].host !== 'po-mmariet' || d.machines[1].host !== 'po-mmariet-2' || d.machines[2].host !== 'po-mmariet-3' || d.flags.v141.over[0] !== 'p1') return { ok: false, info: 'migration noms' };
+      // lieu trop plein : on garde, on n'ajoute plus
+      for (let i = 0; i < 35; i++) if (!buyMachine(pi, t3.id)) return { ok: false, info: 'remplir le Tier III' };
+      const x = buyMachine(pi); x.place = t3.id;   // comme une vieille partie déjà plus pleine
+      const y = buyMachine(0, t3.id); if (placeOver(t3) !== 10 || fitsIn(t3, 0) || y.place) return { ok: false, info: 'trop plein' };
+      // noms uniques
+      const a = buyMachine(0), b = buyMachine(0);
+      if (!renameMachine(a, 'web01') || renameMachine(b, 'WEB01') || b.host === 'web01') return { ok: false, info: 'nom en double accepté' };
+      renameMachine(a, hostDefault(0, S.nextId)); const c = buyMachine(0); if (c.host === a.host) return { ok: false, info: 'nom par défaut en double' };
+      // coûts sur le revenu total
+      S.followers = 1e6; computeProd(); const f0 = fixCost(ISSUES[0]);
+      S.clients.list.push({ id: 1, rev: 1e12, vms: 1 }); if (!(fixCost(ISSUES[0]) > f0) || totalIncomeSec() !== incomePerSec() + clientsIncomeSec()) return { ok: false, info: 'coûts / revenu total' };
+      // nom d'entreprise spécial
+      const g0 = globalFpsMul(); foundCompany('Jul-IT', COMPANY.colors[0]);
+      const kb = COMPANY_EGG.bill; COMPANY_EGG.bill = 1; const raw = billEstimate().total; COMPANY_EGG.bill = kb;
+      if (Math.abs(globalFpsMul() / g0 - 1.05) > 1e-9 || Math.abs(billEstimate().total / raw - 0.95) > 1e-9) return { ok: false, info: 'nom spécial' };
+      foundCompany('Autre', COMPANY.colors[0]); if (globalFpsMul() !== g0) return { ok: false, info: 'nom spécial retiré' };
+      return { ok: true, info: '350 / 500 slots' };
     });
   });
   await test('test_skills', () => {

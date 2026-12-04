@@ -5,8 +5,8 @@
 /* =====================================================================
    === DATA: meta ===
    ===================================================================== */
-const APP_VERSION = '1.4.0';
-const SAVE_VERSION = 13;
+const APP_VERSION = '1.4.1';
+const SAVE_VERSION = 14;
 const GAME_ID = 'rack-and-root';
 
 const START_MONEY = 42;   // la réponse à la grande question sur la vie, l'univers et le reste
@@ -134,8 +134,8 @@ const PLACE_TYPES = {
   room:    { icon:'🏢', slots:30,   maxTier:3, kwh:16, pue:1.3, net:800,  netPerFps:1,  rent:3000, cost:2e4,   ins:0,     water:0,   zone:'fr' },
   local:   { icon:'🏭', slots:80,   maxTier:4, kwh:14, pue:1.5, net:5000, netPerFps:4,  rent:0,    cost:8e5, ins:1e4,   water:0,   zone:'fr',    rackSlots:40, racksIncl:0,  rackCost:1e5, perRegion:2 },
   microdc: { icon:'🏬', slots:200,  maxTier:6, kwh:12, pue:1.6, net:5e4,  netPerFps:3,  rent:0,    cost:2.5e7,   ins:2e5,   water:2,   zone:'eu',    rackSlots:40, racksIncl:1,  rackCost:1e6, perRegion:1 },
-  tier3:   { icon:'🏛️', slots:1000, maxTier:6, kwh:10, pue:1.4, net:1e6,  netPerFps:2,  rent:0,    cost:3e9,   ins:5e6,   water:1.5, zone:'world', rackSlots:40, racksIncl:5,  rackCost:2e7, perRegion:1 },
-  hyper:   { icon:'🌐', slots:5000, maxTier:6, kwh:8,  pue:1.2, net:1e7,  netPerFps:1,  rent:0,    cost:1.5e11,ins:1e8,   water:1,   zone:'world', rackSlots:40, racksIncl:25, rackCost:3e8, perRegion:1 }
+  tier3:   { icon:'🏛️', slots:350,  maxTier:6, kwh:10, pue:1.4, net:1e6,  netPerFps:2,  rent:0,    cost:3e9,   ins:5e6,   water:1.5, zone:'world', rackSlots:50, racksIncl:4,  rackCost:2e7, perRegion:1 },
+  hyper:   { icon:'🌐', slots:500,  maxTier:6, kwh:8,  pue:1.2, net:1e7,  netPerFps:1,  rent:0,    cost:1.5e11,ins:1e8,   water:1,   zone:'world', rackSlots:50, racksIncl:6,  rackCost:3e8, perRegion:1 }
 };
 // netMin (v1.2.0) : le forfait internet suit le remplissage du lieu (slots occupés / capacité), au moins netMin
 const PLACE = { nameMax:24, netMin:0.1, costGrowth:1.6, rackGrowth:1.08, sellRatio:0.5, hoursPerMonth:720, pueMin:1.05, detailedMax:30 };
@@ -558,6 +558,8 @@ const ACHIEVEMENTS = [
 /* === DATA: easter eggs === */
 // host = nom de machine (casse et espaces ignorés) · tier = palier exigé · ddos = baisse globale de réussite DDoS · click = bonus de clic
 // pve (v1.2.0) : vm = places de VM en plus sur ce nœud · fps = bonus de production de ses VM
+// Entreprise nommée Jul-IT (le bêta-testeur) : +5 % de followers, −5 % sur les factures
+const COMPANY_EGG = { name:'jul-it', fps:0.05, bill:0.95, color:'#ff4d6a' };
 const EGGS = { proxy:{ host:'proxy-rasp', tier:'rpi', ddos:0.05 }, founder:{ host:'po-mmariet', tier:'pc', click:0.1 }, pve:{ host:'proxmox', tier:'pve', vm:2, fps:0.15 } };
 const EGG_ICON = { proxy:'🪄', founder:'👑', pve:'🧊' };
 const KONAMI = ['up','up','down','down','left','right','left','right','b','a'];
@@ -658,6 +660,19 @@ const MORE_VIEWS = [
 
 /* === DATA: notes de version (Plus → Nouveautés, et fenêtre à la mise à jour) — la plus récente en premier === */
 const RELEASES = [
+  { v:'1.4.1', d:'2026-12-04', t:{ fr:'Retours de bêta', en:'Beta feedback' },
+    fr:['Tier III : 350 slots (7 baies de 50 U, 4 incluses). Hyperscale : 500 slots (10 baies de 50 U, 6 incluses). Les baies en trop sont remboursées ; un lieu déjà plus rempli garde ses machines, mais on ne peut plus en ajouter tant qu\'il dépasse.',
+        'Lieux : posséder un lieu plus grand suffit aussi (un Tier III permet toujours d\'acheter un micro-datacenter, même sans local).',
+        'Noms de machines uniques, comme sur un vrai réseau : un nom déjà pris est refusé, les doublons existants deviennent -2, -3…',
+        'Café : avec l\'abonnement, la réserve sert d\'abord ; l\'abonnement ne livre et ne facture que ce qui manque.',
+        'Les patchs, réparations, incidents, exercices PRA et pertes d\'attaque suivent maintenant le revenu total (followers + clients), plus seulement celui des followers.',
+        'Panneau admin : la ligne « clics » ne compte plus l\'argent des clients.'],
+    en:['Tier III: 350 slots (7 racks of 50U, 4 included). Hyperscale: 500 slots (10 racks of 50U, 6 included). Extra racks are refunded; a site already fuller keeps its machines, but you cannot add any while it is over.',
+        'Sites: owning a bigger site also counts (a Tier III still lets you buy a micro-datacenter, even without a building).',
+        'Unique machine names, like on a real network: a name already taken is refused, existing duplicates become -2, -3…',
+        'Coffee: with the subscription, the stock is used first; the subscription only delivers and bills what is missing.',
+        'Patches, fixes, incidents, DRP drills and attack losses now follow total income (followers + clients), not just followers.',
+        'Admin panel: the "clicks" line no longer counts client money.'] },
   { v:'1.4.0', d:'2026-12-04', t:{ fr:'Lieux à ta main', en:'Sites your way' },
     fr:['Ops et Lieu : la bande des lieux a des flèches ‹ › sur PC, la molette la fait défiler, et on peut la glisser à la souris.',
         'Organiser les lieux (bouton ⇅) : change leur ordre et donne-leur un nom. Le crayon ✏️ à côté du nom d\'un lieu le renomme aussi.',

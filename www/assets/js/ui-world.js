@@ -479,6 +479,16 @@ function showDefeat(x) {
   let i = 0; const type = () => { if (!el.isConnected) return; if (i < lines.length) { term.textContent += (i ? '\n' : '') + lines[i++]; sfx(i === lines.length ? 'root' : 'click'); setTimeout(type, 650); } else back.style.opacity = 1; };
   setTimeout(type, 900);
 }
+// Entreprise Jul-IT : petite annonce quand le nom est donné (le bonus est dans globalFpsMul et billEstimate)
+function companyEggCheck(tries) {
+  if (!companyEgg() || S.flags.julit || G.silent) return;
+  if (tutOn() || Modal.count() || $('.announce') || G.storm || $('#victory') || verCmp(S.settings.seenVer || APP_VERSION, APP_VERSION) < 0) { if ((tries || 0) < 40) setTimeout(() => companyEggCheck((tries || 0) + 1), 3000); return; }
+  S.flags.julit = true; Save.soon(); companyEggShow();
+}
+function companyEggShow() {
+  announce('🛡️', t('julit_t'), t('julit_d'));
+  particles(innerWidth / 2, innerHeight / 3, FX.critParticles, [COMPANY_EGG.color, '#ffffff', '#ff8a9a']);
+}
 // cinématique de victoire, récapitulatif, crédits, puis : continuer ou Renaissance
 function showVictory() {
   const svg = geoSvgBare('world'); svg.classList.add('win-map');
@@ -489,8 +499,9 @@ function showVictory() {
   const skillLine = G.skillGain ? h('p', { class: 'gold', style: 'font-weight:800' }, '🌳 ' + t('sk_won', { n: G.skillGain })) : null; G.skillGain = 0;
   const credits = h('div', { class: 'credits' }, h('div', { class: 'cr-in' }, t('credits').split('\n').map(l => h('div', null, l))));
   const gain = legacyGain();
+  const julit = companyEgg() ? h('div', { class: 'julit-win' }, h('span', { class: 'jw-sh' }, '🛡️'), h('div', null, h('b', null, S.company.name), h('small', null, t('julit_win')))) : null;
   const el = h('div', { id: 'victory' }, svg,
-    h('div', { class: 'win-box' }, h('div', { class: 'win-t' }, '🏆 ' + t('win_title')), h('p', { class: 'win-msg' }, t('win_msg', { c: co })), skillLine,
+    h('div', { class: 'win-box' }, h('div', { class: 'win-t' }, '🏆 ' + t('win_title')), h('p', { class: 'win-msg' }, t('win_msg', { c: co })), julit, skillLine,
       h('div', { class: 'win-stats' }, stats.map(([k, v]) => kvRow(t(k), v))), credits,
       h('div', { class: 'btns', style: 'flex-direction:column; margin-top:14px' },
         h('button', { class: 'btn', onclick: () => confirmBox(t('win_continue_q'), () => { el.remove(); G.fireworks = false; showView('map'); }) }, '♾️ ' + t('win_continue')),
@@ -498,7 +509,7 @@ function showVictory() {
   document.body.append(el);
   sfx('root'); vib(FX.vibCrit);
   G.fireworks = true;
-  const boom = () => { if (!G.fireworks || !el.isConnected) return; particles(40 + Math.random() * (innerWidth - 80), 60 + Math.random() * innerHeight * 0.4, 26, ['#ffd447', '#ff3df0', '#22e6ff', '#39ff88', '#ffa53d']); sfx('crit'); setTimeout(boom, 450 + Math.random() * 500); };
+  const boom = () => { if (!G.fireworks || !el.isConnected) return; particles(40 + Math.random() * (innerWidth - 80), 60 + Math.random() * innerHeight * 0.4, 26, julit && Math.random() < 0.4 ? [COMPANY_EGG.color, '#ffffff', '#ff8a9a'] : ['#ffd447', '#ff3df0', '#22e6ff', '#39ff88', '#ffa53d']); sfx('crit'); setTimeout(boom, 450 + Math.random() * 500); };
   setTimeout(boom, 300);
 }
 

@@ -1,4 +1,4 @@
-# Rack & Root — projet Android (Capacitor 8) · v1.4.0
+# Rack & Root — projet Android (Capacitor 8) · v1.4.1
 
 Idle game cybersécurité (Debian / Proxmox), en français et en anglais. Le jeu est dans `www/` :
 

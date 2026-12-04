@@ -123,6 +123,28 @@ const sfx = name => { try { Snd.play(name); } catch (e) {} };
    ===================================================================== */
 // Migrations : MIGRATIONS[n] transforme une sauvegarde version n en version n+1.
 const MIGRATIONS = {
+  // 13 → 14 (v1.4.1) : Tier III 350 slots, hyperscale 500 (baies de 50) ; baies en trop remboursées au prix payé,
+  // machines gardées même au-delà de la capacité ; noms de machines en double renommés (-2, -3…)
+  13: d => {
+    let refund = 0; const over = [];
+    for (const p of d.places || []) {
+      const pt = PLACE_TYPES[p.type]; if (!pt || !pt.rackSlots || !['tier3', 'hyper'].includes(p.type)) continue;
+      const max = Math.ceil(pt.slots / pt.rackSlots) - (pt.racksIncl || 0), have = p.racks || 0;
+      if (have > max) { let r = 0; for (let k = max; k < have; k++) r += Math.ceil(pt.rackCost * Math.pow(PLACE.rackGrowth, k)); p.racks = max; p.paid = Math.max(0, (p.paid || 0) - r); refund += r; }
+      const used = (d.machines || []).filter(m => m.place === p.id).reduce((a, m) => a + (TIERS[m.tier] ? TIERS[m.tier].size : 0), 0);
+      if (used > pt.slots) over.push(p.id);
+    }
+    if (refund) { d.money = (d.money || 0) + refund; }
+    const seen = new Set(), ren = [];
+    for (const m of (d.machines || []).slice().sort((a, b) => a.id - b.id)) {
+      const base = String(m.host || ''); let v = base, k = 2;
+      while (seen.has(v.toLowerCase())) v = base.slice(0, MACHINE.hostMax - 1 - String(k).length) + '-' + k++;
+      if (v !== base) { ren.push(base + ' → ' + v); m.host = v; }
+      seen.add(v.toLowerCase());
+    }
+    if (refund || over.length || ren.length) { d.flags = d.flags || {}; d.flags.v141 = { refund, over, ren: ren.slice(0, 6), n: ren.length }; }
+    return d;
+  },
   // 12 → 13 : arbre de compétences (une victoire déjà obtenue rapporte ses points)
   12: d => { d.skills = d.skills || { pts: d.storm && d.storm.done ? 5 : 0, own: {} }; return d; },
   // 11 → 12 : phase 9 (fin du jeu, Renaissance)
@@ -243,7 +265,7 @@ function openImport() {
     { label: t('import_file'), cls: 'cy', keep: true, onClick: () => file.click() },
     { label: t('import'), keep: true, onClick: () => {
       let st; try { st = Save.parseImport(ta.value); } catch (e) { sfx('error'); toast(t('import_bad')); return; }
-      confirmBox(t('import_confirm'), () => { S = st; S.lastSeen = Date.now(); resetSession(); Save.now(); Modal.closeAll(); applySettings(); renderAll(); toast(t('import_ok')); });
+      confirmBox(t('import_confirm'), () => { S = st; S.lastSeen = Date.now(); resetSession(); Save.now(); Modal.closeAll(); applySettings(); renderAll(); toast(t('import_ok')); setTimeout(() => releaseCheck(0), 800); });
     } },
     { label: t('cancel'), cls: 'sm' }
   ] });

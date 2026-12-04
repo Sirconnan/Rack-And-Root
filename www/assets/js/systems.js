@@ -133,7 +133,7 @@ function resolveAttack(A, forced) {
     downMachine(m, SECURITY.partialDays * (1 - det), 'partial');
   } else {
     const k = (1 - det) * (A.ransom ? SECURITY.ransomMul : 1);
-    const loss = Math.min(Math.max(0, S.money) * SECURITY.moneyCap, A.sev * A.sev * SECURITY.moneySec * Math.max(1, incomePerSec()) * k);
+    const loss = Math.min(Math.max(0, S.money) * SECURITY.moneyCap, A.sev * A.sev * SECURITY.moneySec * Math.max(1, totalIncomeSec()) * k);
     S.money -= loss; e.v = loss;
     S.followers *= 1 - SECURITY.followersPct * A.sev * (1 - det);
     S.sec.rep = Math.max(0, S.sec.rep - A.sev * SECURITY.repLoss);
@@ -228,7 +228,7 @@ function closeCve(c) {
   S.stats.cvePatched++; S.stats.patchDelaySum += c.closedAt - c.pub;
   if (c.legend) S.stats.legendsSurvived = (S.stats.legendsSurvived || 0) + 1;
 }
-const patchBase = () => Math.max(CVE.patchMin, CVE.patchIncomeSec * Math.max(0, incomePerSec()));
+const patchBase = () => Math.max(CVE.patchMin, CVE.patchIncomeSec * Math.max(0, totalIncomeSec()));
 const patchUnit = () => Math.ceil(patchBase() * Math.pow(CVE.patchGrowth, S.patchN || 0) * (hasSkill('patch') ? skillVal('patch') : 1));
 // Coût pour patcher une partie des machines touchées : part du coût d'un patch complet
 const patchCostFor = (c, list) => Math.ceil(patchUnit() * list.length / Math.max(1, cveAffected(c).length));
@@ -343,7 +343,9 @@ const companySlug = () => S.company ? (S.company.name.toLowerCase().normalize('N
 function foundCompany(name, color) {
   name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, COMPANY.nameMax);
   if (!name) return false;
-  S.company = { name, color: COMPANY.colors.includes(color) ? color : COMPANY.colors[0], since: S.gameTime };
+  const wasEgg = companyEgg();
+  S.company = { name, color: COMPANY.colors.includes(color) ? color : COMPANY.colors[0], since: (S.company && S.company.since) || S.gameTime };
+  if (companyEgg() !== wasEgg) { computeProd(); billChanged(); if (companyEgg() && !G.silent) setTimeout(() => companyEggCheck(0), 600); }
   if (S.clients.next == null) S.clients.next = S.gameTime + CLIENTS.firstDays * TIME.daySec;
   Save.soon(); return true;
 }
@@ -432,6 +434,8 @@ function clientRev(c) {
   return c.rev * certRevMul(best && placeById(best[0].place)) * (hasSkill('salesman') ? skillVal('salesman') : 1);
 }
 const clientsIncomeSec = () => S.clients.list.reduce((a, c) => a + clientRev(c), 0) / MONTH_SEC;
+// Revenu total (followers + clients) : base des coûts qui suivent la taille de l'entreprise (patchs, réparations, incidents, PRA, pertes)
+const totalIncomeSec = () => incomePerSec() + clientsIncomeSec();
 const offersMax = () => CLIENTS.offersMax + Math.floor(salesPow()) + (hasSkill('network') ? skillVal('network') : 0);
 function vmQuote() { return Math.max(CLIENTS.vmRevMin, CLIENTS.vmRevSec * S.followers * arpu()); }
 function clientName(seg) {
@@ -656,7 +660,7 @@ function praTarget(p) {
   const ok = linksOf(p).filter(l => { const o = linkOther(l, p); return o && !o.off && !(S.incident && S.incident.pl === o.id); });
   return ok.sort((x, y) => failoverChance(y) - failoverChance(x))[0] || null;
 }
-const drillCost = () => Math.max(PRA.drillMin, Math.ceil(PRA.drillIncomeSec * Math.max(0, incomePerSec())));
+const drillCost = () => Math.max(PRA.drillMin, Math.ceil(PRA.drillIncomeSec * Math.max(0, totalIncomeSec())));
 function startDrill(l) {
   if (!pay(drillCost(), !l.drillEnd)) return false;
   l.drillEnd = S.gameTime + PRA.drillDays * TIME.daySec; sfx('install'); Save.soon(); return true;
@@ -680,7 +684,7 @@ function finishDrill(l) {
    ===================================================================== */
 const incTitle = I => I.icon + ' ' + t('inc_' + I.id + '_t');
 const incById = id => INCIDENTS.find(x => x.id === id);
-const incPayCost = inc => Math.max(INCIDENT.payMin * opsScale(placeById(inc.pl)), Math.ceil(incById(inc.type).pay * Math.max(0, incomePerSec())));
+const incPayCost = inc => Math.max(INCIDENT.payMin * opsScale(placeById(inc.pl)), Math.ceil(incById(inc.type).pay * Math.max(0, totalIncomeSec())));
 function incidentChance(p, I) {
   let k = 1;
   if (I.id === 'heat') k *= Math.max(0, 1 - INCIDENT.coolPerLvl * lvl('freecool'));
@@ -939,14 +943,15 @@ function coffeeTick(dtReal, frozen) {
 }
 // Équipe
 const teamCupsDay = () => S.staff.length * COFFEE.cupsPerDay;
-const coffeeMonthly = () => S.coffee.sub ? teamCupsDay() * TIME.monthDays * COFFEE.cupPrice * COFFEE.subMul : 0;
+// Abonnement : la réserve sert d'abord, l'abonnement ne livre (et ne facture) que ce qui manque
+const coffeeMonthly = () => S.coffee.sub ? Math.max(0, teamCupsDay() * TIME.monthDays - (S.coffee.stock || 0)) * COFFEE.cupPrice * COFFEE.subMul : 0;
 const packCost = () => Math.ceil(COFFEE.packCups * COFFEE.cupPrice);
 function buyCoffeePack() { if (!pay(packCost())) return false; S.coffee.stock += COFFEE.packCups; S.coffee.dry = false; sfx('buy'); return true; }
 function setCoffeeSub(on) { S.coffee.sub = !!on; billChanged(); Save.soon(); }
 function coffeeDay() {
   const c = S.coffee, need = teamCupsDay();
   if (!need) { c.mood = Math.min(1, c.mood + COFFEE.moodUp); if (c.strike) { c.strike = false; defChanged(); } return; }
-  if (c.sub) c.stock += need;   // livraison du jour, payée sur la facture
+  if (c.sub) c.stock += Math.max(0, need - c.stock);   // livraison du jour (ce qui manque), payée sur la facture
   const got = Math.min(c.stock, need); c.stock -= got;
   const ratio = got / need;
   c.mood = clamp(c.mood + (ratio >= 1 ? COFFEE.moodUp : -COFFEE.moodDown * (1 - ratio)), 0, 1);
@@ -1083,7 +1088,7 @@ const backupLvl = p => p.backup || 0;
 const backupCost = p => BACKUPS[backupLvl(p) + 1] ? Math.ceil(BACKUPS[backupLvl(p) + 1].setup * opsScale(p)) : 0;
 const backupTested = p => !!p.testedAt && S.gameTime - p.testedAt < OPS.testValidDays * TIME.daySec;
 const restoreChance = p => BACKUPS[backupLvl(p)].restore[backupTested(p) ? 1 : 0];
-const fixCost = is => Math.max(OPS.fixMin, Math.ceil(OPS.fixIncomeSec * Math.max(0, incomePerSec()) * is.w / 10));
+const fixCost = is => Math.max(OPS.fixMin, Math.ceil(OPS.fixIncomeSec * Math.max(0, totalIncomeSec()) * is.w / 10));
 const maintCost = p => OPS.maintPerMachine * machinesIn(p.id).length * opsScale(p);
 function placeOpsCosts(p) {
   const n = machinesIn(p.id).length;

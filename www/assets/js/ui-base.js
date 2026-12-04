@@ -18,7 +18,7 @@ const Modal = (() => {
     const root = $('#modals');
     const m = h('div', { class: 'modal ' + (cls || '') });
     if (title) m.append(h('h3', null, title));
-    m.append(...[].concat(body || []).flat(Infinity));
+    m.append(...[].concat(body || []).flat(Infinity).filter(x => x != null && x !== false));
     if (buttons && buttons.length) m.append(h('div', { class: 'btns' }, buttons.map(b => h('button', { class: 'btn ' + (b.cls || ''),
       onclick: () => { if (!b.keep) close(rec); b.onClick && b.onClick(); } }, b.label))));
     const bg = h('div', { class: 'modal-bg' }, m);

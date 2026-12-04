@@ -124,13 +124,13 @@ function machineBlock(m, refs) {
   return el;
 }
 function compactRacks(p) {
-  const pt = placeType(p), RS = pt.rackSlots || 40, cap = placeCap(p), nR = Math.ceil(cap / RS);
+  const pt = placeType(p), RS = pt.rackSlots || 40, cap = placeCap(p), used = placeUsed(p.id), nR = Math.ceil(Math.max(cap, used) / RS);
   const wrap = h('div', { class: 'racks' }), segs = [];
   let u = 0;
   for (const m of machinesIn(p.id)) { segs.push({ m, a: u, b: u + TIERS[m.tier].size }); u += TIERS[m.tier].size; }
   for (let r = 0; r < nR; r++) {
-    const r0 = r * RS, r1 = Math.min(cap, r0 + RS);
-    const rk = h('div', { class: 'rk', style: `--n:${RS}`, onclick: () => openInstall(p.id) }, h('span', { class: 'rk-l' }, '#' + (r + 1)));
+    const r0 = r * RS, r1 = Math.min(Math.max(cap, used), r0 + RS);
+    const rk = h('div', { class: 'rk' + (r0 >= cap ? ' over' : ''), style: `--n:${RS}`, onclick: () => openInstall(p.id) }, h('span', { class: 'rk-l' }, '#' + (r + 1)));
     for (const sg of segs) {
       const a = Math.max(sg.a, r0), b = Math.min(sg.b, r1);
       if (a >= b) continue;
@@ -172,7 +172,7 @@ VIEWS.place = () => {
   G.live = () => {
     refs.forEach(f => f());
     setText(sub, t('place_maxtier', { t: tierName(pt.maxTier) }) + ' · ' + t('pl_pue', { v: placePue(p).toFixed(2) }) + ' · ' + t('pl_kwh', { v: money(kwhPrice(p)) }));
-    slotBar.style.width = (cap ? placeUsed(p.id) / cap * 100 : 0) + '%';
+    slotBar.style.width = Math.min(100, cap ? placeUsed(p.id) / cap * 100 : 0) + '%'; slotBar.classList.toggle('over', placeOver(p) > 0);
     const c = placeCosts(p);
     stats.replaceChildren(...[t('place_slots', { u: placeUsed(p.id), n: cap }), t('place_prod', { v: t('per_sec', { v: fmt(c.fps) }) }),
       t('place_power', { v: t('watts', { v: fmt(c.kw * 1000) }) }), t('pl_month', { v: money(c.total) })].map(x => h('span', null, x)));
@@ -201,6 +201,7 @@ VIEWS.place = () => {
       !bought && hasM ? h('div', { class: 'up-desc dim', style: 'margin-top:8px' }, 'ℹ️ ' + t('pl_bulk_bought_only')) : null),
     p.off ? h('div', { class: 'card warn' }, h('div', null, '🔌 ' + t('pl_off')), h('button', { class: 'btn sm', style: 'margin-top:8px', onclick: () => { if (restorePlace(p)) { toast(t('pl_restored', { p: placeName(p) })); refreshPlace(); } } }, t('pl_restore'))) : null,
     cap === 0 ? h('div', { class: 'card warn' }, t('pl_need_rack')) : null,
+    placeOver(p) ? h('div', { class: 'card warn' }, '📦 ' + t('pl_over', { u: placeUsed(p.id), n: cap })) : null,
     rack,
     h('div', { class: 'h2' }, '📦 ' + t('stock_title') + ' (' + stock.length + ')'),
     stock.length ? stock.map(m => h('button', { class: 'pick', onclick: () => openMachine(m.id) }, machineHead(m, tierName(m.tier) + ' · ' + t('slots_n', { n: TIERS[m.tier].size })),
@@ -297,7 +298,7 @@ function openMove(m, after) {
 function refreshPlaceSoft() { /* les blocs de la baie se mettent à jour via G.live ; on reconstruit si la taille a changé */ if (G.view === 'place') G.placeDirty = true; }
 function openRename(m, after) {
   const inp = h('input', { class: 'txt', value: m.host, maxlength: MACHINE.hostMax, autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
-  const go = () => { if (renameMachine(m, inp.value)) { toast(t('m_renamed', { host: m.host })); Modal.close(rec); after && after(); refreshPlaceSoft(); } else { sfx('error'); toast(t('m_rename_bad')); } };
+  const go = () => { if (renameMachine(m, inp.value)) { toast(t('m_renamed', { host: m.host })); Modal.close(rec); after && after(); refreshPlaceSoft(); } else { sfx('error'); toast(hostTaken(String(inp.value).trim().toLowerCase(), m) ? t('m_rename_taken') : t('m_rename_bad')); } };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   const rec = Modal.open({ title: '✏️ ' + t('m_rename_title'), body: [inp], buttons: [{ label: t('ok'), keep: true, onClick: go }, { label: t('cancel'), cls: 'cy' }] });
   setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) {} }, 50);

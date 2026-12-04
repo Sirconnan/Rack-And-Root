@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 1.4.1 — Retours de bêta
+- **Moins de place dans les grands datacenters** : Tier III 350 slots (7 baies de 50 U, 4 incluses, 3 à acheter), hyperscale 500 slots (10 baies de 50 U, 6 incluses, 4 à acheter), au lieu de 1 000 et 5 000.
+- Anciennes parties : les baies en trop sont remboursées au prix payé. Un lieu déjà plus rempli que sa nouvelle capacité garde toutes ses machines (rien ne part en stock, les clients ne sont pas coupés), mais on ne peut plus y installer ni y faire évoluer de machine tant qu'il dépasse ; la fiche du lieu l'indique et les baies en trop sont dessinées en rouge. Une fenêtre résume ce que la mise à jour a changé dans la partie.
+- **Lieux** : posséder un lieu plus grand compte aussi. Quelqu'un qui a revendu ses locaux mais garde un Tier III peut toujours acheter un micro-datacenter (bug de la 1.4.0).
+- **Noms de machines uniques** : un nom déjà pris est refusé (« Ce nom est déjà pris »), un nom par défaut déjà pris reçoit un suffixe. Les doublons des anciennes parties deviennent `-2`, `-3`… (le premier garde son nom et son bonus). Le bonus d'un nœud nommé `proxmox` ne peut donc plus se cumuler.
+- **Café** : avec l'abonnement, la réserve sert d'abord ; l'abonnement ne livre (et ne facture) que ce qui manque. Avant, les tasses en réserve ne servaient jamais.
+- **Coûts sur le revenu total** : patchs, réparations, paiement des incidents, exercices PRA et pertes d'attaque suivent maintenant followers + clients. En fin de partie les clients rapportent beaucoup plus que les followers, et ces coûts étaient devenus dérisoires.
+- Panneau admin (équilibrage) : la ligne « clics » ne compte plus l'argent des clients.
+- Nouvel auto-test « Capacités, noms uniques, café, coûts sur le revenu total » (28 tests).
+
 ## 1.4.0 — Lieux à ta main
 - **Bande des lieux** (Ops et Lieu) : flèches ‹ › de chaque côté sur PC, la molette fait défiler la bande, et on peut la glisser à la souris. Au doigt, rien ne change (on fait glisser).
 - **Organiser les lieux** (bouton ⇅ au bout de la bande) : ▲ ▼ pour l'ordre, ✏️ pour donner un nom (24 caractères). L'ordre et les noms servent partout : Ops, Lieu, Consommations, déménagements. Crayon ✏️ aussi à côté du nom dans la fiche du lieu.

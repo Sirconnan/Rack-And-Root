@@ -270,7 +270,7 @@ function openAdmin() {
   fillInternals();
   const balance = h('div');
   const fillBalance = () => {
-    const passive = incomePerSec(), clicks = Math.max(0, moneyRate() - passive);
+    const passive = incomePerSec(), clicks = Math.max(0, moneyRate() - passive - clientsIncomeSec());
     const next = Object.keys(PLACE_TYPES).filter(k => k !== 'home' && regionsFor(k).length).map(k => ({ k, c: placeCost(k) })).filter(x => x.c > S.money).sort((a, b) => a.c - b.c)[0];
     const rate = moneyRate() - G.bill.total / MONTH_SEC;
     balance.replaceChildren(...[
@@ -470,6 +470,12 @@ function releaseCheck(tries) {
   const news = RELEASES.filter(r => verCmp(r.v, st.seenVer) > 0 && verCmp(r.v, APP_VERSION) <= 0).slice(0, 3);
   st.seenVer = APP_VERSION; Save.soon();
   if (!news.length) return;
-  Modal.open({ cls: 'rel-modal', title: '🆕 ' + t('rel_new_title', { v: APP_VERSION }), body: news.map((r, i) => releaseBlock(r, true)),
+  // ce que la mise à jour de la sauvegarde a changé dans CETTE partie (1.4.1 : baies remboursées, lieux trop pleins, noms en double)
+  const mg = S.flags.v141; delete S.flags.v141;
+  const mine = mg ? h('div', { class: 'card warn' }, h('b', null, '🔧 ' + t('mig_title')),
+    mg.refund ? h('p', { class: 'up-desc' }, t('mig_refund', { v: money(mg.refund) })) : null,
+    mg.over && mg.over.length ? h('p', { class: 'up-desc' }, t('mig_over', { p: mg.over.map(id => placeById(id)).filter(Boolean).map(placeName).join(', ') })) : null,
+    mg.n ? h('p', { class: 'up-desc' }, t('mig_ren', { n: mg.n, l: mg.ren.join(' · ') })) : null) : null;
+  Modal.open({ cls: 'rel-modal', title: '🆕 ' + t('rel_new_title', { v: APP_VERSION }), body: [mine, ...news.map(r => releaseBlock(r, true))].filter(Boolean),
     buttons: [{ label: t('ok') }, { label: '📰 ' + t('rel_all'), cls: 'cy', onClick: () => { G.placeBack = 'more'; showView('releases'); } }] });
 }

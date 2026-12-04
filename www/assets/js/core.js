@@ -157,7 +157,8 @@ const PLACE_ORDER = ['room', 'local', 'microdc', 'tier3', 'hyper'];
 const tierUnlocked = k => G.noLocks || k <= S.unlock.tier;
 const placePrev = type => PLACE_ORDER[PLACE_ORDER.indexOf(type) - 1] || null;
 // Un lieu exige de POSSÉDER (aujourd'hui, n'importe où) au moins un lieu du type précédent : pas d'hyperscale sans Tier III, etc.
-const placeUnlocked = type => G.noLocks || !placePrev(type) || S.places.some(p => p.type === placePrev(type));
+// (ou un lieu plus grand : qui a revendu ses locaux mais possède un Tier III peut toujours acheter un micro-datacenter)
+const placeUnlocked = type => G.noLocks || !placePrev(type) || S.places.some(p => PLACE_ORDER.indexOf(p.type) >= PLACE_ORDER.indexOf(placePrev(type)));
 function upPrev(u) { const L = UPGRADES.filter(x => x.cat === u.cat), i = L.indexOf(u); return i > 0 ? L[i - 1] : null; }
 function secPrev(it) { const L = SEC_ITEMS.filter(x => x.grp === it.grp), i = L.indexOf(it); return i > 0 ? L[i - 1] : null; }
 const upPrevMissing = u => { const q = upPrev(u); return !G.noLocks && q && lvl(q.id) < 1 ? q : null; };
@@ -215,6 +216,8 @@ const machinesIn = pid => S.machines.filter(m => m.place === pid);
 const placeUsed = pid => machinesIn(pid).reduce((a, m) => a + TIERS[m.tier].size, 0);
 function placeCap(p) { const pt = placeType(p); return pt.rackSlots ? Math.min(pt.slots, pt.rackSlots * ((pt.racksIncl || 0) + (p.racks || 0))) : pt.slots; }
 const placeFree = p => placeCap(p) - placeUsed(p.id);
+// Lieu plus rempli que sa capacité (Tier III / hyperscale réduits en 1.4.1) : on garde les machines, on ne peut plus en ajouter
+const placeOver = p => Math.max(0, -placeFree(p));
 const fitsIn = (p, tier) => !p.off && tier <= placeType(p).maxTier && placeFree(p) >= TIERS[tier].size;
 const maxTierAvailable = () => Math.max(...S.places.map(p => placeType(p).maxTier));
 const racksLeft = p => { const pt = placeType(p); return pt.rackSlots ? Math.ceil(pt.slots / pt.rackSlots) - (pt.racksIncl || 0) - (p.racks || 0) : 0; };
@@ -301,6 +304,7 @@ function billEstimate() {
   b.coffee = coffeeMonthly(); b.total += b.coffee;
   b.audit = certMonthly(); b.total += b.audit;
   const lk = S.links.reduce((a, l) => a + linkMonthly(l), 0); b.net += lk; b.total += lk;
+  if (companyEgg()) { for (const k of BILLS.cats) b[k] *= COMPANY_EGG.bill; b.total *= COMPANY_EGG.bill; }
   return b;
 }
 /* === CORE: moves === */
@@ -327,7 +331,8 @@ const sellValue = m => Math.floor((m.spent || 0) * MACHINE.sellRatio);
 const machineW = m => TIERS[m.tier].w + (isPve(m) ? (m.vms || 0) * PVE.vmW : 0);
 // production de base : un nœud Proxmox produit via ses VM libres (non louées à des clients)
 const baseFps = m => isPve(m) ? (m.vms || 0) * PVE.vmFps * (G.vmFree == null ? 1 : G.vmFree) * (hasUp('ceph') ? PVE.cephFps : 1) * (isEgg(m, 'pve') ? 1 + EGGS.pve.fps : 1) : TIERS[m.tier].fps;
-function globalFpsMul() { return (1 + ACH.bonus * achCount()) * (1 + LEGACY.prod * legacyPts()) * (hasSkill('rootworld') ? skillVal('rootworld') : 1); }
+const companyEgg = () => !!(S.company && String(S.company.name).trim().toLowerCase() === COMPANY_EGG.name);
+function globalFpsMul() { return (companyEgg() ? 1 + COMPANY_EGG.fps : 1) * (1 + ACH.bonus * achCount()) * (1 + LEGACY.prod * legacyPts()) * (hasSkill('rootworld') ? skillVal('rootworld') : 1); }
 // production brute d'une machine installée (sans pannes ni bridage) ; G.prod.gmul = bonus globaux, calculés une fois par computeProd
 const rawFps = (m, mul) => baseFps(m) * (1 + machineBonus(m)) * (mul[m.tier] || 1) * G.prod.gmul;
 function machineFps(m) {
@@ -352,6 +357,9 @@ function computeProd() {
   G.avail = cap > 0 ? clamp(fps * (1 + effSum('redundancy')) / cap, 0, 1) : 1;
 }
 function hostDefault(tier, n) { return 'deb-' + TIERS[tier].prefix + '-' + String(n).padStart(MACHINE.hostDigits, '0'); }
+// Noms de machines uniques (comme sur un vrai réseau) : un nom déjà pris est refusé, un nom par défaut pris reçoit un suffixe
+const hostTaken = (name, except) => S.machines.some(x => x !== except && (x.host || '').toLowerCase() === String(name).toLowerCase());
+function uniqueHost(base, except) { if (!hostTaken(base, except)) return base; let k = 2, v; do { v = (base.slice(0, MACHINE.hostMax - 1 - String(k).length) + '-' + k).replace(/--+/g, '-'); k++; } while (hostTaken(v, except)); return v; }
 function machinesChanged() { computeProd(); checkMilestones(); Save.soon(); }
 function checkMilestones() {
   G.prod.cnt.forEach((n, i) => {
@@ -374,7 +382,7 @@ function buyMachine(tier, pid) {
   const cost = tierCost(tier);
   if (!pay(cost)) return null;
   const n = S.nextId++;
-  const m = { id: n, tier, host: hostDefault(tier, n), place: null, ups: {}, spent: cost };
+  const m = { id: n, tier, host: uniqueHost(hostDefault(tier, n)), place: null, ups: {}, spent: cost };
   if (isPve(m)) m.vms = PVE.vmStart;
   if (hasSkill('ansible')) m.ups.ram = Math.max(m.ups.ram || 0, skillVal('ansible'));
   S.machines.push(m); S.stats.bought++; freshInstall(m);
@@ -452,7 +460,7 @@ function evolveMachine(m) {
   const ch = evolveCheck(m);
   if (!pay(ch.cost, ch.ok)) return false;
   m.spent = (m.spent || 0) + ch.cost;
-  if (m.host === hostDefault(m.tier, m.id)) m.host = hostDefault(ch.next, m.id);
+  if (m.host === hostDefault(m.tier, m.id)) m.host = uniqueHost(hostDefault(ch.next, m.id), m);
   m.tier = ch.next; m.ups = {}; S.stats.evolved++; freshInstall(m);
   if (m.tier > S.unlock.tier) { S.unlock.tier = m.tier; if (!G.silent) setTimeout(() => announce(TIERS[m.tier].icon, t('unlock_tier_t'), t('unlock_tier', { t: tierName(m.tier) })), 300); }
   if (isPve(m)) m.vms = Math.max(m.vms || 0, PVE.vmStart);
@@ -495,7 +503,7 @@ function sellMachine(m) {
 function stockMachine(m) { m.place = null; m.moveUntil = 0; machinesChanged(); }
 function renameMachine(m, name) {
   const v = String(name || '').trim().toLowerCase();
-  if (!new RegExp('^[a-z0-9]([a-z0-9-]{0,' + (MACHINE.hostMax - 2) + '}[a-z0-9])?$').test(v)) return false;
+  if (!new RegExp('^[a-z0-9]([a-z0-9-]{0,' + (MACHINE.hostMax - 2) + '}[a-z0-9])?$').test(v) || hostTaken(v, m)) return false;
   const before = eggOf(m); m.host = v; Save.soon(); eggCheck(m, before);
   return true;
 }
